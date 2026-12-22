@@ -69,14 +69,14 @@ final class StageView: NSObject, WKScriptMessageHandler, WKNavigationDelegate, W
   private var backgroundReason = "standby"
   private var backgroundFps = 30
 
-  init(controller: StageController, screen: NSScreen, stageDir: URL, pack: CharacterPackInfo, rendererSetting: String, fps: Int, idleSec: Int, layout: String, level: String, options: LaunchOptions, bubbleConfig: [String: Any], dialogueOverride: Any?, packDialogue: Any?, theme: WallpaperTheme, wallpaperMode: String) {
+  init(controller: StageController, screen: NSScreen, stageDir: URL, pack: CharacterPackInfo, packBase: String, localCharactersDir: URL?, localCacheRoot: URL?, rendererSetting: String, fps: Int, idleSec: Int, layout: String, level: String, options: LaunchOptions, bubbleConfig: [String: Any], dialogueOverride: Any?, packDialogue: Any?, theme: WallpaperTheme, wallpaperMode: String) {
     self.controller = controller
     self.screen = screen
     self.displayID = (screen.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber)?.uint32Value ?? 0
     self.stageDir = stageDir
     self.indexURL = stageDir.appendingPathComponent("renderer", isDirectory: true).appendingPathComponent("index.html")
     self.pageURL = URL(string: "\(StageSchemeHandler.scheme)://\(StageSchemeHandler.host)/renderer/index.html")!
-    self.schemeHandler = StageSchemeHandler(stageDir: stageDir)
+    self.schemeHandler = StageSchemeHandler(stageDir: stageDir, localCharactersRoot: localCharactersDir, localCacheRoot: localCacheRoot)
     self.wallpaperMode = wallpaperMode
     self.theme = theme
     self.window = StageWindow(frame: screen.frame, floating: level == "floating",
@@ -92,7 +92,8 @@ final class StageView: NSObject, WKScriptMessageHandler, WKNavigationDelegate, W
       "idleSec": max(1, idleSec),
       "layout": layout,
       "packId": pack.id,
-      "packBase": "../characters/\(pack.dirName)/",
+      "packSource": pack.source,
+      "packBase": packBase,
       "packManifest": pack.manifest,
     ]
     if let pr = options.pixiResolution { boot["pixiResolution"] = pr }
@@ -224,7 +225,7 @@ final class StageView: NSObject, WKScriptMessageHandler, WKNavigationDelegate, W
   // MARK: - 原生透明视频层（AVPlayerLayer + HEVC with alpha）
 
   private func setupVideoLayer(pack: CharacterPackInfo, options: LaunchOptions) {
-    let packDir = stageDir.appendingPathComponent("characters", isDirectory: true).appendingPathComponent(pack.dirName, isDirectory: true)
+    let packDir = controller?.originalPackDir(for: pack) ?? stageDir.appendingPathComponent("characters", isDirectory: true).appendingPathComponent(pack.dirName, isDirectory: true)
     let parsed = VideoLayerSpecParser.parse(manifest: pack.manifest, packDir: packDir)
     if let spec = parsed.spec, let url = parsed.url {
       if options.noVideo {

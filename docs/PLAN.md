@@ -1,6 +1,6 @@
 # AI 酱壁纸引擎 · 项目规划
 
-> 状态：规划稿 v4（2026-12-22，v0.1 迭代 4 完成：默认壁纸形态改为自绘壁纸层动态壁纸，[ADR-0006](adr/0006-self-drawn-wallpaper-default.md)）。已记录用户拍板的决定（MIT、性能优先、桌面动态壁纸且停用/退出/崩溃还原本机原壁纸、安全验收项、仅 GitHub Releases 分发；2026-12-22 迭代 4 起默认形态为**自绘壁纸层动态壁纸**，旧「透明叠加」降为内部对照），详见第 8 节。
+> 状态：规划稿 v5（2026-12-22，v0.1 迭代 5 完成：支持用户在应用数据目录使用本地角色包并在设置/菜单可选；默认壁纸形态保持自绘壁纸层动态壁纸，[ADR-0006](adr/0006-self-drawn-wallpaper-default.md) / 本地角色包 [ADR-0007](adr/0007-local-character-packs.md)）。已记录用户拍板的决定（MIT、性能优先、桌面动态壁纸且停用/退出/崩溃还原本机原壁纸、安全验收项、仅 GitHub Releases 分发；2026-12-22 迭代 4 起默认形态为**自绘壁纸层动态壁纸**，旧「透明叠加」降为内部对照），详见第 8 节。
 > M0 技术预研已完成（2026-12-22）：实测报告 [docs/research/m0-macos-window.md](research/m0-macos-window.md)，ADR 见 [docs/adr/](adr/)。M0 结论：桌面层窗口策略通过；Electron 未满足性能硬预算（CPU 9.6%、内存 365 MB，空窗口下限 305 MB），原生 Swift + WKWebView 对比原型达标（CPU 7.75%、内存 122 MB）。
 > **外壳已确认切换原生 Swift 舞台进程 + WKWebView**（2026-12-22 用户答复「接受切换原生」，[ADR-0002](adr/0002-shell-electron-vs-native-wkwebview.md) Accepted）。渲染兼容性 spike 已完成（[docs/research/wkwebview-render-spike.md](research/wkwebview-render-spike.md)）：WebGL2 + PixiJS 可用、内存达标；透明视频定为原生 `AVPlayerLayer` + HEVC with alpha（页内 `<video>` 需手势、VP9 alpha 不支持）；**WebGL 呈现链路 CPU 约 11–13%，列为 v0.1 首要优化项**。
 > **v0.1 迭代 1 已完成（2026-12-22）**：原生 Swift 舞台宿主 + WKWebView 渲染层、原创占位角色包（分层 PNG 参数动画）、性能达标（默认 CSS 合成后端待机 30fps CPU 约 5.1%、内存 ~137–175 MB；PixiJS WebGL 12.2% / Canvas2D 8.26% 超预算 → [ADR-0003](adr/0003-renderer-backend-and-render-path.md) 改默认 CSS，未放宽预算），详见 [docs/research/v0.1-iter1-stage.md](research/v0.1-iter1-stage.md)。
@@ -252,7 +252,7 @@
 
 - 配置：`~/Library/Application Support/Aijiang/config.json`（用户可编辑，带 schema 校验与迁移版本号）。
 - 数据：`~/Library/Application Support/Aijiang/aijiang.db`（SQLite，Swift 侧用 SQLite3/GRDB 或独立本地支撑进程）存好感度、事件历史、日程完成记录、台词解锁状态。
-- 角色包：`~/Library/Application Support/Aijiang/characters/<pack-id>/`；用户自备素材也放这里，不进仓库。
+- 角色包：`~/Library/Application Support/Aijiang/characters/<pack-id>/`（目录 0700、文件 0600；用户自备/获得授权的素材放这里，不进仓库）；**v0.1 迭代 5 已落地**：宿主启动扫描并做与渲染层一致的严格校验（拒绝符号链接/非法路径/非 PNG·WebP/尺寸或宽高比不符），与内置 `resources/characters/` 合并（内置在前、本地在后；同名本地覆盖内置，但内置默认 `aijiang-original-default` 受保护）；大图长边 >1600px 预缩放缓存到 `~/Library/Application Support/Aijiang/cache/characters/<pack-id>/`；显示规则统一为高度 ≤66% 屏高、宽度 ≤40% 屏宽、右下锚点（[ADR-0007](adr/0007-local-character-packs.md)）。
 - 运行时连接器目录：`~/.aijiang/agents/*.json` 与 `~/.aijiang/run/aijiang.sock`。
 - 密钥（LLM API Key 等）：只存 macOS Keychain（Swift Keychain API 或等价封装；Electron 对照组用 `safeStorage`/keytar），不写配置文件、不进日志。
 
@@ -423,6 +423,17 @@
 - 证据限制如实记录：macOS 仅主显示器绘制桌面图标，虚拟显示器无法拍桌面图标叠加截图；按「不在主屏弹窗/测试用虚拟显示器」约束未在主屏建窗，以 `winlist` 层级 + 应用内层级自检 + M0 同类 P3 证据交叉证明；OS 级真实鼠标点击角色/图标、真实锁屏/睡眠唤醒、Stage Manager、物理外接屏、真实电池整机功耗留待人工/受控补测。
 - 报告：[docs/research/v0.1-iter4-self-drawn-wallpaper.md](research/v0.1-iter4-self-drawn-wallpaper.md)；决策：[docs/adr/0006-self-drawn-wallpaper-default.md](adr/0006-self-drawn-wallpaper-default.md)。
 
+**v0.1 迭代 5 进展（2026-12-22，已完成 · 用户本地角色包）**
+
+- 完成「用户本地角色包目录 + 选定同人角色自绘壁纸实测」（[ADR-0007](adr/0007-local-character-packs.md)）：`~/Library/Application Support/Aijiang/characters/<pack-id>/`（目录 0700、文件 0600）启动扫描，`CharacterPackValidator` 沿用渲染层 `validateCharacterPack` 字段规则并额外校验相对路径、逐段 `lstat` 拒绝符号链接、PNG/WebP 真实 UTI、文件大小、像素尺寸与 canvas 宽高比；坏包记录 `character-pack-rejected` 跳过不影响启动。内置包 + 本地包合并（内置在前、本地在后；同名本地覆盖内置；内置默认 id `aijiang-original-default` 受保护），设置窗口角色下拉与菜单栏「角色」子菜单均可选择并持久化到 `config.json`（schema v3 不变）。
+- 本地资源经只读 scheme `aijiang://stage/local-characters/<pack-id>/...` 提供（与扫描器共用路径/符号链接校验，仅 PNG/WebP/JSON）；选中本地包时按需把长边 >1600px 层图预缩放缓存到 `~/Library/Application Support/Aijiang/cache/characters/`（0600/0700，指纹=清单+源文件大小/mtime+maxEdge，不修改原包），命中掩码与设置预览改用低分辨率缩略解码。
+- 显示规则统一（`packages/renderer/src/layout.ts`）：角色高度 ≤66% 屏高、宽度 ≤40% 屏宽同时约束，锚点位于屏幕横向 78% 与地面线 `H−min(150, 7.5%H)`，按包内 anchor 换算并夹在安全边距；3200×2000 下竖版大立绘 1320px 高、4096 宽设定板 1280px 宽、Q 版三视图 1280×853，不撑爆不拉伸；设置预览按真实 canvas 比例绘制。
+- 已在本机应用数据目录安装用户确认的 15 个角色包（DeepSeek 女仆三张、Claude/GPT/Qwen 大图+Q版+GPT 三视图+Qwen 官方参考两张、MiniMax 章鱼娘 M4），Kimi 四个待确认包未安装（用户放入即可自动识别）；**仓库不含任何同人/第三方图片**。
+- 实测（虚拟显示器 3200×2000@1x，自绘壁纸层，不移动系统光标/不注入 OS 键鼠）：截图验证 deepseek-maid-stand、claude-stand、gpt-chibi、qwen-stand、minimax-octopus-m4 及 claude-sheet、deepseek-maid-chibi、gpt-turnaround；真实大图 claude-stand（2286×4096，源图 10.6 MB）待机 60 s **CPU 均值 7.50%（峰 9.49%）/ RSS 均值 114.9 MB（峰 154.2 MB）/ fps 30.0**，满足 ≤8% / ≤300 MB 硬预算，未放宽预算；无缓存对照 30 s 6.80%/120.8 MB，默认原创包回归 30 s 7.01%/72.2 MB。
+- 回归与单测：渲染层 31 项、Swift 34 项（新增 `LocalCharacterPacksTests` 8 项）全部通过；`--settings-selftest` 全部 ok（新增 `settings-selftest-local-character` 验证下拉选择/持久化/舞台切换/菜单切回），默认角色保持原创占位包。
+- 报告：[docs/research/v0.1-iter5-local-character-packs.md](research/v0.1-iter5-local-character-packs.md)；决策：[docs/adr/0007-local-character-packs.md](adr/0007-local-character-packs.md)。
+- 遗留：本地包透明视频层未用真实素材实测；10 分钟长测/真机主屏功耗未复测；设置面板暂无「重新扫描/导入」按钮（放包后重启生效）；缓存目录清理策略与按包手工布局微调留待后续。
+
 ### v0.2
 
 - 活动与日程模块（待机活动、番茄钟、定时提醒、空闲感知）；
@@ -430,7 +441,7 @@
 - LLM 对话增强（用户自备 OpenAI 兼容接口 + Keychain 存 Key + 人设 prompt）；
 - 桌宠互动（点击、拖拽、喂食）与「置顶浮窗陪伴模式」；
 - 多显示器支持（每屏舞台、主屏/指定屏）；
-- 角色包导入/导出与角色包管理器雏形。
+- 角色包导入/导出与角色包管理器雏形（v0.1 迭代 5 已完成本地角色包目录加载/校验/设置与菜单选择/大图预缩放缓存，[ADR-0007](adr/0007-local-character-packs.md)；导入导出 UI、重新扫描按钮与拖拽安装留待 v0.2）。
 
 ### v1.0
 
@@ -475,7 +486,7 @@ aijiang_wallpaper/
 └─ .gitignore
 ```
 
-> 当前仓库处于 v0.1 迭代 2 完成阶段：在迭代 1 基础上，`apps/desktop/` 新增 `Affection.swift`、`StageVideo.swift` 与 Swift Testing 单测 `Tests/AijiangStageTests/`；`packages/renderer/` 新增 `src/bubble/{dialogue,scheduler,ui}.ts` 与 `tests/bubble.test.ts`；`resources/characters/` 新增默认包 `dialogue.json` 与原创透明视频演示包 `aijiang-original-video-demo/`；`scripts/` 新增视频素材生成脚本 `generate-video-demo.swift/.sh`，`perf/measure.py` 纳入 `VTDecoderXPCService`；`docs/` 新增 `dialogue-pack-format.md`、`adr/0004-bubble-affection-video.md` 与 `research/v0.1-iter2-bubble-affection-video.md`。`packages/core/`、`apps/agent-cli/`、`packages/connector-protocol/`、`packages/modules/`、`packages/shared/` 等目录在后续迭代创建，不提前占位。**v0.1 迭代 4（2026-12-22）**：`apps/desktop/` 新增 `WallpaperTheme.swift`、`WallpaperBackgroundView.swift`、`WallpaperPreviewView.swift` 与单测 `WallpaperThemeTests.swift`，修改 `StageWindow/StageView/StageController/SettingsWindowController/ConfigStore/Options` 支持自绘壁纸层与主题；`docs/` 新增 `adr/0006-self-drawn-wallpaper-default.md` 与 `research/v0.1-iter4-self-drawn-wallpaper.md`。
+> 当前仓库处于 v0.1 迭代 2 完成阶段：在迭代 1 基础上，`apps/desktop/` 新增 `Affection.swift`、`StageVideo.swift` 与 Swift Testing 单测 `Tests/AijiangStageTests/`；`packages/renderer/` 新增 `src/bubble/{dialogue,scheduler,ui}.ts` 与 `tests/bubble.test.ts`；`resources/characters/` 新增默认包 `dialogue.json` 与原创透明视频演示包 `aijiang-original-video-demo/`；`scripts/` 新增视频素材生成脚本 `generate-video-demo.swift/.sh`，`perf/measure.py` 纳入 `VTDecoderXPCService`；`docs/` 新增 `dialogue-pack-format.md`、`adr/0004-bubble-affection-video.md` 与 `research/v0.1-iter2-bubble-affection-video.md`。`packages/core/`、`apps/agent-cli/`、`packages/connector-protocol/`、`packages/modules/`、`packages/shared/` 等目录在后续迭代创建，不提前占位。**v0.1 迭代 4（2026-12-22）**：`apps/desktop/` 新增 `WallpaperTheme.swift`、`WallpaperBackgroundView.swift`、`WallpaperPreviewView.swift` 与单测 `WallpaperThemeTests.swift`，修改 `StageWindow/StageView/StageController/SettingsWindowController/ConfigStore/Options` 支持自绘壁纸层与主题；`docs/` 新增 `adr/0006-self-drawn-wallpaper-default.md` 与 `research/v0.1-iter4-self-drawn-wallpaper.md`。**v0.1 迭代 5（2026-12-22）**：`apps/desktop/` 新增 `LocalCharacterPacks.swift` 与单测 `LocalCharacterPacksTests.swift`，修改 `StageController/StageSchemeHandler/StageView/HitMaskBuilder/WallpaperPreviewView/SettingsWindowController/ConfigStore/Options` 支持本地角色包扫描/校验/只读映射/预缩放缓存/权限；`packages/renderer/` 修改 `layout.ts` 与 `tests/layout.test.ts`；`docs/` 新增 `adr/0007-local-character-packs.md`、`research/v0.1-iter5-local-character-packs.md` 及 `research/evidence/v01-iter5-*` 截图/性能证据。
 
 ### 6.2 开发约定
 
@@ -499,7 +510,7 @@ aijiang_wallpaper/
 
 ### 7.1 知识产权与角色形象（最高优先级风险）
 
-- **不内置任何受版权保护的素材**：主流大模型拟人化形象（含同人图、官方吉祥物、二创 Live2D 模型等）的著作权和商标权归各自权利人所有。本仓库**不包含**任何此类素材，默认角色为项目原创占位形象。
+- **不内置任何受版权保护的素材**：主流大模型拟人化形象（含同人图、官方吉祥物、二创 Live2D 模型等）的著作权和商标权归各自权利人所有。本仓库**不包含**任何此类素材，默认角色为项目原创占位形象。用户审核选定的同人/第三方角色包只存放在用户本机 `~/Library/Application Support/Aijiang/characters/`（v0.1 迭代 5），不进仓库、不随安装包分发；`docs/research/evidence/v01-iter5-*.jpg` 仅为本地验收截图证据，形象版权仍归原作者/官方所有。
 - **素材由用户自备或使用可授权资源**：角色包格式与引擎分离；用户导入自己拥有权利或获得授权的素材；社区角色包由上传者承担权利责任，项目提供举报/下架流程。
 - **品牌与商标**：项目不使用模型厂商的官方 Logo、名称做误导性背书；如角色包引用模型名称（如「Claude 娘」「GPT 娘」等粉丝称谓），需标注为非官方同人创作，不暗示厂商认可或合作；对明确禁止同人/二创的厂商内容不提供支持。
 - **技术授权**：

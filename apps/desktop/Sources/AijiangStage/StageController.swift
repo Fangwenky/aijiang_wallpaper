@@ -2,13 +2,6 @@ import Cocoa
 import Carbon.HIToolbox
 import ConnectorCore
 
-struct CharacterPackInfo {
-  let id: String
-  let name: String
-  let dirName: String
-  let manifest: [String: Any]
-}
-
 /// 舞台总控：每显示器窗口生命周期、状态机（待机/空闲/遮挡/锁屏/电池/暂停/停用）、
 /// 光标命中穿透、菜单栏与全局快捷键、显示器变化去抖、退出/停用清理。
 final class StageController: NSObject, NSApplicationDelegate, NSMenuDelegate {
@@ -24,6 +17,11 @@ final class StageController: NSObject, NSApplicationDelegate, NSMenuDelegate {
   var stageDir: URL = URL(fileURLWithPath: FileManager.default.currentDirectoryPath)
   var packs: [CharacterPackInfo] = []
   var activePack: CharacterPackInfo?
+  // 迭代 5：用户本地角色包目录（默认 ~/Library/Application Support/Aijiang/characters/）与大图预缩放缓存
+  var charactersDir: URL?
+  var localPackCache: CharacterPackCache?
+  var packCacheDirs: [String: URL] = [:]
+  var packCachePrepared = Set<String>()
 
   var stages: [CGDirectDisplayID: StageView] = [:]
   var stageOrder: [CGDirectDisplayID] = []
@@ -393,11 +391,36 @@ final class StageController: NSObject, NSApplicationDelegate, NSMenuDelegate {
     return candidates[0]
   }
 
-  private func discoverPacks() {
+  private func resolveCharactersDir() -> URL {
+    if let s = options.charactersDir, !s.isEmpty {
+      return URL(fileURLWithPath: (s as NSString).expandingTildeInPath, isDirectory: true).standardizedFileURL
+    }
+    if let env = ProcessInfo.processInfo.environment["AIJIANG_CHARACTERS_DIR"], !env.isEmpty {
+      return URL(fileURLWithPath: (env as NSString).expandingTildeInPath, isDirectory: true).standardizedFileURL
+    }
+    return configStore.charactersDirURL
+  }
+
+  private func resolveCharactersCacheDir() -> URL {
+    if let s = options.charactersCacheDir, !s.isEmpty {
+      return URL(fileURLWithPath: (s as NSString).expandingTildeInPath, isDirectory: true).standardizedFileURL
+    }
+    if let env = ProcessInfo.processInfo.environment["AIJIANG_CHARACTERS_CACHE_DIR"], !env.isEmpty {
+      return URL(fileURLWithPath: (env as NSString).expandingTildeInPath, isDirectory: true).standardizedFileURL
+    }
+    return configStore.charactersCacheDirURL
+  }
+
+  private func discoverBuiltinPacks() -> [CharacterPackInfo] {
     let charsDir = stageDir.appendingPathComponent("characters", isDirectory: true)
-    guard let entries = try? FileManager.default.contentsOfDirectory(at: charsDir, includingPropertiesForKeys: [.isDirectoryKey], options: [.skipsHiddenFiles]) else { return }
+    guard let entries = try? FileManager.default.contentsOfDirectory(at: charsDir, includingPropertiesForKeys: [.isDirectoryKey], options: [.skipsHiddenFiles]) else { return [] }
     var found: [CharacterPackInfo] = []
     for dir in entries {
+      if PackPaths.isSymlink(dir) {
+        logEvent("character-pack-rejected", ["dir": dir.lastPathComponent, "source": "builtin", "reason": "symlink"])
+        continue
+      }
+      guard PackPaths.isDirectory(dir) else { continue }
       let manifestURL = dir.appendingPathComponent("character.json")
       guard let data = try? Data(contentsOf: manifestURL),
             let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
@@ -405,9 +428,48 @@ final class StageController: NSObject, NSApplicationDelegate, NSMenuDelegate {
             (obj["formatVersion"] as? Int) == 1 else { continue }
       let id = (obj["id"] as? String) ?? dir.lastPathComponent
       let name = (obj["name"] as? String) ?? id
-      found.append(CharacterPackInfo(id: id, name: name, dirName: dir.lastPathComponent, manifest: obj))
+      found.append(CharacterPackInfo(id: id, name: name, dirName: dir.lastPathComponent, manifest: obj, source: "builtin"))
     }
-    packs = found.sorted { $0.id < $1.id }
+    return found.sorted { $0.id < $1.id }
+  }
+
+  private func discoverPacks() {
+    let builtin = discoverBuiltinPacks()
+    charactersDir = resolveCharactersDir()
+    let local = LocalCharacterPackScanner.scan(root: charactersDir!, log: { [weak self] event, fields in
+      self?.logEvent(event, fields)
+    })
+    localPackCache = CharacterPackCache(root: resolveCharactersCacheDir(), maxEdge: options.packCacheEdge)
+    packs = CharacterPackCatalog.merge(builtin: builtin, local: local, log: { [weak self] event, fields in
+      self?.logEvent(event, fields)
+    })
+  }
+
+  /// 角色包原始目录（本地包位于用户应用数据目录，内置包位于 stageDir/characters）。
+  func originalPackDir(for pack: CharacterPackInfo) -> URL {
+    if pack.source == "local", let root = charactersDir {
+      return root.appendingPathComponent(pack.dirName, isDirectory: true)
+    }
+    return stageDir.appendingPathComponent("characters", isDirectory: true).appendingPathComponent(pack.dirName, isDirectory: true)
+  }
+
+  /// 渲染层 URL 的相对前缀：内置包仍用 ../characters/<dir>/；本地包经自定义 scheme 映射到 ../local-characters/<pack-id>/。
+  func packBase(for pack: CharacterPackInfo) -> String {
+    pack.source == "local" ? "../local-characters/\(pack.id)/" : "../characters/\(pack.dirName)/"
+  }
+
+  /// 本地角色包大图预缩放缓存目录（按需构建并记忆；内置包返回 nil）。
+  func cacheDir(for pack: CharacterPackInfo) -> URL? {
+    guard pack.source == "local", let cache = localPackCache else { return nil }
+    if packCachePrepared.contains(pack.id) { return packCacheDirs[pack.id] }
+    packCachePrepared.insert(pack.id)
+    if let dir = cache.prepare(pack: pack, packDir: originalPackDir(for: pack), log: { [weak self] event, fields in
+      self?.logEvent(event, fields)
+    }) {
+      packCacheDirs[pack.id] = dir
+      return dir
+    }
+    return nil
   }
 
   private func resolveActivePack() -> CharacterPackInfo? {
@@ -457,8 +519,11 @@ final class StageController: NSObject, NSApplicationDelegate, NSMenuDelegate {
     let screens = selectedScreens()
     screenSignature = screenSignature(screens)
     guard let pack = activePack else { return }
+    _ = cacheDir(for: pack)
     for screen in screens {
       let stage = StageView(controller: self, screen: screen, stageDir: stageDir, pack: pack,
+                            packBase: packBase(for: pack),
+                            localCharactersDir: charactersDir, localCacheRoot: localPackCache?.root,
                             rendererSetting: rendererSetting(), fps: fpsSetting, idleSec: idleSecSetting,
                             layout: options.layout, level: options.level, options: options,
                             bubbleConfig: bubbleConfigDict(), dialogueOverride: dialogueOverride, packDialogue: loadPackDialogue(pack),
@@ -821,8 +886,8 @@ final class StageController: NSObject, NSApplicationDelegate, NSMenuDelegate {
        let w = (rect["width"] as? NSNumber)?.doubleValue,
        let h = (rect["height"] as? NSNumber)?.doubleValue {
       if let pack = activePack {
-        let packDir = stageDir.appendingPathComponent("characters").appendingPathComponent(pack.dirName)
-        if let mask = HitMaskBuilder.build(pack: pack, packDir: packDir, rectX: x, rectY: y, rectW: w, rectH: h) {
+        let packDir = originalPackDir(for: pack)
+        if let mask = HitMaskBuilder.build(pack: pack, packDir: packDir, cacheDir: cacheDir(for: pack), rectX: x, rectY: y, rectW: w, rectH: h) {
           stage.hitMask = mask
           logEvent("hitmask-ready", ["x": x, "y": y, "w": w, "h": h, "maskW": mask.maskW, "maskH": mask.maskH, "display": stage.displayID])
         }
@@ -1119,7 +1184,10 @@ final class StageController: NSObject, NSApplicationDelegate, NSMenuDelegate {
     disableItem?.state = disabled ? .on : .off
     guard let sub = characterMenu else { return }
     sub.removeAllItems()
+    var lastSource: String?
     for pack in packs {
+      if let last = lastSource, last != pack.source { sub.addItem(.separator()) }
+      lastSource = pack.source
       let mi = NSMenuItem(title: pack.name, action: #selector(selectCharacter(_:)), keyEquivalent: "")
       mi.target = self
       mi.representedObject = pack.id
@@ -1198,7 +1266,7 @@ final class StageController: NSObject, NSApplicationDelegate, NSMenuDelegate {
       logEvent("dialogue-pack-invalid", ["reason": "unsafe-path", "pack": pack.id])
       return nil
     }
-    let packDir = stageDir.appendingPathComponent("characters", isDirectory: true).appendingPathComponent(pack.dirName, isDirectory: true).standardizedFileURL
+    let packDir = originalPackDir(for: pack).standardizedFileURL
     let fileURL = packDir.appendingPathComponent(rel).standardizedFileURL
     guard fileURL.path.hasPrefix(packDir.path + "/") else {
       logEvent("dialogue-pack-invalid", ["reason": "path-escape", "pack": pack.id])
@@ -1479,7 +1547,13 @@ final class StageController: NSObject, NSApplicationDelegate, NSMenuDelegate {
       "desktopIconLevel": Int(CGWindowLevelForKey(.desktopIconWindow)),
       "screens": screens,
       "stageDir": stageDir.path,
+      "charactersDir": charactersDir?.path ?? "",
+      "packCacheDir": localPackCache?.root.path ?? "",
+      "packCacheEdge": localPackCache?.maxEdge ?? options.packCacheEdge,
+      "builtinPacks": packs.filter { $0.source == "builtin" }.map { $0.id },
+      "localPacks": packs.filter { $0.source == "local" }.map { $0.id },
       "packId": activePack?.id ?? "",
+      "packSource": activePack?.source ?? "",
       "rendererRequested": rendererSetting(),
       "fps": fpsSetting,
       "idleSec": idleSecSetting,

@@ -63,6 +63,16 @@ final class ConfigStore {
     dir.appendingPathComponent("affection.sqlite")
   }
 
+  /// 用户本地角色包根目录（~/Library/Application Support/Aijiang/characters/，0700）。
+  var charactersDirURL: URL {
+    dir.appendingPathComponent("characters", isDirectory: true)
+  }
+
+  /// 本地角色包大图预缩放缓存根目录（~/Library/Application Support/Aijiang/cache/characters/，0700）。
+  var charactersCacheDirURL: URL {
+    dir.appendingPathComponent("cache", isDirectory: true).appendingPathComponent("characters", isDirectory: true)
+  }
+
   /// 确保应用数据目录权限收紧为 0700（即使目录已存在）。
   func ensureDirPermissions() {
     try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])

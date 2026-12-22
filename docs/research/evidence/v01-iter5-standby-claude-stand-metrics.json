@@ -1,0 +1,998 @@
+{
+  "label": "iter5-claude-stand-60",
+  "argv": [
+    "./dist/Aijiang.app/Contents/MacOS/AijiangStage",
+    "--display",
+    "33",
+    "--character",
+    "claude-stand",
+    "--renderer",
+    "css",
+    "--ignore-battery",
+    "--idle-sec",
+    "100000",
+    "--agent-home",
+    "/tmp/aijiang-perf-agent",
+    "--affection-db",
+    "build/perf/iter5/perf.sqlite",
+    "--wallpaper-theme",
+    "aurora-night",
+    "--stats",
+    "build/perf/iter5/standby-claude-stand-app.jsonl"
+  ],
+  "warmupSec": 5.0,
+  "durationSec": 60.0,
+  "intervalSec": 3.0,
+  "sampledSec": 60.1,
+  "samples": 20,
+  "cpuMean": 7.5,
+  "cpuMax": 9.49,
+  "cpuMin": 6.24,
+  "rssMeanMB": 114.9,
+  "rssMaxMB": 154.2,
+  "rssMinMB": 91.2,
+  "fpsCount": 60,
+  "fpsMean": 30.0,
+  "fpsMin": 29,
+  "fpsMax": 31,
+  "targetFps": [
+    30
+  ],
+  "reasons": [
+    "standby"
+  ],
+  "renderers": [
+    "css"
+  ],
+  "visibleFlags": [
+    true
+  ],
+  "statesSeen": [
+    [
+      "standby",
+      30
+    ]
+  ],
+  "perProcessLast": [
+    {
+      "pid": 47809,
+      "cpu": 4.42,
+      "rssMB": 51.5,
+      "comm": "AijiangStage"
+    },
+    {
+      "pid": 47812,
+      "cpu": 0.49,
+      "rssMB": 21.0,
+      "comm": "com.apple.WebKit.GPU"
+    },
+    {
+      "pid": 47813,
+      "cpu": 2.95,
+      "rssMB": 23.5,
+      "comm": "com.apple.WebKit.WebContent"
+    },
+    {
+      "pid": 47814,
+      "cpu": 0.0,
+      "rssMB": 5.2,
+      "comm": "com.apple.WebKit.Networking"
+    },
+    {
+      "pid": 47826,
+      "cpu": 0.0,
+      "rssMB": 8.5,
+      "comm": "com.apple.WebKit.WebContent.EnhancedSecurity"
+    }
+  ],
+  "events": [
+    "state",
+    "state",
+    "ready",
+    "bubble-shown",
+    "quit",
+    "cleanup-done"
+  ],
+  "rawSamples": [
+    {
+      "ts": 1797955388426,
+      "elapsed": 3.05,
+      "cpuPercent": 7.88,
+      "rssMB": 154.2,
+      "pids": [
+        47809,
+        47812,
+        47813,
+        47814,
+        47826
+      ],
+      "procs": [
+        {
+          "pid": 47809,
+          "cpu": 4.6,
+          "rssMB": 72.3,
+          "comm": "AijiangStage"
+        },
+        {
+          "pid": 47812,
+          "cpu": 0.33,
+          "rssMB": 20.2,
+          "comm": "com.apple.WebKit.GPU"
+        },
+        {
+          "pid": 47813,
+          "cpu": 2.95,
+          "rssMB": 33.4,
+          "comm": "com.apple.WebKit.WebContent"
+        },
+        {
+          "pid": 47814,
+          "cpu": 0.0,
+          "rssMB": 8.2,
+          "comm": "com.apple.WebKit.Networking"
+        },
+        {
+          "pid": 47826,
+          "cpu": 0.0,
+          "rssMB": 20.2,
+          "comm": "com.apple.WebKit.WebContent.EnhancedSecurity"
+        }
+      ]
+    },
+    {
+      "ts": 1797955391476,
+      "elapsed": 6.1,
+      "cpuPercent": 6.89,
+      "rssMB": 124.7,
+      "pids": [
+        47809,
+        47812,
+        47813,
+        47814,
+        47826
+      ],
+      "procs": [
+        {
+          "pid": 47809,
+          "cpu": 4.26,
+          "rssMB": 63.0,
+          "comm": "AijiangStage"
+        },
+        {
+          "pid": 47812,
+          "cpu": 0.0,
+          "rssMB": 14.8,
+          "comm": "com.apple.WebKit.GPU"
+        },
+        {
+          "pid": 47813,
+          "cpu": 2.62,
+          "rssMB": 22.0,
+          "comm": "com.apple.WebKit.WebContent"
+        },
+        {
+          "pid": 47814,
+          "cpu": 0.0,
+          "rssMB": 5.4,
+          "comm": "com.apple.WebKit.Networking"
+        },
+        {
+          "pid": 47826,
+          "cpu": 0.0,
+          "rssMB": 19.5,
+          "comm": "com.apple.WebKit.WebContent.EnhancedSecurity"
+        }
+      ]
+    },
+    {
+      "ts": 1797955394546,
+      "elapsed": 9.17,
+      "cpuPercent": 7.17,
+      "rssMB": 120.6,
+      "pids": [
+        47809,
+        47812,
+        47813,
+        47814,
+        47826
+      ],
+      "procs": [
+        {
+          "pid": 47809,
+          "cpu": 3.58,
+          "rssMB": 62.5,
+          "comm": "AijiangStage"
+        },
+        {
+          "pid": 47812,
+          "cpu": 0.33,
+          "rssMB": 14.7,
+          "comm": "com.apple.WebKit.GPU"
+        },
+        {
+          "pid": 47813,
+          "cpu": 3.26,
+          "rssMB": 22.1,
+          "comm": "com.apple.WebKit.WebContent"
+        },
+        {
+          "pid": 47814,
+          "cpu": 0.0,
+          "rssMB": 5.5,
+          "comm": "com.apple.WebKit.Networking"
+        },
+        {
+          "pid": 47826,
+          "cpu": 0.0,
+          "rssMB": 15.8,
+          "comm": "com.apple.WebKit.WebContent.EnhancedSecurity"
+        }
+      ]
+    },
+    {
+      "ts": 1797955397582,
+      "elapsed": 12.2,
+      "cpuPercent": 7.58,
+      "rssMB": 115.5,
+      "pids": [
+        47809,
+        47812,
+        47813,
+        47814,
+        47826
+      ],
+      "procs": [
+        {
+          "pid": 47809,
+          "cpu": 4.28,
+          "rssMB": 61.9,
+          "comm": "AijiangStage"
+        },
+        {
+          "pid": 47812,
+          "cpu": 0.33,
+          "rssMB": 14.0,
+          "comm": "com.apple.WebKit.GPU"
+        },
+        {
+          "pid": 47813,
+          "cpu": 2.96,
+          "rssMB": 21.6,
+          "comm": "com.apple.WebKit.WebContent"
+        },
+        {
+          "pid": 47814,
+          "cpu": 0.0,
+          "rssMB": 5.3,
+          "comm": "com.apple.WebKit.Networking"
+        },
+        {
+          "pid": 47826,
+          "cpu": 0.0,
+          "rssMB": 12.8,
+          "comm": "com.apple.WebKit.WebContent.EnhancedSecurity"
+        }
+      ]
+    },
+    {
+      "ts": 1797955400641,
+      "elapsed": 15.26,
+      "cpuPercent": 6.87,
+      "rssMB": 115.9,
+      "pids": [
+        47809,
+        47812,
+        47813,
+        47814,
+        47826
+      ],
+      "procs": [
+        {
+          "pid": 47809,
+          "cpu": 4.25,
+          "rssMB": 62.4,
+          "comm": "AijiangStage"
+        },
+        {
+          "pid": 47812,
+          "cpu": 0.33,
+          "rssMB": 14.0,
+          "comm": "com.apple.WebKit.GPU"
+        },
+        {
+          "pid": 47813,
+          "cpu": 2.29,
+          "rssMB": 21.5,
+          "comm": "com.apple.WebKit.WebContent"
+        },
+        {
+          "pid": 47814,
+          "cpu": 0.0,
+          "rssMB": 5.4,
+          "comm": "com.apple.WebKit.Networking"
+        },
+        {
+          "pid": 47826,
+          "cpu": 0.0,
+          "rssMB": 12.8,
+          "comm": "com.apple.WebKit.WebContent.EnhancedSecurity"
+        }
+      ]
+    },
+    {
+      "ts": 1797955403708,
+      "elapsed": 18.33,
+      "cpuPercent": 7.82,
+      "rssMB": 115.9,
+      "pids": [
+        47809,
+        47812,
+        47813,
+        47814,
+        47826
+      ],
+      "procs": [
+        {
+          "pid": 47809,
+          "cpu": 4.24,
+          "rssMB": 62.0,
+          "comm": "AijiangStage"
+        },
+        {
+          "pid": 47812,
+          "cpu": 0.33,
+          "rssMB": 14.0,
+          "comm": "com.apple.WebKit.GPU"
+        },
+        {
+          "pid": 47813,
+          "cpu": 3.26,
+          "rssMB": 21.8,
+          "comm": "com.apple.WebKit.WebContent"
+        },
+        {
+          "pid": 47814,
+          "cpu": 0.0,
+          "rssMB": 5.4,
+          "comm": "com.apple.WebKit.Networking"
+        },
+        {
+          "pid": 47826,
+          "cpu": 0.0,
+          "rssMB": 12.8,
+          "comm": "com.apple.WebKit.WebContent.EnhancedSecurity"
+        }
+      ]
+    },
+    {
+      "ts": 1797955406751,
+      "elapsed": 21.37,
+      "cpuPercent": 7.56,
+      "rssMB": 116.7,
+      "pids": [
+        47809,
+        47812,
+        47813,
+        47814,
+        47826
+      ],
+      "procs": [
+        {
+          "pid": 47809,
+          "cpu": 4.27,
+          "rssMB": 62.4,
+          "comm": "AijiangStage"
+        },
+        {
+          "pid": 47812,
+          "cpu": 0.33,
+          "rssMB": 14.0,
+          "comm": "com.apple.WebKit.GPU"
+        },
+        {
+          "pid": 47813,
+          "cpu": 2.96,
+          "rssMB": 22.2,
+          "comm": "com.apple.WebKit.WebContent"
+        },
+        {
+          "pid": 47814,
+          "cpu": 0.0,
+          "rssMB": 5.4,
+          "comm": "com.apple.WebKit.Networking"
+        },
+        {
+          "pid": 47826,
+          "cpu": 0.0,
+          "rssMB": 12.8,
+          "comm": "com.apple.WebKit.WebContent.EnhancedSecurity"
+        }
+      ]
+    },
+    {
+      "ts": 1797955409794,
+      "elapsed": 24.41,
+      "cpuPercent": 7.56,
+      "rssMB": 117.6,
+      "pids": [
+        47809,
+        47812,
+        47813,
+        47814,
+        47826
+      ],
+      "procs": [
+        {
+          "pid": 47809,
+          "cpu": 4.6,
+          "rssMB": 63.4,
+          "comm": "AijiangStage"
+        },
+        {
+          "pid": 47812,
+          "cpu": 0.33,
+          "rssMB": 14.0,
+          "comm": "com.apple.WebKit.GPU"
+        },
+        {
+          "pid": 47813,
+          "cpu": 2.63,
+          "rssMB": 22.1,
+          "comm": "com.apple.WebKit.WebContent"
+        },
+        {
+          "pid": 47814,
+          "cpu": 0.0,
+          "rssMB": 5.4,
+          "comm": "com.apple.WebKit.Networking"
+        },
+        {
+          "pid": 47826,
+          "cpu": 0.0,
+          "rssMB": 12.8,
+          "comm": "com.apple.WebKit.WebContent.EnhancedSecurity"
+        }
+      ]
+    },
+    {
+      "ts": 1797955412846,
+      "elapsed": 27.47,
+      "cpuPercent": 7.86,
+      "rssMB": 120.0,
+      "pids": [
+        47809,
+        47812,
+        47813,
+        47814,
+        47826
+      ],
+      "procs": [
+        {
+          "pid": 47809,
+          "cpu": 4.59,
+          "rssMB": 63.9,
+          "comm": "AijiangStage"
+        },
+        {
+          "pid": 47812,
+          "cpu": 0.33,
+          "rssMB": 14.4,
+          "comm": "com.apple.WebKit.GPU"
+        },
+        {
+          "pid": 47813,
+          "cpu": 2.95,
+          "rssMB": 23.0,
+          "comm": "com.apple.WebKit.WebContent"
+        },
+        {
+          "pid": 47814,
+          "cpu": 0.0,
+          "rssMB": 6.0,
+          "comm": "com.apple.WebKit.Networking"
+        },
+        {
+          "pid": 47826,
+          "cpu": 0.0,
+          "rssMB": 12.8,
+          "comm": "com.apple.WebKit.WebContent.EnhancedSecurity"
+        }
+      ]
+    },
+    {
+      "ts": 1797955415896,
+      "elapsed": 30.52,
+      "cpuPercent": 7.87,
+      "rssMB": 119.6,
+      "pids": [
+        47809,
+        47812,
+        47813,
+        47814,
+        47826
+      ],
+      "procs": [
+        {
+          "pid": 47809,
+          "cpu": 3.93,
+          "rssMB": 63.0,
+          "comm": "AijiangStage"
+        },
+        {
+          "pid": 47812,
+          "cpu": 0.33,
+          "rssMB": 13.9,
+          "comm": "com.apple.WebKit.GPU"
+        },
+        {
+          "pid": 47813,
+          "cpu": 3.61,
+          "rssMB": 24.5,
+          "comm": "com.apple.WebKit.WebContent"
+        },
+        {
+          "pid": 47814,
+          "cpu": 0.0,
+          "rssMB": 5.4,
+          "comm": "com.apple.WebKit.Networking"
+        },
+        {
+          "pid": 47826,
+          "cpu": 0.0,
+          "rssMB": 12.8,
+          "comm": "com.apple.WebKit.WebContent.EnhancedSecurity"
+        }
+      ]
+    },
+    {
+      "ts": 1797955418964,
+      "elapsed": 33.59,
+      "cpuPercent": 7.5,
+      "rssMB": 117.4,
+      "pids": [
+        47809,
+        47812,
+        47813,
+        47814,
+        47826
+      ],
+      "procs": [
+        {
+          "pid": 47809,
+          "cpu": 4.89,
+          "rssMB": 62.8,
+          "comm": "AijiangStage"
+        },
+        {
+          "pid": 47812,
+          "cpu": 0.33,
+          "rssMB": 13.9,
+          "comm": "com.apple.WebKit.GPU"
+        },
+        {
+          "pid": 47813,
+          "cpu": 2.28,
+          "rssMB": 22.6,
+          "comm": "com.apple.WebKit.WebContent"
+        },
+        {
+          "pid": 47814,
+          "cpu": 0.0,
+          "rssMB": 5.4,
+          "comm": "com.apple.WebKit.Networking"
+        },
+        {
+          "pid": 47826,
+          "cpu": 0.0,
+          "rssMB": 12.8,
+          "comm": "com.apple.WebKit.WebContent.EnhancedSecurity"
+        }
+      ]
+    },
+    {
+      "ts": 1797955422016,
+      "elapsed": 36.64,
+      "cpuPercent": 7.54,
+      "rssMB": 117.4,
+      "pids": [
+        47809,
+        47812,
+        47813,
+        47814,
+        47826
+      ],
+      "procs": [
+        {
+          "pid": 47809,
+          "cpu": 3.6,
+          "rssMB": 63.0,
+          "comm": "AijiangStage"
+        },
+        {
+          "pid": 47812,
+          "cpu": 0.33,
+          "rssMB": 13.9,
+          "comm": "com.apple.WebKit.GPU"
+        },
+        {
+          "pid": 47813,
+          "cpu": 3.6,
+          "rssMB": 22.4,
+          "comm": "com.apple.WebKit.WebContent"
+        },
+        {
+          "pid": 47814,
+          "cpu": 0.0,
+          "rssMB": 5.4,
+          "comm": "com.apple.WebKit.Networking"
+        },
+        {
+          "pid": 47826,
+          "cpu": 0.0,
+          "rssMB": 12.8,
+          "comm": "com.apple.WebKit.WebContent.EnhancedSecurity"
+        }
+      ]
+    },
+    {
+      "ts": 1797955425063,
+      "elapsed": 39.68,
+      "cpuPercent": 7.22,
+      "rssMB": 105.4,
+      "pids": [
+        47809,
+        47812,
+        47813,
+        47814,
+        47826
+      ],
+      "procs": [
+        {
+          "pid": 47809,
+          "cpu": 3.61,
+          "rssMB": 52.8,
+          "comm": "AijiangStage"
+        },
+        {
+          "pid": 47812,
+          "cpu": 0.33,
+          "rssMB": 13.5,
+          "comm": "com.apple.WebKit.GPU"
+        },
+        {
+          "pid": 47813,
+          "cpu": 3.28,
+          "rssMB": 21.4,
+          "comm": "com.apple.WebKit.WebContent"
+        },
+        {
+          "pid": 47814,
+          "cpu": 0.0,
+          "rssMB": 5.3,
+          "comm": "com.apple.WebKit.Networking"
+        },
+        {
+          "pid": 47826,
+          "cpu": 0.0,
+          "rssMB": 12.4,
+          "comm": "com.apple.WebKit.WebContent.EnhancedSecurity"
+        }
+      ]
+    },
+    {
+      "ts": 1797955428123,
+      "elapsed": 42.74,
+      "cpuPercent": 7.52,
+      "rssMB": 104.0,
+      "pids": [
+        47809,
+        47812,
+        47813,
+        47814,
+        47826
+      ],
+      "procs": [
+        {
+          "pid": 47809,
+          "cpu": 3.92,
+          "rssMB": 52.3,
+          "comm": "AijiangStage"
+        },
+        {
+          "pid": 47812,
+          "cpu": 0.33,
+          "rssMB": 13.4,
+          "comm": "com.apple.WebKit.GPU"
+        },
+        {
+          "pid": 47813,
+          "cpu": 3.27,
+          "rssMB": 20.7,
+          "comm": "com.apple.WebKit.WebContent"
+        },
+        {
+          "pid": 47814,
+          "cpu": 0.0,
+          "rssMB": 5.3,
+          "comm": "com.apple.WebKit.Networking"
+        },
+        {
+          "pid": 47826,
+          "cpu": 0.0,
+          "rssMB": 12.4,
+          "comm": "com.apple.WebKit.WebContent.EnhancedSecurity"
+        }
+      ]
+    },
+    {
+      "ts": 1797955431169,
+      "elapsed": 45.79,
+      "cpuPercent": 6.24,
+      "rssMB": 91.2,
+      "pids": [
+        47809,
+        47812,
+        47813,
+        47814,
+        47826
+      ],
+      "procs": [
+        {
+          "pid": 47809,
+          "cpu": 3.94,
+          "rssMB": 48.7,
+          "comm": "AijiangStage"
+        },
+        {
+          "pid": 47812,
+          "cpu": 0.0,
+          "rssMB": 12.0,
+          "comm": "com.apple.WebKit.GPU"
+        },
+        {
+          "pid": 47813,
+          "cpu": 2.3,
+          "rssMB": 16.8,
+          "comm": "com.apple.WebKit.WebContent"
+        },
+        {
+          "pid": 47814,
+          "cpu": 0.0,
+          "rssMB": 5.2,
+          "comm": "com.apple.WebKit.Networking"
+        },
+        {
+          "pid": 47826,
+          "cpu": 0.0,
+          "rssMB": 8.5,
+          "comm": "com.apple.WebKit.WebContent.EnhancedSecurity"
+        }
+      ]
+    },
+    {
+      "ts": 1797955434223,
+      "elapsed": 48.84,
+      "cpuPercent": 7.86,
+      "rssMB": 94.8,
+      "pids": [
+        47809,
+        47812,
+        47813,
+        47814,
+        47826
+      ],
+      "procs": [
+        {
+          "pid": 47809,
+          "cpu": 4.58,
+          "rssMB": 49.1,
+          "comm": "AijiangStage"
+        },
+        {
+          "pid": 47812,
+          "cpu": 0.33,
+          "rssMB": 12.0,
+          "comm": "com.apple.WebKit.GPU"
+        },
+        {
+          "pid": 47813,
+          "cpu": 2.95,
+          "rssMB": 19.9,
+          "comm": "com.apple.WebKit.WebContent"
+        },
+        {
+          "pid": 47814,
+          "cpu": 0.0,
+          "rssMB": 5.2,
+          "comm": "com.apple.WebKit.Networking"
+        },
+        {
+          "pid": 47826,
+          "cpu": 0.0,
+          "rssMB": 8.5,
+          "comm": "com.apple.WebKit.WebContent.EnhancedSecurity"
+        }
+      ]
+    },
+    {
+      "ts": 1797955437279,
+      "elapsed": 51.9,
+      "cpuPercent": 6.87,
+      "rssMB": 93.5,
+      "pids": [
+        47809,
+        47812,
+        47813,
+        47814,
+        47826
+      ],
+      "procs": [
+        {
+          "pid": 47809,
+          "cpu": 3.27,
+          "rssMB": 49.2,
+          "comm": "AijiangStage"
+        },
+        {
+          "pid": 47812,
+          "cpu": 0.33,
+          "rssMB": 12.1,
+          "comm": "com.apple.WebKit.GPU"
+        },
+        {
+          "pid": 47813,
+          "cpu": 3.27,
+          "rssMB": 18.5,
+          "comm": "com.apple.WebKit.WebContent"
+        },
+        {
+          "pid": 47814,
+          "cpu": 0.0,
+          "rssMB": 5.2,
+          "comm": "com.apple.WebKit.Networking"
+        },
+        {
+          "pid": 47826,
+          "cpu": 0.0,
+          "rssMB": 8.5,
+          "comm": "com.apple.WebKit.WebContent.EnhancedSecurity"
+        }
+      ]
+    },
+    {
+      "ts": 1797955440334,
+      "elapsed": 54.96,
+      "cpuPercent": 9.49,
+      "rssMB": 120.8,
+      "pids": [
+        47809,
+        47812,
+        47813,
+        47814,
+        47826
+      ],
+      "procs": [
+        {
+          "pid": 47809,
+          "cpu": 5.89,
+          "rssMB": 50.7,
+          "comm": "AijiangStage"
+        },
+        {
+          "pid": 47812,
+          "cpu": 0.98,
+          "rssMB": 24.7,
+          "comm": "com.apple.WebKit.GPU"
+        },
+        {
+          "pid": 47813,
+          "cpu": 2.62,
+          "rssMB": 31.7,
+          "comm": "com.apple.WebKit.WebContent"
+        },
+        {
+          "pid": 47814,
+          "cpu": 0.0,
+          "rssMB": 5.2,
+          "comm": "com.apple.WebKit.Networking"
+        },
+        {
+          "pid": 47826,
+          "cpu": 0.0,
+          "rssMB": 8.5,
+          "comm": "com.apple.WebKit.WebContent.EnhancedSecurity"
+        }
+      ]
+    },
+    {
+      "ts": 1797955443398,
+      "elapsed": 58.02,
+      "cpuPercent": 6.85,
+      "rssMB": 122.9,
+      "pids": [
+        47809,
+        47812,
+        47813,
+        47814,
+        47826
+      ],
+      "procs": [
+        {
+          "pid": 47809,
+          "cpu": 3.26,
+          "rssMB": 52.0,
+          "comm": "AijiangStage"
+        },
+        {
+          "pid": 47812,
+          "cpu": 0.33,
+          "rssMB": 24.5,
+          "comm": "com.apple.WebKit.GPU"
+        },
+        {
+          "pid": 47813,
+          "cpu": 3.26,
+          "rssMB": 32.6,
+          "comm": "com.apple.WebKit.WebContent"
+        },
+        {
+          "pid": 47814,
+          "cpu": 0.0,
+          "rssMB": 5.2,
+          "comm": "com.apple.WebKit.Networking"
+        },
+        {
+          "pid": 47826,
+          "cpu": 0.0,
+          "rssMB": 8.5,
+          "comm": "com.apple.WebKit.WebContent.EnhancedSecurity"
+        }
+      ]
+    },
+    {
+      "ts": 1797955445435,
+      "elapsed": 60.06,
+      "cpuPercent": 7.85,
+      "rssMB": 109.7,
+      "pids": [
+        47809,
+        47812,
+        47813,
+        47814,
+        47826
+      ],
+      "procs": [
+        {
+          "pid": 47809,
+          "cpu": 4.42,
+          "rssMB": 51.5,
+          "comm": "AijiangStage"
+        },
+        {
+          "pid": 47812,
+          "cpu": 0.49,
+          "rssMB": 21.0,
+          "comm": "com.apple.WebKit.GPU"
+        },
+        {
+          "pid": 47813,
+          "cpu": 2.95,
+          "rssMB": 23.5,
+          "comm": "com.apple.WebKit.WebContent"
+        },
+        {
+          "pid": 47814,
+          "cpu": 0.0,
+          "rssMB": 5.2,
+          "comm": "com.apple.WebKit.Networking"
+        },
+        {
+          "pid": 47826,
+          "cpu": 0.0,
+          "rssMB": 8.5,
+          "comm": "com.apple.WebKit.WebContent.EnhancedSecurity"
+        }
+      ]
+    }
+  ]
+}

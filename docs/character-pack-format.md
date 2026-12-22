@@ -1,6 +1,6 @@
 # AI 酱角色包格式 v1（Aijiang Character Pack）
 
-一个角色包 = 一个文件夹（建议放在 `resources/characters/<pack-id>/`），包含 `character.json` 与分层 PNG/WebP 素材；可选择附带透明视频（HEVC with alpha）与台词包 JSON。渲染层用严格校验器加载（`packages/renderer/src/character/pack.ts`），拒绝远程 URL、绝对路径与目录穿越。
+一个角色包 = 一个文件夹（内置原创包放在 `resources/characters/<pack-id>/`；用户本地角色包放在 `~/Library/Application Support/Aijiang/characters/<pack-id>/`，目录名需等于 `id`、目录 0700 / 文件 0600），包含 `character.json` 与分层 PNG/WebP 素材；可选择附带透明视频（HEVC with alpha）与台词包 JSON。渲染层用严格校验器加载（`packages/renderer/src/character/pack.ts`），宿主对用户本地包在启动扫描时执行同一套字段校验并额外校验素材文件（真实 PNG/WebP 类型、尺寸与 canvas 宽高比一致、逐段拒绝符号链接与非法路径），详见 [ADR-0007](adr/0007-local-character-packs.md)；拒绝远程 URL、绝对路径与目录穿越。
 
 ## character.json 字段
 

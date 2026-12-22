@@ -1,9 +1,12 @@
 import Cocoa
+import ImageIO
 
 /// 设置窗口内的壁纸预览：实时动画主题背景 + 当前角色包分层 PNG 缩略合成。
+/// 大图走缩略解码（≤512px）避免把 4096 级原图整张解码进内存；本地角色包优先使用预缩放缓存。
 final class WallpaperPreviewView: NSView {
   private var background: WallpaperBackgroundView?
   private var characterImages: [NSImage] = []
+  private var canvasAspect: CGFloat = 600.0 / 760.0
   private(set) var themeID = ""
   private(set) var characterPackID = ""
   private(set) var characterLayerCount = 0
@@ -24,7 +27,7 @@ final class WallpaperPreviewView: NSView {
   var isAnimating: Bool { (background?.playbackSpeed ?? 0) > 0 }
   var themeName: String { background?.theme.name ?? "" }
 
-  func configure(theme: WallpaperTheme, pack: CharacterPackInfo?, packDir: URL?) {
+  func configure(theme: WallpaperTheme, pack: CharacterPackInfo?, packDir: URL?, cacheDir: URL? = nil) {
     let themeChanged = theme.id != themeID || background == nil
     let packChanged = (pack?.id ?? "") != characterPackID || themeChanged
     themeID = theme.id
@@ -37,7 +40,14 @@ final class WallpaperPreviewView: NSView {
     }
     if packChanged {
       characterPackID = pack?.id ?? ""
-      characterImages = WallpaperPreviewView.loadLayerImages(pack: pack, packDir: packDir)
+      if let canvas = pack?.manifest["canvas"] as? [String: Any],
+         let w = (canvas["width"] as? NSNumber)?.doubleValue,
+         let h = (canvas["height"] as? NSNumber)?.doubleValue, w > 0, h > 0 {
+        canvasAspect = CGFloat(w / h)
+      } else {
+        canvasAspect = 600.0 / 760.0
+      }
+      characterImages = WallpaperPreviewView.loadLayerImages(pack: pack, packDir: packDir, cacheDir: cacheDir)
       characterLayerCount = characterImages.count
     }
     needsDisplay = true
@@ -50,7 +60,7 @@ final class WallpaperPreviewView: NSView {
     needsDisplay = true
   }
 
-  static func loadLayerImages(pack: CharacterPackInfo?, packDir: URL?) -> [NSImage] {
+  static func loadLayerImages(pack: CharacterPackInfo?, packDir: URL?, cacheDir: URL? = nil) -> [NSImage] {
     guard let pack = pack, let packDir = packDir,
           let layers = pack.manifest["layers"] as? [[String: Any]] else { return [] }
     let sorted = layers.sorted { (($0["z"] as? NSNumber)?.doubleValue ?? 0) < (($1["z"] as? NSNumber)?.doubleValue ?? 0) }
@@ -64,19 +74,39 @@ final class WallpaperPreviewView: NSView {
         rel = layer["src"] as? String
       }
       guard let rel = rel, !rel.contains(".."), !rel.hasPrefix("/") else { continue }
-      let url = packDir.appendingPathComponent(rel)
-      if let img = NSImage(contentsOf: url) { images.append(img) }
+      guard let url = PackResources.resolve(rel: rel, packDir: packDir, cacheDir: cacheDir) else { continue }
+      if let img = loadThumbnail(url, maxEdge: 512) { images.append(img) }
     }
     return images
+  }
+
+  private static func loadThumbnail(_ url: URL, maxEdge: Int) -> NSImage? {
+    guard let src = CGImageSourceCreateWithURL(url as CFURL, nil) else { return nil }
+    let opts: [CFString: Any] = [
+      kCGImageSourceCreateThumbnailFromImageAlways: true,
+      kCGImageSourceCreateThumbnailWithTransform: true,
+      kCGImageSourceThumbnailMaxPixelSize: maxEdge,
+      kCGImageSourceShouldCacheImmediately: true,
+    ]
+    if let cg = CGImageSourceCreateThumbnailAtIndex(src, 0, opts as CFDictionary) {
+      return NSImage(cgImage: cg, size: NSSize(width: cg.width, height: cg.height))
+    }
+    return NSImage(contentsOf: url)
   }
 
   override func draw(_ dirtyRect: NSRect) {
     super.draw(dirtyRect)
     guard !characterImages.isEmpty else { return }
-    let canvasW = 600.0, canvasH = 760.0
-    let targetH = bounds.height * 0.82
-    let targetW = targetH * canvasW / canvasH
-    let rect = NSRect(x: bounds.width * 0.76 - targetW / 2, y: bounds.height * 0.06, width: targetW, height: targetH)
+    var targetH = bounds.height * 0.82
+    var targetW = targetH * canvasAspect
+    let maxW = bounds.width * 0.80
+    if targetW > maxW {
+      targetW = maxW
+      targetH = targetW / canvasAspect
+    }
+    let maxX = max(8, bounds.width - targetW - 8)
+    let x = min(maxX, max(8, bounds.width * 0.78 - targetW / 2))
+    let rect = NSRect(x: x, y: bounds.height * 0.06, width: targetW, height: targetH)
     for img in characterImages {
       img.draw(in: rect, from: .zero, operation: .sourceOver, fraction: 1.0, respectFlipped: false, hints: [.interpolation: NSImageInterpolation.high.rawValue])
     }

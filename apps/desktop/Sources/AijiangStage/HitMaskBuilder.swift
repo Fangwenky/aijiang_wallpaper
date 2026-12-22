@@ -9,7 +9,7 @@ enum HitMaskBuilder {
   static let maskWidth = 150
   static let alphaThreshold: UInt8 = 24
 
-  static func build(pack: CharacterPackInfo, packDir: URL, rectX: Double, rectY: Double, rectW: Double, rectH: Double) -> HitMask? {
+  static func build(pack: CharacterPackInfo, packDir: URL, cacheDir: URL? = nil, rectX: Double, rectY: Double, rectW: Double, rectH: Double) -> HitMask? {
     guard rectW > 0, rectH > 0,
           let canvas = pack.manifest["canvas"] as? [String: Any],
           let cw = (canvas["width"] as? NSNumber)?.doubleValue,
@@ -37,7 +37,7 @@ enum HitMaskBuilder {
         rel = layer["src"] as? String
       }
       guard let rel = rel, !rel.contains(".."), !rel.hasPrefix("/") else { continue }
-      let url = packDir.appendingPathComponent(rel)
+      guard let url = PackResources.resolve(rel: rel, packDir: packDir, cacheDir: cacheDir) else { continue }
       guard let img = loadImage(url) else { continue }
       let off = layer["offset"] as? [String: Any]
       let ox = ((off?["x"] as? NSNumber)?.doubleValue ?? 0) * scale
@@ -58,8 +58,15 @@ enum HitMaskBuilder {
     return HitMask(x: rectX, y: rectY, w: rectW, h: rectH, maskW: maskW, maskH: maskH, bits: bits)
   }
 
+  /// 低分辨率解码（≤320px 缩略），避免把 4096 级原图整张解码进宿主内存。
   private static func loadImage(_ url: URL) -> CGImage? {
     guard let src = CGImageSourceCreateWithURL(url as CFURL, nil) else { return nil }
-    return CGImageSourceCreateImageAtIndex(src, 0, nil)
+    let opts: [CFString: Any] = [
+      kCGImageSourceCreateThumbnailFromImageAlways: true,
+      kCGImageSourceCreateThumbnailWithTransform: true,
+      kCGImageSourceThumbnailMaxPixelSize: 320,
+      kCGImageSourceShouldCacheImmediately: true,
+    ]
+    return CGImageSourceCreateThumbnailAtIndex(src, 0, opts as CFDictionary) ?? CGImageSourceCreateImageAtIndex(src, 0, nil)
   }
 }

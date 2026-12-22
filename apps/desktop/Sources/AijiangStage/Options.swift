@@ -52,6 +52,10 @@ struct LaunchOptions {
   var wallpaperMode = "self-drawn"
   var wallpaperTheme: String?
   var wallpaperSelfTest = false
+  // 迭代 5：本地角色包目录（默认 ~/Library/Application Support/Aijiang/characters/）与大图预缩放缓存
+  var charactersDir: String?
+  var charactersCacheDir: String?
+  var packCacheEdge: Int = 1600
 
   static func parse(_ argv: [String]) -> LaunchOptions {
     var o = LaunchOptions()
@@ -130,6 +134,10 @@ struct LaunchOptions {
       case "wallpaper-mode": o.wallpaperMode = (takeValue(inline) ?? "self-drawn").lowercased()
       case "wallpaper-theme": o.wallpaperTheme = takeValue(inline)
       case "wallpaper-selftest": o.wallpaperSelfTest = true
+      case "characters-dir": o.charactersDir = takeValue(inline)
+      case "characters-cache-dir": o.charactersCacheDir = takeValue(inline)
+      case "pack-cache-edge":
+        if let v = takeValue(inline).flatMap(Int.init) { o.packCacheEdge = max(256, min(4096, v)) }
       case "start-disabled": o.startDisabled = true
       case "simulate-battery": o.simulateBattery = true
       case "simulate-lock": o.simulateLock = true

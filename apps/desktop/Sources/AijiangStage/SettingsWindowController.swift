@@ -385,8 +385,9 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
     }
     themeSummaryLabel.stringValue = currentTheme.summary
     if let pack = c.activePack {
-      let packDir = c.stageDir.appendingPathComponent("characters", isDirectory: true).appendingPathComponent(pack.dirName, isDirectory: true)
-      previewView.configure(theme: currentTheme, pack: pack, packDir: packDir)
+      let packDir = c.originalPackDir(for: pack)
+      let cacheDir = c.cacheDir(for: pack)
+      previewView.configure(theme: currentTheme, pack: pack, packDir: packDir, cacheDir: cacheDir)
     } else {
       previewView.configure(theme: currentTheme, pack: nil, packDir: nil)
     }
@@ -682,6 +683,49 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
     let charCount = characterPopup.numberOfItems
     characterChanged()
     log("settings-selftest-character", ["ok": charCount >= 1 && charTitle.contains("AI 酱"), "count": charCount, "selected": charTitle, "pack": c.activePack?.id ?? ""])
+
+    // 迭代 5：本地角色包可在设置下拉选中并持久化到 config.json；菜单「角色」子菜单也能切回原角色
+    let localPacks = c.packs.filter { $0.source == "local" }
+    if let local = localPacks.first {
+      let originalId = c.activePack?.id ?? ""
+      let popupHasLocal = characterPopup.itemArray.contains { ($0.representedObject as? String) == local.id }
+      if let idx = characterPopup.itemArray.firstIndex(where: { ($0.representedObject as? String) == local.id }) {
+        characterPopup.selectItem(at: idx)
+        characterChanged()
+      }
+      let switchedActive = c.activePack?.id == local.id
+      let switchedConfig = c.userConfig.characterPack == local.id
+      let persisted = c.configStore.load().characterPack == local.id
+      let stagePackOK = !c.stages.isEmpty && c.stages.values.allSatisfy { $0.packID == local.id }
+      let menuHasLocal = c.characterMenu?.items.contains(where: { ($0.representedObject as? String) == local.id && $0.action != nil }) ?? false
+      var restoredByMenu = false
+      if let item = c.characterMenu?.items.first(where: { ($0.representedObject as? String) == originalId }), let action = item.action {
+        _ = NSApp.sendAction(action, to: item.target, from: item)
+        restoredByMenu = c.activePack?.id == originalId && c.userConfig.characterPack == originalId && c.configStore.load().characterPack == originalId
+      }
+      if !restoredByMenu, let idx = characterPopup.itemArray.firstIndex(where: { ($0.representedObject as? String) == originalId }) {
+        characterPopup.selectItem(at: idx)
+        characterChanged()
+      }
+      refresh()
+      let restored = c.activePack?.id == originalId && c.userConfig.characterPack == originalId && c.configStore.load().characterPack == originalId
+      log("settings-selftest-local-character", [
+        "ok": popupHasLocal && switchedActive && switchedConfig && persisted && stagePackOK && menuHasLocal && restoredByMenu && restored,
+        "selected": local.id,
+        "original": originalId,
+        "localCount": localPacks.count,
+        "popupHasLocal": popupHasLocal,
+        "switchedActive": switchedActive,
+        "switchedConfig": switchedConfig,
+        "persisted": persisted,
+        "stagePackOK": stagePackOK,
+        "menuHasLocal": menuHasLocal,
+        "restoredByMenu": restoredByMenu,
+        "restored": restored,
+      ])
+    } else {
+      log("settings-selftest-local-character", ["ok": true, "skipped": "no-local-packs", "localCount": 0])
+    }
 
     // 壁纸形态 / 主题切换 / 实时预览（应用内控件动作，不注入 OS 输入）
     let themeCount = themePopup.numberOfItems
