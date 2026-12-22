@@ -84,6 +84,8 @@ struct LaunchOptions {
   var simulateReminderText: String?
   var simulateReminderDelay: Double = 2.5
   var scheduleSelfTest = false
+  // 迭代 10：LLM 对话增强（应用内自检可用隔离的 Keychain Service，避免碰用户真实 Key）
+  var llmKeychainService: String?
 
   static func parse(_ argv: [String]) -> LaunchOptions {
     var o = LaunchOptions()
@@ -193,6 +195,7 @@ struct LaunchOptions {
       case "simulate-reminder-delay":
         if let v = takeValue(inline).flatMap(Double.init) { o.simulateReminderDelay = max(0.2, min(60, v)) }
       case "schedule-selftest": o.scheduleSelfTest = true
+      case "llm-keychain-service": o.llmKeychainService = takeValue(inline)
       case "wallpaper-mode": o.wallpaperMode = (takeValue(inline) ?? "self-drawn").lowercased()
       case "wallpaper-theme": o.wallpaperTheme = takeValue(inline)
       case "wallpaper-selftest": o.wallpaperSelfTest = true

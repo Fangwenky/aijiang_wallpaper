@@ -24,6 +24,7 @@ let package = Package(
         .linkedFramework("Carbon"),
         .linkedFramework("IOKit"),
         .linkedFramework("UserNotifications"),
+        .linkedFramework("Security"),
         .linkedLibrary("sqlite3")
       ]
     ),

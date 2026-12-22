@@ -237,7 +237,7 @@ private func reminder(_ time: String, rule: String = "daily", date: String? = ni
     try! v3.write(to: store.fileURL, atomically: true, encoding: .utf8)
     let loaded = store.load()
     #expect(store.migratedOnLoad)
-    #expect(loaded.configVersion == 4)
+    #expect(loaded.configVersion == 5)
     #expect(loaded.wallpaperTheme == "sakura-dawn")
     #expect(loaded.fps == 30)
     #expect(loaded.bubble?.minIntervalSec == 20)
@@ -245,7 +245,7 @@ private func reminder(_ time: String, rule: String = "daily", date: String? = ni
     #expect(loaded.idleSec == 90)
     #expect(loaded.schedule == nil)
     let raw = (try? String(contentsOf: store.fileURL, encoding: .utf8)) ?? ""
-    #expect(raw.contains("\"configVersion\" : 4") || raw.contains("\"configVersion\":4"))
+    #expect(raw.contains("\"configVersion\" : 5") || raw.contains("\"configVersion\":5"))
   }
 
   @Test func scheduleNormalizationClampsAndDropsInvalidValues() {
@@ -311,7 +311,7 @@ private func reminder(_ time: String, rule: String = "daily", date: String? = ni
     )
     _ = store.save(cfg)
     let loaded = store.load()
-    #expect(loaded.configVersion == 4)
+    #expect(loaded.configVersion == 5)
     #expect(loaded.schedule?.activities?.weights?["reading"] == 2)
     #expect(loaded.schedule?.pomodoro?.focusMin == 30)
     #expect(loaded.schedule?.reminders?.first?.text == "站起来活动一下")

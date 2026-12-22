@@ -141,9 +141,9 @@ private func perms(_ path: String) -> Int {
     var cfg = store.load()
     cfg.wallpaperTheme = "aurora-night"
     _ = store.save(cfg)
-    // config.json 为 schema v4，且不包含 UI 偏好字段
+    // config.json 为 schema v5，且不包含 UI 偏好字段
     let raw = (try? String(contentsOf: store.fileURL, encoding: .utf8)) ?? ""
-    #expect(raw.contains("\"configVersion\" : 4") || raw.contains("\"configVersion\":4"))
+    #expect(raw.contains("\"configVersion\" : 5") || raw.contains("\"configVersion\":5"))
     #expect(!raw.contains("onboardingVersion"))
     #expect(!raw.contains("completedAt"))
     let ui = UIStateStore(configStore: store)

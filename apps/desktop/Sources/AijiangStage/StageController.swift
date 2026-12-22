@@ -116,6 +116,11 @@ final class StageController: NSObject, NSApplicationDelegate, NSMenuDelegate {
   var scheduleSelftestTimer: Timer?
   var pomodoroStatusItem: NSMenuItem?
 
+  // 迭代 10：LLM 对话增强（默认关闭；API Key 只存 macOS 钥匙串，不写入 config/日志）
+  var llmOrchestrator: LLMOrchestrator?
+  var llmKeychain: LLMKeychain
+  var llmLastTopicLabel = "日常闲聊"
+
   init(options: LaunchOptions) {
     self.options = options
     let store: ConfigStore
@@ -126,6 +131,8 @@ final class StageController: NSObject, NSApplicationDelegate, NSMenuDelegate {
       store = ConfigStore()
     }
     self.configStore = store
+    let requestedLLMService = (options.llmKeychainService ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+    self.llmKeychain = LLMKeychain(service: requestedLLMService.isEmpty ? LLMKeychain.defaultService : requestedLLMService)
     let loaded = store.load()
     self.userConfig = loaded
     self.wallpaperMode = options.wallpaperMode == "overlay" ? "overlay" : "self-drawn"
@@ -157,6 +164,7 @@ final class StageController: NSObject, NSApplicationDelegate, NSMenuDelegate {
     setupAffection()
     setupConnector()
     setupSchedule()
+    setupLLM()
     if options.level == "floating" {
       logEvent("warning", ["message": "--level floating 仅用于测量/对照，不是默认桌面壁纸形态；默认启动为 desktop 层级"])
       if options.verbose { print("[stage] WARNING: --level floating is measurement-only; default is desktop layer") }
@@ -394,6 +402,7 @@ final class StageController: NSObject, NSApplicationDelegate, NSMenuDelegate {
     connectorHost?.setCaptureSummary(userConfig.agentConnector?.captureSummary ?? false)
     loadDialogueOverride()
     applyScheduleConfigChange(now: Date())
+    applyLLMConfigChange()
     if rebuild && !disabled { rebuildAllWindows() }
     updateState(force: true)
     updateMenu()
@@ -405,6 +414,7 @@ final class StageController: NSObject, NSApplicationDelegate, NSMenuDelegate {
       "captureSummary": userConfig.agentConnector?.captureSummary ?? false,
       "dialogueOverride": userConfig.dialoguePath != nil || options.dialoguePath != nil,
       "schedule": scheduleConfigSummaryForLog(),
+      "llm": llmConfigSummaryForLog(),
     ])
   }
 
@@ -815,6 +825,7 @@ final class StageController: NSObject, NSApplicationDelegate, NSMenuDelegate {
       "pomodoroRemainingSec": pomodoroState.remainingSec,
       "pomodoroTotalSec": pomodoroState.totalSec,
       "pomodoroRound": pomodoroState.round,
+      "llmEnabled": llmEnabledForRenderer(),
     ]
     if let s = agentAggregate.summary, !s.isEmpty { dict["agentSummary"] = s }
     return dict
@@ -1195,6 +1206,7 @@ final class StageController: NSObject, NSApplicationDelegate, NSMenuDelegate {
     simulateReminderTimer?.invalidate()
     scheduleSelftestTimer?.invalidate()
     cleanupSchedule()
+    cleanupLLM()
     remoteNavTimer?.invalidate()
     hitTimer?.invalidate()
     stateTimer?.invalidate()
@@ -1963,6 +1975,7 @@ final class StageController: NSObject, NSApplicationDelegate, NSMenuDelegate {
       "connectorAgentsDir": connectorHost?.paths.agentsDir.path ?? "",
       "captureSummary": userConfig.agentConnector?.captureSummary ?? false,
       "schedule": scheduleConfigSummaryForLog(),
+      "llm": llmConfigSummaryForLog(),
     ])
   }
 

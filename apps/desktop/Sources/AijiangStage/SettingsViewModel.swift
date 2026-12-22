@@ -82,6 +82,19 @@ final class SettingsViewModel: ObservableObject {
   @Published var dialoguePath: String?
   @Published var dialogueError: String?
 
+  // AI 对话（实验；迭代 10）：默认关闭；API Key 只存 Keychain，不在任何 UI 状态/配置/日志中回显
+  @Published var llmEnabled = false
+  @Published var llmBaseURL = ""
+  @Published var llmModel = ""
+  @Published var llmPersona = LLMDefaults.defaultPersona
+  @Published var llmTemperature = LLMDefaults.temperature
+  @Published var llmMaxPerHour = LLMDefaults.maxCallsPerHour
+  @Published var llmKeyInput = ""
+  @Published var llmRevealKey = false
+  @Published var llmHasKey = false
+  @Published var llmInlineError: String?
+  @Published var llmTestState: LLMTestState = .idle
+
   // Agent
   @Published var captureSummary = false
   @Published var connectorHasHost = true
@@ -260,6 +273,7 @@ final class SettingsViewModel: ObservableObject {
     fps = c.settingsFPS()
     idleSec = c.idleSecSetting
     loadScheduleFields(cfg)
+    loadLLMFields(cfg)
     refreshAffection()
     refreshConnectorStatus()
     syncPreviewIfNeeded(force: false)
@@ -835,6 +849,160 @@ final class SettingsViewModel: ObservableObject {
     panel.beginSheetModal(for: window) { [weak self] response in
       guard response == .OK, let url = panel.url else { return }
       _ = self?.setDialoguePath(url.path)
+    }
+  }
+
+  // MARK: - 陪伴：AI 对话（实验，默认关闭）
+
+  func loadLLMFields(_ cfg: UserConfig) {
+    let llm = cfg.llm
+    llmEnabled = llm?.enabled ?? LLMDefaults.enabled
+    llmBaseURL = llm?.baseURL ?? ""
+    llmModel = llm?.model ?? ""
+    let savedPersona = (llm?.persona ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+    llmPersona = savedPersona.isEmpty ? LLMDefaults.defaultPersona : savedPersona
+    llmTemperature = max(0.0, min(2.0, llm?.temperature ?? LLMDefaults.temperature))
+    llmMaxPerHour = max(1, min(120, llm?.maxCallsPerHour ?? LLMDefaults.maxCallsPerHour))
+    llmHasKey = controller?.llmKeychain.hasKey ?? false
+    if llm == nil {
+      llmInlineError = nil
+      llmTestState = .idle
+    }
+  }
+
+  var llmKeyStatusText: String {
+    llmHasKey ? "已保存到 macOS 钥匙串" : "未保存（部分本地模型可不填 Key）"
+  }
+
+  var llmTestStatusMessage: String? {
+    switch llmTestState {
+    case .idle, .testing: return nil
+    case .success(let reply, let ms): return "连接成功 · \(ms) ms · 模型回复：\(reply)"
+    case .failure(let message): return message
+    }
+  }
+
+  /// 校验并保存非敏感配置（Base URL / 模型 / 人设 / 温度 / 频率 / 开关）；不触碰 Keychain。
+  @discardableResult
+  func saveLLMSettings() -> Bool {
+    guard let c = controller else { return false }
+    let base = llmBaseURL.trimmingCharacters(in: .whitespacesAndNewlines)
+    let model = llmModel.trimmingCharacters(in: .whitespacesAndNewlines)
+    let persona = llmPersona.trimmingCharacters(in: .whitespacesAndNewlines)
+    if !base.isEmpty, LLMEndpoint.normalizeBaseURL(base) == nil {
+      llmInlineError = "Base URL 需要使用 https://（本地模型可用 http://127.0.0.1 或 http://localhost）"
+      return false
+    }
+    if llmEnabled {
+      if let err = LLMPromptBuilder.configError(baseURL: base, model: model) {
+        llmInlineError = err
+        return false
+      }
+    } else if model.count > LLMDefaults.maxModelLength {
+      llmInlineError = "模型名称过长（最多 \(LLMDefaults.maxModelLength) 个字符）"
+      return false
+    }
+    if persona.count > LLMDefaults.maxPersonaLength {
+      llmInlineError = "人设内容过长（最多 \(LLMDefaults.maxPersonaLength) 字）"
+      return false
+    }
+    llmInlineError = nil
+    let temp = max(0.0, min(2.0, (llmTemperature * 10).rounded() / 10))
+    let maxPer = max(1, min(120, llmMaxPerHour))
+    let enabled = llmEnabled
+    c.updateUserConfig(rebuild: false) { cfg in
+      cfg.llm = LLMUserConfig(
+        enabled: enabled,
+        baseURL: base.isEmpty ? nil : base,
+        model: model.isEmpty ? nil : model,
+        persona: persona.isEmpty ? nil : persona,
+        temperature: temp,
+        maxCallsPerHour: maxPer
+      )
+    }
+    refresh()
+    return true
+  }
+
+  @discardableResult
+  func commitLLMSettings() -> Bool {
+    let ok = saveLLMSettings()
+    if ok { showToast("已保存 AI 对话设置") }
+    return ok
+  }
+
+  /// 开关：开启时必须已填写合法的 Base URL 与模型；校验失败保持原状并内联报错。
+  func setLLMEnabled(_ on: Bool) {
+    guard let c = controller else { return }
+    let prev = c.userConfig.llm?.enabled ?? false
+    if on == prev && on == llmEnabled { return }
+    llmEnabled = on
+    if !saveLLMSettings() {
+      llmEnabled = prev
+      return
+    }
+    showToast(on ? "已开启 AI 对话 · 仅请求你配置的端点" : "已关闭 AI 对话 · 不再发送任何请求")
+  }
+
+  /// 保存 API Key 到 macOS 钥匙串（保存后立刻清空输入框，不写配置/日志）。
+  @discardableResult
+  func saveLLMKey() -> Bool {
+    guard let c = controller else { return false }
+    let key = llmKeyInput.trimmingCharacters(in: .whitespacesAndNewlines)
+    if key.isEmpty {
+      llmInlineError = "请先输入 API Key"
+      return false
+    }
+    if key.count > LLMDefaults.maxKeyLength {
+      llmInlineError = "API Key 过长，请检查是否粘贴了错误内容"
+      return false
+    }
+    guard c.llmKeychain.save(key) else {
+      llmInlineError = "保存到钥匙串失败，请确认钥匙串已解锁后重试"
+      return false
+    }
+    llmKeyInput = ""
+    llmRevealKey = false
+    llmHasKey = true
+    llmInlineError = nil
+    showToast("API Key 已保存到 macOS 钥匙串")
+    return true
+  }
+
+  func clearLLMKey() {
+    guard let c = controller else { return }
+    _ = c.llmKeychain.delete()
+    llmKeyInput = ""
+    llmRevealKey = false
+    llmHasKey = c.llmKeychain.hasKey
+    llmInlineError = nil
+    showToast("已清除钥匙串中的 API Key")
+  }
+
+  /// 测试连接：用当前表单值（未保存也可测）；输入框为空时使用钥匙串里已保存的 Key；不会写入配置或日志。
+  func testLLMConnection() {
+    guard let c = controller else { return }
+    if case .testing = llmTestState { return }
+    let base = llmBaseURL.trimmingCharacters(in: .whitespacesAndNewlines)
+    let model = llmModel.trimmingCharacters(in: .whitespacesAndNewlines)
+    let keyInput = llmKeyInput.trimmingCharacters(in: .whitespacesAndNewlines)
+    if let err = LLMPromptBuilder.configError(baseURL: base, model: model) {
+      llmTestState = .failure(message: err)
+      return
+    }
+    llmInlineError = nil
+    llmTestState = .testing
+    c.testLLMConnection(baseURL: base, model: model, keyInput: keyInput.isEmpty ? nil : keyInput) { [weak self] result in
+      let apply = {
+        guard let self = self else { return }
+        switch result {
+        case .success(let outcome):
+          self.llmTestState = .success(reply: String(outcome.text.prefix(60)), latencyMs: outcome.latencyMs)
+        case .failure(let err):
+          self.llmTestState = .failure(message: err.humanMessage)
+        }
+      }
+      if Thread.isMainThread { apply() } else { DispatchQueue.main.async(execute: apply) }
     }
   }
 

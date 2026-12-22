@@ -457,7 +457,7 @@ private func rawSocketSend(socketPath: String, text: String, timeoutSec: Double 
     try Data(legacy.utf8).write(to: store.fileURL)
     let loaded = store.load()
     #expect(store.migratedOnLoad)
-    #expect(loaded.configVersion == 4)
+    #expect(loaded.configVersion == 5)
     #expect(loaded.renderer == "pixi")
     #expect(loaded.fps == 60)
     #expect(loaded.idleSec == 1)
@@ -470,7 +470,7 @@ private func rawSocketSend(socketPath: String, text: String, timeoutSec: Double 
     #expect(mode(store.fileURL.path) == 0o600)
     #expect(mode(dir.path) == 0o700)
     let rewritten = try String(contentsOf: store.fileURL, encoding: .utf8)
-    #expect(rewritten.contains("\"configVersion\" : 4"))
+    #expect(rewritten.contains("\"configVersion\" : 5"))
     #expect(!rewritten.contains("unknown"))
 
     let saved = store.save(UserConfig(configVersion: nil, characterPack: nil, renderer: "evil", fps: -10, idleSec: 999999, bubble: nil, dialoguePath: "~/x.json", agentConnector: AgentConnectorUserConfig(captureSummary: true, doneXp: 999)))
@@ -489,7 +489,7 @@ private func rawSocketSend(socketPath: String, text: String, timeoutSec: Double 
     try Data("{broken".utf8).write(to: store2.fileURL)
     let fallback = store2.load()
     #expect(store2.lastLoadError == "invalid-json")
-    #expect(fallback.configVersion == 4)
+    #expect(fallback.configVersion == 5)
     #expect(try String(contentsOf: store2.fileURL, encoding: .utf8) == "{broken")
   }
 

@@ -398,6 +398,12 @@ final class StageView: NSObject, WKScriptMessageHandler, WKNavigationDelegate, W
 
   // MARK: - WKScriptMessageHandler（白名单桥接，S2）
 
+  /// llm-request 的 requestId 只允许短的安全字符（防止把任意内容当请求键回显/注入）。
+  static func isValidLLMRequestId(_ raw: String) -> Bool {
+    guard !raw.isEmpty, raw.count <= 40 else { return false }
+    return raw.allSatisfy { $0.isASCII && ($0.isLetter || $0.isNumber || $0 == "-") }
+  }
+
   func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage) {
     guard message.name == "m0" else { return }
     guard let body = message.body as? [String: Any], let type = body["type"] as? String else {
@@ -433,7 +439,18 @@ final class StageView: NSObject, WKScriptMessageHandler, WKNavigationDelegate, W
       let category = String((body["category"] as? String ?? "unknown").prefix(24))
       let trigger = String((body["trigger"] as? String ?? "unknown").prefix(24))
       let lineIndex = (body["lineIndex"] as? NSNumber)?.intValue ?? -1
+      controller?.stageDidReportBubble(category: category, trigger: trigger)
       controller?.logEvent("bubble-shown", ["category": category, "trigger": trigger, "lineIndex": lineIndex, "display": displayID])
+    case "llm-request":
+      // 渲染层只上报触发类型与分类（不含台词/上下文）；上下文由宿主本地整理，降低桥接面滥用风险
+      guard let rawId = body["requestId"] as? String,
+            let rawTrigger = body["trigger"] as? String,
+            let rawCategory = body["category"] as? String,
+            Self.isValidLLMRequestId(rawId) else {
+        controller?.logEvent("message-blocked", ["reason": "llm-request-fields", "display": displayID])
+        return
+      }
+      controller?.stageDidReceiveLLMRequest(self, requestId: rawId, trigger: String(rawTrigger.prefix(24)), category: String(rawCategory.prefix(24)))
     case "log":
       if let msg = body["message"] as? String {
         controller?.logEvent("renderer-log", ["message": String(msg.prefix(500)), "display": displayID])

@@ -408,6 +408,85 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
       "restored": scheduleRestored,
     ])
 
+    // 7c) AI 对话（实验）：默认关闭 / 校验 / 配置保存（schema v5）/ Keychain 隔离读写 / mock 测试连接 / 配置与日志无 Key
+    vm.page = .companion
+    let startLLM = startCfg.llm
+    let origKeychain = c.llmKeychain
+    let testService = "org.aijiang.wallpaper.llm.selftest-\(pid)"
+    c.llmKeychain = LLMKeychain(service: testService)
+    _ = c.llmKeychain.delete()
+    vm.refresh()
+    let llmDefaultOff = vm.llmEnabled == false && (c.userConfig.llm?.enabled ?? false) == false && (c.currentStateDict()["llmEnabled"] as? Bool) == false
+    vm.llmBaseURL = "http://example.com/v1"
+    vm.llmModel = "gpt-selftest"
+    let llmBadURL = vm.saveLLMSettings() == false && (vm.llmInlineError ?? "").contains("https://")
+    vm.llmBaseURL = "https://api.openai.com/v1"
+    vm.llmModel = "gpt-4o-mini"
+    vm.llmPersona = "自检人设：温柔、机灵的小酱"
+    vm.llmTemperature = 0.7
+    vm.llmMaxPerHour = 12
+    vm.setLLMEnabled(true)
+    let llmSaved = vm.llmEnabled && c.userConfig.llm?.enabled == true
+      && c.userConfig.llm?.baseURL == "https://api.openai.com/v1"
+      && c.userConfig.llm?.model == "gpt-4o-mini"
+      && c.userConfig.llm?.temperature == 0.7
+      && c.userConfig.llm?.maxCallsPerHour == 12
+      && c.configStore.load().llm?.enabled == true
+      && (c.currentStateDict()["llmEnabled"] as? Bool) == true
+    let selftestKey = "sk-selftest-not-real-\(pid)"
+    vm.llmKeyInput = selftestKey
+    let llmKeySaved = vm.saveLLMKey() && vm.llmHasKey && c.llmKeychain.read() == selftestKey && vm.llmKeyInput.isEmpty
+    let rawConfigLLM = (try? String(contentsOf: c.configStore.fileURL, encoding: .utf8)) ?? ""
+    let rawUIStateLLM = (try? String(contentsOf: UIStateStore(configStore: c.configStore).fileURL, encoding: .utf8)) ?? ""
+    let llmKeyNotInConfig = !rawConfigLLM.contains(selftestKey) && !rawConfigLLM.contains("sk-selftest") && !rawUIStateLLM.contains(selftestKey)
+    let llmConfigV5 = rawConfigLLM.contains("\"configVersion\" : 5") || rawConfigLLM.contains("\"configVersion\":5")
+    let llmConfigNoKeyField = !rawConfigLLM.lowercased().contains("\"apikey\"") && !rawConfigLLM.contains("Authorization")
+    let okJSON = "{\"choices\":[{\"message\":{\"content\":\"连接成功\"}}]}"
+    let okMock = LLMMockTransport(status: 200, json: okJSON)
+    c.llmTestTransportOverride = okMock
+    vm.testLLMConnection()
+    let llmTestOK: Bool = {
+      if case .success(let reply, _) = vm.llmTestState { return reply.contains("连接成功") }
+      return false
+    }()
+    let mockReqAuth = (okMock.requests.first?.value(forHTTPHeaderField: "Authorization") ?? "") == "Bearer \(selftestKey)"
+    let mockReqBody = String(data: okMock.requestBodies.first ?? Data(), encoding: .utf8) ?? ""
+    let mockReqOK = mockReqAuth && mockReqBody.contains("gpt-4o-mini")
+      && okMock.requests.first?.url?.absoluteString == "https://api.openai.com/v1/chat/completions"
+    c.llmTestTransportOverride = LLMMockTransport(status: 401, json: "{\"error\":{\"code\":\"invalid_api_key\"}}")
+    vm.testLLMConnection()
+    let llmTestFail: Bool = {
+      if case .failure(let msg) = vm.llmTestState { return msg.contains("API Key 无效") }
+      return false
+    }()
+    c.llmTestTransportOverride = nil
+    vm.clearLLMKey()
+    let llmKeyCleared = !vm.llmHasKey && c.llmKeychain.read() == nil && (vm.toast?.text ?? "").contains("已清除")
+    _ = c.llmKeychain.delete()
+    c.llmKeychain = origKeychain
+    c.updateUserConfig(rebuild: false) { $0.llm = startLLM }
+    vm.refresh()
+    let llmRestored = (c.userConfig.llm?.enabled ?? false) == (startLLM?.enabled ?? false)
+      && (c.userConfig.llm?.model ?? "") == (startLLM?.model ?? "")
+    let llmSelftestOK = llmDefaultOff && llmBadURL && llmSaved && llmKeySaved && llmKeyNotInConfig && llmConfigV5
+      && llmConfigNoKeyField && llmTestOK && mockReqOK && llmTestFail && llmKeyCleared && llmRestored
+    log("settings-selftest-llm", [
+      "ok": llmSelftestOK,
+      "defaultOff": llmDefaultOff,
+      "badURLRejected": llmBadURL,
+      "saved": llmSaved,
+      "configV5": llmConfigV5,
+      "keySaved": llmKeySaved,
+      "keyNotInConfig": llmKeyNotInConfig,
+      "configNoKeyField": llmConfigNoKeyField,
+      "mockTestOK": llmTestOK,
+      "mockReqOK": mockReqOK,
+      "mockAuth": mockReqAuth,
+      "mockTestInvalidKey": llmTestFail,
+      "keyCleared": llmKeyCleared,
+      "restored": llmRestored,
+    ])
+
     // 8) summary 开关（默认关闭 → 开 → 关 → 恢复原值）
     let startSummary = startCfg.agentConnector?.captureSummary ?? false
     vm.setSummary(true)

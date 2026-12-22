@@ -174,6 +174,7 @@ struct CompanionPage: View {
     VStack(alignment: .leading, spacing: 18) {
       bubbleCard
       dialogueCard
+      LLMChatCard(vm: vm)
       affectionCard
     }
   }

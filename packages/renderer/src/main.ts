@@ -1,9 +1,10 @@
 import './styles.css';
-import { getConfig, log, onHostEvent, onState, reportBubble, reportClick, reportError, reportFps, reportReady } from './bridge';
+import { getConfig, log, onHostEvent, onState, reportBubble, reportClick, reportError, reportFps, reportReady, requestLLM } from './bridge';
 import { AGENT_STATES, agentBubbleDurationMs, agentBubbleKey, agentBubbleText, agentEyeClosed, agentStateFromHost, agentVisualClass, type AgentVisualState } from './agent/status';
 import { HudView } from './agent/hud';
 import { loadDialogue, mergeBubbleOptions } from './bubble/dialogue';
-import { BubbleScheduler } from './bubble/scheduler';
+import { BubbleScheduler, type SpeechDecision } from './bubble/scheduler';
+import { LLM_RENDERER_TIMEOUT_MS, LLMRouter, isLLMTrigger, llmBubbleDurationMs, type LLMOutcome } from './bubble/llm';
 import { BubbleView } from './bubble/ui';
 import { BlinkController, computePose } from './character/motion';
 import { loadImages, validateCharacterPack, type ImageMap } from './character/pack';
@@ -97,6 +98,10 @@ async function boot(): Promise<void> {
   let agentState: AgentVisualState = 'idle';
   let activityId: ActivityId = 'idle';
   let activitySeq = -1;
+  // 迭代 10：AI 对话（默认关闭；仅宿主 state.llmEnabled=true 时把偶尔说话/点击交给宿主 LLM）
+  let llmEnabled = false;
+  const llmRouter = new LLMRouter(LLM_RENDERER_TIMEOUT_MS);
+  const llmTimers = new Map<string, number>();
   rt.host.dataset.activity = 'idle';
   let lastAgentSeq = -1;
   let lastAgentBubbleAt = -1e12;
@@ -122,6 +127,41 @@ async function boot(): Promise<void> {
     if (!options.enabled || !decision.text) return;
     bubbleView.show(decision.text, options, opts);
     reportBubble({ category: decision.category, trigger: decision.trigger, lineIndex: decision.lineIndex });
+  }
+
+  function handleLLMOutcome(outcome: LLMOutcome): void {
+    const timer = llmTimers.get(outcome.requestId);
+    if (timer !== undefined) {
+      window.clearTimeout(timer);
+      llmTimers.delete(outcome.requestId);
+    }
+    if (outcome.kind === 'reply') {
+      const durationMs = llmBubbleDurationMs(bubbleOptions.durationMs, outcome.text);
+      bubbleView.show(outcome.text, bubbleOptions, { variant: 'llm', durationMs });
+      reportBubble({ category: 'llm', trigger: 'llm', lineIndex: -1 });
+      log(`llm-reply shown chars=${outcome.text.length}`);
+    } else {
+      // 失败/超时/限流/关闭：自动回退到本次已选好的本地台词，气泡体验与未开启时一致
+      showBubble(outcome.decision);
+      log(`llm-fallback reason=${outcome.reason}`);
+    }
+  }
+
+  /** 偶尔说话/点击的统一出口：LLM 开启时等宿主回复（失败/超时自动回退本地台词），否则立即显示本地台词。 */
+  function speakDecision(decision: SpeechDecision, opts?: { delayMs?: number }): void {
+    if (llmEnabled && isLLMTrigger(decision.trigger) && bubbleOptions.enabled && decision.text) {
+      const req = llmRouter.request(decision, performance.now());
+      if (req) {
+        const timer = window.setTimeout(() => {
+          llmTimers.delete(req.requestId);
+          for (const o of llmRouter.expire(performance.now())) handleLLMOutcome(o);
+        }, LLM_RENDERER_TIMEOUT_MS + 120);
+        llmTimers.set(req.requestId, timer);
+        requestLLM(req.payload);
+        return;
+      }
+    }
+    showBubble(decision, opts);
   }
 
   function applyAgentVisual(partial: Partial<HostState>): void {
@@ -195,7 +235,7 @@ async function boot(): Promise<void> {
     spawnClickHearts(px, py, { durationMs: MOTION.heartMs });
     reportClick({ x: Math.round(px), y: Math.round(py) });
     const decision = scheduler.onClick(now, bubbleContext());
-    if (decision) showBubble(decision);
+    if (decision) speakDecision(decision);
   }
 
   function renderFrame(now: number): void {
@@ -216,7 +256,7 @@ async function boot(): Promise<void> {
     framesTotal += 1;
     // 偶尔说话只在有帧循环（跑服务）时检查；空闲/锁屏/遮挡/暂停 0fps 不主动开口
     const decision = scheduler.maybeOccasional(now, bubbleContext());
-    if (decision) showBubble(decision);
+    if (decision) speakDecision(decision);
   }
 
   function rafLoop(now: number): void {
@@ -275,6 +315,20 @@ async function boot(): Promise<void> {
     const prevTarget = targetFps;
     state = { ...state, ...partial, targetFps: nextTarget };
     if (typeof partial.themeAccent === 'string') applyThemeAccent(partial.themeAccent);
+    if (typeof partial.llmEnabled === 'boolean' && partial.llmEnabled !== llmEnabled) {
+      llmEnabled = partial.llmEnabled;
+      if (!llmEnabled) {
+        // 关闭 AI 对话：在途请求立刻回退本地台词，清掉超时定时器（不再等待宿主）
+        for (const o of llmRouter.flush('disabled')) handleLLMOutcome(o);
+        for (const [id, timer] of llmTimers) {
+          window.clearTimeout(timer);
+          llmTimers.delete(id);
+        }
+        log('llm-disabled flush');
+      } else {
+        log('llm-enabled');
+      }
+    }
     targetFps = nextTarget;
     if (targetFps !== prevTarget) {
       if (targetFps <= 0) stopLoop();
@@ -318,6 +372,15 @@ async function boot(): Promise<void> {
         reportBubble({ category: cat, trigger: 'simulate', lineIndex: 0 });
         log(`simulate-bubble category=${cat}`);
       }
+    } else if (evt.type === 'llm-reply') {
+      // 宿主用用户配置的端点生成好台词后送回；只接受本次在途 requestId 的回复（未知/重复一律忽略）
+      const requestId = typeof evt.requestId === 'string' ? evt.requestId : '';
+      const outcome = llmRouter.handleReply(requestId, evt.text);
+      if (outcome) handleLLMOutcome(outcome);
+    } else if (evt.type === 'llm-fallback') {
+      const requestId = typeof evt.requestId === 'string' ? evt.requestId : '';
+      const outcome = llmRouter.handleFallback(requestId, evt.reason);
+      if (outcome) handleLLMOutcome(outcome);
     } else if (evt.type === 'schedule-say') {
       // 日程台词：活动切换 / 番茄钟阶段 / 定时提醒（气泡文案由宿主给出，渲染层不改写）
       const rawVariant = String(evt.variant || 'activity');

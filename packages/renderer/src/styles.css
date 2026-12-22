@@ -263,6 +263,17 @@ body {
   background: var(--accent-gradient);
 }
 
+/* ===== AI 对话气泡（LLM 生成）：沿用 Night Glass 气泡，主题描边 + 轻光晕 ===== */
+.speech-bubble.llm {
+  border-color: var(--accent-border);
+  box-shadow: var(--glass-shadow), 0 0 0 1px var(--accent-glow);
+}
+
+.speech-bubble.llm::after {
+  border-right-color: var(--accent-border);
+  border-bottom-color: var(--accent-border);
+}
+
 /* ===== 升级卡（复用 .bubble-layer）：轻玻璃 + 主题渐变进度条 ===== */
 .levelup-card {
   position: absolute;

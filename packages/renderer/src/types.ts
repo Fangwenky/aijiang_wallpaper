@@ -139,6 +139,8 @@ export interface HostState {
   pomodoroTotalSec?: number;
   /** 番茄钟轮次（从 1 开始） */
   pomodoroRound?: number;
+  /** 迭代 10：AI 对话是否激活（开启 + 端点/模型合法）；仅此时偶尔说话/点击才请求宿主 LLM */
+  llmEnabled?: boolean;
 }
 
 export interface ReadyInfo {

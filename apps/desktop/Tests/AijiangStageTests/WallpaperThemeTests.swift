@@ -43,7 +43,7 @@ private func tmpDir(_ name: String) -> URL {
     """
     try! v2.write(to: store.fileURL, atomically: true, encoding: .utf8)
     let loaded = store.load()
-    #expect(loaded.configVersion == 4)
+    #expect(loaded.configVersion == 5)
     #expect(loaded.characterPack == "aijiang-original-default")
     #expect(loaded.bubble?.minIntervalSec == 20)
     #expect(loaded.wallpaperTheme == nil)

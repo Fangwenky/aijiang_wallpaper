@@ -17,7 +17,7 @@ struct AgentConnectorUserConfig: Codable, Equatable {
 }
 
 struct UserConfig: Codable, Equatable {
-  static let currentVersion = 4
+  static let currentVersion = 5
 
   var configVersion: Int?
   var characterPack: String?
@@ -34,10 +34,13 @@ struct UserConfig: Codable, Equatable {
   var agentConnector: AgentConnectorUserConfig?
   /// 迭代 8：日程（活动/番茄钟/定时提醒；schema v4）
   var schedule: ScheduleUserConfig?
+  /// 迭代 10：LLM 对话增强（schema v5；只存非敏感配置，API Key 只进 Keychain，绝不写入本文件）
+  var llm: LLMUserConfig?
 }
 
 /// 用户配置：~/Library/Application Support/Aijiang/config.json（无密钥、无遥测字段）。
-/// 所有读写都经过 ConfigStore 校验/迁移（schemaVersion 4），目录 0700、文件 0600、原子写。
+/// 所有读写都经过 ConfigStore 校验/迁移（schemaVersion 5），目录 0700、文件 0600、原子写。
+/// schema v5：新增 llm（Base URL/模型/开关/频率/人设/温度）；API Key 只存 macOS Keychain，永不进入 config.json。
 final class ConfigStore {
   static let currentVersion = UserConfig.currentVersion
   let dir: URL
@@ -120,6 +123,7 @@ final class ConfigStore {
       c.agentConnector = a
     }
     c.schedule = ScheduleConfigNormalizer.normalize(c.schedule)
+    c.llm = LLMConfigNormalizer.normalize(c.llm)
     return c
   }
 

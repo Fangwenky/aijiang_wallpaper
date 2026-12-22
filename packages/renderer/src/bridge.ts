@@ -128,6 +128,15 @@ export function reportBubble(info: BubbleReport): void {
   post('bubble', { category: String(info.category).slice(0, 24), trigger: String(info.trigger).slice(0, 24), lineIndex: info.lineIndex });
 }
 
+/** 迭代 10：请求宿主用用户配置的 OpenAI 兼容端点生成一句台词；只上报触发类型与分类（不含台词/上下文）。 */
+export function requestLLM(info: { requestId: string; trigger: string; category: string }): void {
+  post('llm-request', {
+    requestId: String(info.requestId).slice(0, 40),
+    trigger: String(info.trigger).slice(0, 24),
+    category: String(info.category).slice(0, 24),
+  });
+}
+
 export function reportError(message: string): void {
   post('error', { message: String(message).slice(0, 400) });
 }

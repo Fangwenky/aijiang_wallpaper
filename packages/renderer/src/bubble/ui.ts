@@ -7,7 +7,7 @@ export function cleanBubbleText(raw: unknown, maxLen = 400): string {
   return t.length > maxLen ? t.slice(0, maxLen) : t;
 }
 
-export type BubbleVariant = 'agent' | 'activity' | 'pomodoro' | 'reminder';
+export type BubbleVariant = 'agent' | 'activity' | 'pomodoro' | 'reminder' | 'llm';
 
 export interface BubbleShowOptions {
   variant?: BubbleVariant;
@@ -119,6 +119,7 @@ export class BubbleView {
       const scheduleVariant = variant === 'activity' || variant === 'pomodoro' || variant === 'reminder';
       this.el.classList.toggle('agent', variant === 'agent');
       this.el.classList.toggle('schedule', scheduleVariant);
+      this.el.classList.toggle('llm', variant === 'llm');
       if (scheduleVariant) this.el.dataset.variant = variant;
       else delete this.el.dataset.variant;
       if (variant === 'agent' && opts?.state) this.el.dataset.state = opts.state;
