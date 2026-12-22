@@ -130,6 +130,8 @@ $AG hooks claude-code            # 查看可复制的 hooks JSON
 
 ## 文档
 
+- [产品需求审视（docs/product/prd-review.md）](docs/product/prd-review.md)：目标用户与核心场景、现有界面/流程体验审计表（现状/问题/严重度/P0–P2）、易用性缺口与按优先级排序的改版路线
+- [UI/UX 改版设计规范（docs/design/ui-redesign.md）](docs/design/ui-redesign.md)：设计语言 token（颜色/字体/圆角/间距/材质/动效）、设置窗口、首次引导与空状态、菜单栏、壁纸气泡/Agent 状态 HUD/好感度反馈、主题切换与统一反馈组件的可执行方案及技术选型建议
 - [项目规划（docs/PLAN.md）](docs/PLAN.md)：产品定位、平台可行性、技术选型与架构、模块清单、里程碑、目录结构、风险与合规、已定事项
 - [M0 技术预研报告（docs/research/m0-macos-window.md）](docs/research/m0-macos-window.md)：macOS 27 上的窗口层级、穿透/命中、多显示器、全屏/Stage Manager、睡眠唤醒与性能实测
 - [WKWebView 渲染兼容性 spike 报告（docs/research/wkwebview-render-spike.md）](docs/research/wkwebview-render-spike.md)：WebGL/PixiJS、透明视频（HEVC alpha vs VP9 alpha）、自动播放策略、性能与实现约束
