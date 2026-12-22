@@ -99,6 +99,23 @@ final class StageController: NSObject, NSApplicationDelegate, NSMenuDelegate {
   var cleanedUp = false
   var isQuitting = false
 
+  // 迭代 8：日程（活动/番茄钟/定时提醒）。全部复用现有 1s stateTick/idleTick，不新增周期定时器。
+  var activityCurrent = "idle"
+  var activityAmbient = "idle"
+  var activitySeq = 0
+  var nextAmbientSwitchAt = Date.distantFuture
+  var forcedActivity: String?
+  var pomodoroState = PomodoroState()
+  var pomodoroLastTickAt: Date?
+  var lastScheduleSignature = ""
+  var lastScheduleSay: [String: Any]?
+  let systemNotifier = SystemNotifier()
+  var simulateActivityTimer: Timer?
+  var simulatePomodoroTimer: Timer?
+  var simulateReminderTimer: Timer?
+  var scheduleSelftestTimer: Timer?
+  var pomodoroStatusItem: NSMenuItem?
+
   init(options: LaunchOptions) {
     self.options = options
     let store: ConfigStore
@@ -139,6 +156,7 @@ final class StageController: NSObject, NSApplicationDelegate, NSMenuDelegate {
     loadDialogueOverride()
     setupAffection()
     setupConnector()
+    setupSchedule()
     if options.level == "floating" {
       logEvent("warning", ["message": "--level floating 仅用于测量/对照，不是默认桌面壁纸形态；默认启动为 desktop 层级"])
       if options.verbose { print("[stage] WARNING: --level floating is measurement-only; default is desktop layer") }
@@ -209,11 +227,32 @@ final class StageController: NSObject, NSApplicationDelegate, NSMenuDelegate {
         for s in self.stages.values { s.sendHostEvent(["type": "simulate-bubble", "category": cat]) }
       }
     }
-    if options.openSettings || options.settingsSelfTest {
+    // 迭代 8：日程测试钩子（活动切换 / 番茄钟专注·休息·结束 / 定时提醒），全部应用内，不注入 OS 输入
+    if let act = options.simulateActivity {
+      simulateActivityTimer = Timer.scheduledTimer(withTimeInterval: max(0.2, options.simulateActivityDelay), repeats: false) { [weak self] _ in
+        self?.injectSimulatedActivity(act)
+      }
+    }
+    if let mode = options.simulatePomodoro {
+      simulatePomodoroTimer = Timer.scheduledTimer(withTimeInterval: max(0.2, options.simulatePomodoroDelay), repeats: false) { [weak self] _ in
+        self?.injectSimulatedPomodoro(mode)
+      }
+    }
+    if let text = options.simulateReminderText {
+      simulateReminderTimer = Timer.scheduledTimer(withTimeInterval: max(0.2, options.simulateReminderDelay), repeats: false) { [weak self] _ in
+        self?.injectSimulatedReminder(text)
+      }
+    }
+    if options.openSettings || options.settingsSelfTest || options.scheduleSelfTest {
       DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { [weak self] in self?.openSettingsAction() }
     }
     if options.settingsSelfTest {
       DispatchQueue.main.asyncAfter(deadline: .now() + 1.6) { [weak self] in self?.runSettingsSelfTest() }
+    }
+    if options.scheduleSelfTest {
+      scheduleSelftestTimer = Timer.scheduledTimer(withTimeInterval: 1.6, repeats: false) { [weak self] _ in
+        self?.runScheduleSelfTest()
+      }
     }
     if options.wallpaperSelfTest {
       wallpaperSelftestTimer = Timer.scheduledTimer(withTimeInterval: 2.2, repeats: false) { [weak self] _ in
@@ -223,7 +262,7 @@ final class StageController: NSObject, NSApplicationDelegate, NSMenuDelegate {
     // 迭代 6：首次启动引导（可跳过、写入 ui-state.json、可在设置里重看）
     if options.showOnboarding || options.onboardingSelfTest {
       DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { [weak self] in self?.showOnboarding(force: true) }
-    } else if !options.noOnboarding && !options.settingsSelfTest && !options.wallpaperSelfTest && !options.menuSelfTest && !options.openSettings {
+    } else if !options.noOnboarding && !options.settingsSelfTest && !options.wallpaperSelfTest && !options.menuSelfTest && !options.scheduleSelfTest && !options.openSettings {
       let store = UIStateStore(configStore: configStore)
       if store.needsOnboarding {
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { [weak self] in
@@ -347,14 +386,15 @@ final class StageController: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
   }
 
-  func updateUserConfig(_ mutate: (inout UserConfig) -> Void) {
+  func updateUserConfig(rebuild: Bool = true, _ mutate: (inout UserConfig) -> Void) {
     var cfg = userConfig
     mutate(&cfg)
     userConfig = configStore.save(cfg)
     applyConfigValuesForSettings()
     connectorHost?.setCaptureSummary(userConfig.agentConnector?.captureSummary ?? false)
     loadDialogueOverride()
-    if !disabled { rebuildAllWindows() }
+    applyScheduleConfigChange(now: Date())
+    if rebuild && !disabled { rebuildAllWindows() }
     updateState(force: true)
     updateMenu()
     logEvent("config-updated", [
@@ -364,6 +404,7 @@ final class StageController: NSObject, NSApplicationDelegate, NSMenuDelegate {
       "bubble": bubbleConfigDict(),
       "captureSummary": userConfig.agentConnector?.captureSummary ?? false,
       "dialogueOverride": userConfig.dialoguePath != nil || options.dialoguePath != nil,
+      "schedule": scheduleConfigSummaryForLog(),
     ])
   }
 
@@ -750,7 +791,7 @@ final class StageController: NSObject, NSApplicationDelegate, NSMenuDelegate {
     return ("standby", base)
   }
 
-  private func currentStateDict() -> [String: Any] {
+  func currentStateDict() -> [String: Any] {
     var dict: [String: Any] = [
       "targetFps": targetFps,
       "reason": reason,
@@ -768,6 +809,12 @@ final class StageController: NSObject, NSApplicationDelegate, NSMenuDelegate {
       "agentSource": agentAggregate.topSource,
       "agentSessionCount": agentAggregate.sessionCount,
       "themeAccent": String(format: "#%06X", activeTheme.uiAccentHex),
+      "activityId": activityCurrent,
+      "activitySeq": activitySeq,
+      "pomodoroPhase": pomodoroState.phase.wire,
+      "pomodoroRemainingSec": pomodoroState.remainingSec,
+      "pomodoroTotalSec": pomodoroState.totalSec,
+      "pomodoroRound": pomodoroState.round,
     ]
     if let s = agentAggregate.summary, !s.isEmpty { dict["agentSummary"] = s }
     return dict
@@ -870,11 +917,13 @@ final class StageController: NSObject, NSApplicationDelegate, NSMenuDelegate {
   private func idleTick() {
     let idleSeconds = CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: CGEventType(rawValue: ~0)!)
     let nowIdle = idleSeconds >= Double(max(1, idleSecSetting))
-    if nowIdle != idle {
+    let changed = nowIdle != idle
+    if changed {
       idle = nowIdle
       logEvent("idle", ["idle": idle, "idleSeconds": Int(idleSeconds)])
     }
     updateState()
+    if changed { tickSchedule(now: Date()) }
   }
 
   private func stateTick() {
@@ -890,6 +939,7 @@ final class StageController: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
     if refreshOcclusionAll(log: true) { updateState() }
     updateState()
+    tickSchedule(now: Date())
     recordCompanionSecondIfActive()
     if stateTickCounter % 5 == 0 {
       for stage in stages.values {
@@ -1140,6 +1190,11 @@ final class StageController: NSObject, NSApplicationDelegate, NSMenuDelegate {
     simClickTimer?.invalidate()
     simulateAgentTimer?.invalidate()
     simulateBubbleTimer?.invalidate()
+    simulateActivityTimer?.invalidate()
+    simulatePomodoroTimer?.invalidate()
+    simulateReminderTimer?.invalidate()
+    scheduleSelftestTimer?.invalidate()
+    cleanupSchedule()
     remoteNavTimer?.invalidate()
     hitTimer?.invalidate()
     stateTimer?.invalidate()
@@ -1219,6 +1274,10 @@ final class StageController: NSObject, NSApplicationDelegate, NSMenuDelegate {
     let summaryLine = NSMenuItem(title: "", action: nil, keyEquivalent: "")
     summaryLine.isEnabled = false
     menu.addItem(summaryLine)
+    let pomoLine = NSMenuItem(title: "番茄钟：未开启", action: nil, keyEquivalent: "")
+    pomoLine.isEnabled = false
+    menu.addItem(pomoLine)
+    pomodoroStatusItem = pomoLine
     menu.addItem(.separator())
 
     let settings = NSMenuItem(title: "设置…", action: #selector(openSettingsAction), keyEquivalent: ",")
@@ -1386,6 +1445,7 @@ final class StageController: NSObject, NSApplicationDelegate, NSMenuDelegate {
       rescan.target = self
       sub.addItem(rescan)
     }
+    updatePomodoroMenuTitle()
     if let ts = themeMenu {
       ts.removeAllItems()
       for theme in WallpaperTheme.all {
@@ -1902,6 +1962,7 @@ final class StageController: NSObject, NSApplicationDelegate, NSMenuDelegate {
       "connectorSocket": connectorHost?.paths.socketURL.path ?? "",
       "connectorAgentsDir": connectorHost?.paths.agentsDir.path ?? "",
       "captureSummary": userConfig.agentConnector?.captureSummary ?? false,
+      "schedule": scheduleConfigSummaryForLog(),
     ])
   }
 

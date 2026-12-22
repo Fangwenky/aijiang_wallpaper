@@ -6,6 +6,7 @@ import UniformTypeIdentifiers
 enum SettingsPage: String, CaseIterable, Identifiable {
   case appearance
   case companion
+  case schedule
   case agent
   case privacy
   case about
@@ -16,6 +17,7 @@ enum SettingsPage: String, CaseIterable, Identifiable {
     switch self {
     case .appearance: return "外观"
     case .companion: return "陪伴"
+    case .schedule: return "日程"
     case .agent: return "Agent 联动"
     case .privacy: return "隐私与数据"
     case .about: return "关于"
@@ -26,6 +28,7 @@ enum SettingsPage: String, CaseIterable, Identifiable {
     switch self {
     case .appearance: return "paintpalette"
     case .companion: return "heart"
+    case .schedule: return "calendar"
     case .agent: return "sparkles"
     case .privacy: return "lock.shield"
     case .about: return "info.circle"
@@ -36,6 +39,7 @@ enum SettingsPage: String, CaseIterable, Identifiable {
     switch self {
     case .appearance: return "换一张壁纸，换一位角色"
     case .companion: return "她偶尔说说话，也会记得你的陪伴"
+    case .schedule: return "她有自己的小节奏，也能陪你专注、按时提醒"
     case .agent: return "连接本机 Agent，工作状态在壁纸上一眼可见"
     case .privacy: return "数据只留在这台 Mac 上"
     case .about: return "AI 酱壁纸引擎"
@@ -91,6 +95,29 @@ final class SettingsViewModel: ObservableObject {
   @Published var socketPath = ""
   @Published var agentsDir = ""
   @Published var socketModeText = "0600"
+
+  // 日程（迭代 8）：待机活动 / 番茄钟 / 定时提醒 / 系统通知
+  @Published var activitiesEnabled = ScheduleDefaults.activityEnabled
+  @Published var activityWeights: [String: Int] = ScheduleDefaults.weights
+  @Published var restAtNight = ScheduleDefaults.restAtNight
+  @Published var restWhenIdle = ScheduleDefaults.restWhenIdle
+  @Published var pomodoroEnabled = false
+  @Published var pomodoroFocusMin = ScheduleDefaults.pomodoroFocusMin
+  @Published var pomodoroRestMin = ScheduleDefaults.pomodoroBreakMin
+  @Published var pomodoroAutoCycle = ScheduleDefaults.pomodoroAutoCycle
+  @Published var reminders: [ReminderItem] = []
+  @Published var systemNotifications = false
+  @Published var newReminderTime = SettingsViewModel.defaultReminderTime()
+  @Published var newReminderText = ""
+  @Published var newReminderOnce = false
+  @Published var newReminderDate = Date().addingTimeInterval(86_400)
+  @Published var reminderInlineError: String?
+  @Published var scheduleActivityTitle = "待机"
+  @Published var pomodoroPhaseKind = "off"
+  @Published var pomodoroRemainingText = "25:00"
+  @Published var pomodoroRoundText = ""
+  @Published var pomodoroProgress: Double = 0
+  @Published var notificationStatusText = "未开启"
 
   // 高级
   @Published var renderer = "auto"
@@ -214,6 +241,7 @@ final class SettingsViewModel: ObservableObject {
     renderer = c.settingsRendererSetting()
     fps = c.settingsFPS()
     idleSec = c.idleSecSetting
+    loadScheduleFields(cfg)
     refreshAffection()
     refreshConnectorStatus()
     syncPreviewIfNeeded(force: false)
@@ -234,6 +262,7 @@ final class SettingsViewModel: ObservableObject {
     if c.activePack?.id != activePackID {
       refresh()
     }
+    refreshScheduleLive()
   }
 
   func refreshAffection() {
@@ -283,6 +312,280 @@ final class SettingsViewModel: ObservableObject {
         guard let self = self, let img = img, self.thumbnails[pack.id] == nil else { return }
         self.thumbnails[pack.id] = img
       }
+    }
+  }
+
+  // MARK: - 日程（活动 / 番茄钟 / 提醒）
+
+  static func defaultReminderTime() -> Date {
+    var c = Calendar.current.dateComponents([.year, .month, .day], from: Date())
+    c.hour = 9
+    c.minute = 0
+    c.second = 0
+    return Calendar.current.date(from: c) ?? Date()
+  }
+
+  /// 固定的可调权重活动（顺序：发呆/看书/喝茶/打瞌睡）。
+  static let weightedActivityIDs: [String] = ActivityCatalog.weightedIDs
+
+  func activityWeight(_ id: String) -> Int {
+    activityWeights[id] ?? 0
+  }
+
+  func loadScheduleFields(_ cfg: UserConfig) {
+    let sched = cfg.schedule
+    activitiesEnabled = sched?.activityEnabled ?? ScheduleDefaults.activityEnabled
+    activityWeights = sched?.effectiveWeights ?? ScheduleDefaults.weights
+    restAtNight = sched?.activities?.restAtNight ?? ScheduleDefaults.restAtNight
+    restWhenIdle = sched?.activities?.restWhenIdle ?? ScheduleDefaults.restWhenIdle
+    pomodoroEnabled = sched?.pomodoroEnabled ?? false
+    pomodoroFocusMin = max(5, min(120, sched?.pomodoro?.focusMin ?? ScheduleDefaults.pomodoroFocusMin))
+    pomodoroRestMin = max(1, min(60, sched?.pomodoro?.breakMin ?? ScheduleDefaults.pomodoroBreakMin))
+    pomodoroAutoCycle = sched?.pomodoro?.autoCycle ?? ScheduleDefaults.pomodoroAutoCycle
+    reminders = sched?.reminderList ?? []
+    systemNotifications = sched?.notificationsEnabled ?? false
+    refreshScheduleLive()
+  }
+
+  func refreshScheduleLive() {
+    guard let c = controller else { return }
+    let actTitle = ActivityCatalog.title(c.activityCurrent)
+    if scheduleActivityTitle != actTitle { scheduleActivityTitle = actTitle }
+    let phase = c.pomodoroState.phase
+    if pomodoroPhaseKind != phase.wire { pomodoroPhaseKind = phase.wire }
+    let remaining = SchedulePresentation.remainingText(c.pomodoroState.remainingSec)
+    if pomodoroRemainingText != remaining { pomodoroRemainingText = remaining }
+    let roundText = phase == .off ? "" : "第 \(max(1, c.pomodoroState.round)) 轮"
+    if pomodoroRoundText != roundText { pomodoroRoundText = roundText }
+    let progress: Double = c.pomodoroState.totalSec > 0
+      ? Double(c.pomodoroState.totalSec - c.pomodoroState.remainingSec) / Double(c.pomodoroState.totalSec)
+      : 0
+    let clamped = max(0, min(1, progress))
+    if abs(pomodoroProgress - clamped) > 0.0001 { pomodoroProgress = clamped }
+    let status = notificationStatusText(for: c)
+    if notificationStatusText != status { notificationStatusText = status }
+  }
+
+  private func notificationStatusText(for c: StageController) -> String {
+    guard systemNotifications else { return "未开启" }
+    switch c.systemNotifier.status {
+    case .authorized: return "已授权 · 到点会发送系统通知"
+    case .denied: return "未授权 · 仍会用壁纸气泡提醒"
+    case .unsupported: return "当前运行方式不支持 · 仍会用气泡提醒"
+    case .notDetermined, .unknown: return "等待系统授权 · 仍会用气泡提醒"
+    }
+  }
+
+  private func writeSchedule(_ mutate: (inout ScheduleUserConfig) -> Void) {
+    guard let c = controller else { return }
+    c.updateUserConfig(rebuild: false) { cfg in
+      var s = cfg.schedule ?? ScheduleUserConfig()
+      mutate(&s)
+      cfg.schedule = s
+    }
+    loadScheduleFields(c.userConfig)
+  }
+
+  func setActivitiesEnabled(_ on: Bool) {
+    guard controller != nil, on != activitiesEnabled else { return }
+    writeSchedule { s in
+      if s.activities == nil { s.activities = ActivityUserConfig() }
+      s.activities?.enabled = on
+    }
+    showToast(on ? "已开启待机活动" : "已关闭待机活动")
+  }
+
+  func setActivityWeight(_ id: String, _ value: Int) {
+    guard controller != nil, ActivityCatalog.weightedIDs.contains(id) else { return }
+    let v = max(0, min(10, value))
+    guard activityWeight(id) != v else { return }
+    writeSchedule { s in
+      if s.activities == nil { s.activities = ActivityUserConfig() }
+      var w = s.activities?.weights ?? ScheduleUserConfig.effectiveActivityWeights(nil)
+      w[id] = v
+      s.activities?.weights = w
+    }
+  }
+
+  func setRestAtNight(_ on: Bool) {
+    guard on != restAtNight else { return }
+    writeSchedule { s in
+      if s.activities == nil { s.activities = ActivityUserConfig() }
+      s.activities?.restAtNight = on
+    }
+    showToast(on ? "已开启夜间自动休息（22:00–6:00）" : "已关闭夜间自动休息")
+  }
+
+  func setRestWhenIdle(_ on: Bool) {
+    guard on != restWhenIdle else { return }
+    writeSchedule { s in
+      if s.activities == nil { s.activities = ActivityUserConfig() }
+      s.activities?.restWhenIdle = on
+    }
+    showToast(on ? "已开启空闲自动休息" : "已关闭空闲自动休息")
+  }
+
+  func setPomodoroEnabled(_ on: Bool) {
+    guard controller != nil, on != pomodoroEnabled else { return }
+    writeSchedule { s in
+      if s.pomodoro == nil { s.pomodoro = PomodoroUserConfig() }
+      s.pomodoro?.enabled = on
+    }
+    showToast(on ? "番茄钟已开启 · 专注 \(pomodoroFocusMin) 分钟" : "已关闭番茄钟")
+  }
+
+  func setPomodoroFocusMin(_ value: Int) {
+    let v = max(5, min(120, value))
+    guard v != pomodoroFocusMin else { return }
+    writeSchedule { s in
+      if s.pomodoro == nil { s.pomodoro = PomodoroUserConfig() }
+      s.pomodoro?.focusMin = v
+    }
+    showToast("已保存：专注时长 \(v) 分钟（下一轮生效）")
+  }
+
+  func setPomodoroRestMin(_ value: Int) {
+    let v = max(1, min(60, value))
+    guard v != pomodoroRestMin else { return }
+    writeSchedule { s in
+      if s.pomodoro == nil { s.pomodoro = PomodoroUserConfig() }
+      s.pomodoro?.breakMin = v
+    }
+    showToast("已保存：休息时长 \(v) 分钟")
+  }
+
+  func setPomodoroAutoCycle(_ on: Bool) {
+    guard on != pomodoroAutoCycle else { return }
+    writeSchedule { s in
+      if s.pomodoro == nil { s.pomodoro = PomodoroUserConfig() }
+      s.pomodoro?.autoCycle = on
+    }
+    showToast(on ? "已开启自动进入下一轮" : "已关闭自动循环（完成一轮后停止）")
+  }
+
+  func setSystemNotifications(_ on: Bool) {
+    guard let c = controller, on != systemNotifications else { return }
+    writeSchedule { s in s.systemNotifications = on }
+    refreshScheduleLive()
+    if on {
+      showToast("正在向系统申请通知权限…", kind: .info)
+      c.requestSystemNotificationAuthorization { [weak self] status in
+        guard let self = self else { return }
+        self.refreshScheduleLive()
+        switch status {
+        case .authorized:
+          self.showToast("已开启系统通知")
+        case .denied:
+          self.showToast("未获得系统通知权限，仍会用气泡提醒", kind: .info)
+        case .unsupported:
+          self.showToast("当前运行方式不支持系统通知，仍会用气泡提醒", kind: .info)
+        default:
+          self.showToast("系统通知设置已保存", kind: .info)
+        }
+      }
+    } else {
+      showToast("已关闭系统通知")
+    }
+  }
+
+  @discardableResult
+  func addReminder(time: String, text: String, repeatRule: String, date: String?) -> Bool {
+    guard let c = controller else { return false }
+    let cleaned = text
+      .replacingOccurrences(of: "\n", with: " ")
+      .replacingOccurrences(of: "\r", with: " ")
+      .split(separator: " ", omittingEmptySubsequences: true)
+      .joined(separator: " ")
+      .trimmingCharacters(in: .whitespacesAndNewlines)
+    guard !cleaned.isEmpty else {
+      reminderInlineError = "写一句想让她提醒你的话吧"
+      return false
+    }
+    guard cleaned.count <= ScheduleDefaults.maxReminderText else {
+      reminderInlineError = "提醒文案请控制在 \(ScheduleDefaults.maxReminderText) 字以内"
+      return false
+    }
+    guard let normalizedTime = ReminderEngine.normalizeTime(time) else {
+      reminderInlineError = "请输入有效时间（HH:mm，例如 09:30）"
+      return false
+    }
+    let rule = repeatRule == "once" ? "once" : "daily"
+    var normalizedDate: String? = nil
+    if rule == "once" {
+      guard let rawDate = date, let nd = ReminderEngine.normalizeDate(rawDate) else {
+        reminderInlineError = "一次性提醒需要选择有效日期"
+        return false
+      }
+      normalizedDate = nd
+    }
+    guard (c.userConfig.schedule?.reminderList.count ?? 0) < ScheduleDefaults.maxReminders else {
+      reminderInlineError = "最多保存 \(ScheduleDefaults.maxReminders) 条提醒"
+      return false
+    }
+    let id = "r-" + String(UUID().uuidString.prefix(8)).lowercased()
+    let item = ReminderItem(
+      id: id,
+      text: cleaned,
+      time: normalizedTime,
+      repeatRule: rule,
+      date: normalizedDate,
+      enabled: true,
+      notify: true,
+      lastFiredKey: nil
+    )
+    reminderInlineError = nil
+    writeSchedule { s in
+      var list = s.reminders ?? []
+      list.append(item)
+      s.reminders = list
+    }
+    showToast(rule == "once" ? "已添加一次性提醒 · \(normalizedTime)" : "已添加每日提醒 · \(normalizedTime)")
+    return true
+  }
+
+  func addReminderFromForm() {
+    let cal = Calendar.current
+    let tc = cal.dateComponents([.hour, .minute], from: newReminderTime)
+    let time = ReminderEngine.formatTime(hour: tc.hour ?? 9, minute: tc.minute ?? 0)
+    var dateStr: String? = nil
+    if newReminderOnce {
+      let dc = cal.dateComponents([.year, .month, .day], from: newReminderDate)
+      dateStr = String(format: "%04d-%02d-%02d", dc.year ?? 2026, dc.month ?? 1, dc.day ?? 1)
+    }
+    if addReminder(time: time, text: newReminderText, repeatRule: newReminderOnce ? "once" : "daily", date: dateStr) {
+      newReminderText = ""
+    }
+  }
+
+  func setReminderEnabled(_ id: String, _ on: Bool) {
+    guard let c = controller else { return }
+    guard let idx = c.userConfig.schedule?.reminders?.firstIndex(where: { $0.id == id }) else { return }
+    writeSchedule { s in
+      var list = s.reminders ?? []
+      guard idx < list.count else { return }
+      list[idx].enabled = on
+      s.reminders = list
+    }
+    showToast(on ? "已开启提醒" : "已关闭提醒")
+  }
+
+  func removeReminder(_ id: String) {
+    guard let c = controller else { return }
+    guard c.userConfig.schedule?.reminders?.contains(where: { $0.id == id }) == true else { return }
+    writeSchedule { s in
+      s.reminders = (s.reminders ?? []).filter { $0.id != id }
+    }
+    showToast("已删除提醒")
+  }
+
+  func reminderNextText(_ item: ReminderItem) -> String {
+    ReminderEngine.nextFireDescription(for: item, now: Date(), calendar: Calendar.current)
+  }
+
+  func reminderRepeatText(_ item: ReminderItem) -> String {
+    switch ReminderEngine.repeatRule(of: item) {
+    case .daily: return "每天"
+    case .once: return "仅一次"
     }
   }
 

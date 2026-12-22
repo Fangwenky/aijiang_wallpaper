@@ -232,6 +232,37 @@ body {
 .speech-bubble.agent[data-state="done"] .bubble-dot { background: #5BE49B; box-shadow: 0 0 8px rgba(91, 228, 155, 0.45); }
 .speech-bubble.agent[data-state="error"] .bubble-dot { background: #FF7A8A; box-shadow: 0 0 8px rgba(255, 122, 138, 0.5); }
 
+/* ===== 日程气泡（活动 / 番茄钟 / 提醒）：沿用 Night Glass 玻璃气泡，主题描边 + 语义圆点 ===== */
+.speech-bubble.schedule {
+  max-width: 280px;
+  background: rgba(12, 17, 36, 0.88);
+  border-color: var(--accent-border);
+}
+
+.speech-bubble.schedule::after {
+  background: rgba(12, 17, 36, 0.92);
+  border-right-color: var(--accent-border);
+  border-bottom-color: var(--accent-border);
+}
+
+.speech-bubble.schedule[data-variant="reminder"] {
+  border-color: rgba(255, 198, 109, 0.5);
+}
+
+.speech-bubble.schedule[data-variant="reminder"]::after {
+  border-right-color: rgba(255, 198, 109, 0.5);
+  border-bottom-color: rgba(255, 198, 109, 0.5);
+}
+
+.speech-bubble.schedule[data-variant="reminder"] .bubble-dot {
+  background: #FFC66D;
+  box-shadow: 0 0 8px rgba(255, 198, 109, 0.5);
+}
+
+.speech-bubble.schedule[data-variant="pomodoro"] .bubble-dot {
+  background: var(--accent-gradient);
+}
+
 /* ===== 升级卡（复用 .bubble-layer）：轻玻璃 + 主题渐变进度条 ===== */
 .levelup-card {
   position: absolute;
@@ -329,6 +360,246 @@ body {
   font: 600 11.5px/1.2 var(--font-ui);
   font-variant-numeric: tabular-nums;
   letter-spacing: 0.1px;
+}
+
+/* ===== 迭代 8：待机活动道具层（角色附近的原创矢量小物，pointer-events:none，不进入命中掩码） =====
+ * idle 时整层 display:none；活动切换只动 transform/opacity（GPU 合成），不触发重排。 */
+.activity-layer {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 9400;
+  overflow: hidden;
+  contain: layout style;
+}
+
+.activity-layer.empty {
+  display: none;
+}
+
+.activity-prop {
+  position: absolute;
+  width: 64px;
+  height: 60px;
+  transform: translate(-50%, -50%);
+  transform-origin: 50% 50%;
+  color: var(--accent);
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 240ms ease, visibility 0s linear 240ms;
+  contain: layout style;
+  pointer-events: none;
+}
+
+.activity-prop.show {
+  opacity: 1;
+  visibility: visible;
+  transition: opacity 260ms ease, visibility 0s linear 0s;
+}
+
+.activity-prop svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  transform-origin: 50% 50%;
+}
+
+.activity-prop[data-prop="daze"] { width: 92px; height: 92px; }
+.activity-prop[data-prop="reading"] { width: 156px; height: 114px; }
+.activity-prop[data-prop="tea"] { width: 112px; height: 108px; }
+.activity-prop[data-prop="nap"] { width: 104px; height: 96px; color: #C7D2FF; }
+.activity-prop[data-prop="sleep"] { width: 108px; height: 100px; color: #C7D2FF; }
+.activity-prop[data-prop="focus"] { color: var(--accent); }
+.activity-prop[data-prop="break"] { width: 88px; height: 88px; color: #FFC66D; }
+
+/* 性能约束：只对 HTML 容器做 transform / opacity 合成动画（SVG 内部动画在 WKWebView 会触发逐帧重绘，实测 +8pp）。 */
+.activity-art {
+  width: 100%;
+  height: 100%;
+}
+
+@keyframes prop-float {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-3px); }
+}
+
+.activity-prop.show .activity-art {
+  animation: prop-float 4.8s ease-in-out infinite;
+  will-change: transform;
+}
+
+.activity-prop[data-prop="sleep"].show .activity-art {
+  animation-duration: 6.6s;
+}
+
+/* 专注环面积大且长时间常显：保持静态（倒计时/进度条在 HUD 中体现），实测可避免持续合成开销。 */
+.activity-prop[data-prop="focus"].show .activity-art {
+  animation: none;
+  will-change: auto;
+}
+
+@keyframes break-soft {
+  0%, 100% { opacity: 0.86; transform: scale(0.97) rotate(0deg); }
+  50% { opacity: 1; transform: scale(1.04) rotate(8deg); }
+}
+
+.activity-prop[data-prop="break"].show .activity-art {
+  animation: break-soft 4.6s ease-in-out infinite;
+}
+
+/* 角色动作：温和的 GPU transform 动画（Agent 状态动画定义在下方，优先级更高会覆盖此处） */
+@keyframes activity-sway {
+  0%, 100% { transform: rotate(-0.7deg) translateY(0); }
+  50% { transform: rotate(0.9deg) translateY(-1px); }
+}
+@keyframes activity-tilt {
+  0%, 100% { transform: rotate(0.6deg) translateY(0); }
+  50% { transform: rotate(-0.8deg) translateY(-1px); }
+}
+@keyframes activity-sip {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-1.5px); }
+}
+@keyframes activity-doze {
+  0%, 100% { transform: translateY(0) scale(1); }
+  50% { transform: translateY(1.5px) scale(1.006); }
+}
+@keyframes activity-focus {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-1px); }
+}
+@keyframes activity-stretch {
+  0%, 100% { transform: translateY(0) rotate(0deg); }
+  50% { transform: translateY(-3px) rotate(0.8deg); }
+}
+#stage-root[data-activity="daze"] .character-box { animation: activity-sway 7.2s ease-in-out infinite; }
+#stage-root[data-activity="reading"] .character-box { animation: activity-tilt 6.4s ease-in-out infinite; }
+#stage-root[data-activity="tea"] .character-box { animation: activity-sip 5.2s ease-in-out infinite; }
+#stage-root[data-activity="nap"] .character-box { animation: activity-doze 5.4s ease-in-out infinite; }
+#stage-root[data-activity="sleep"] .character-box { animation: activity-doze 7.2s ease-in-out infinite; }
+#stage-root[data-activity="focus"] .character-box { animation: activity-focus 4.8s ease-in-out infinite; }
+#stage-root[data-activity="break"] .character-box { animation: activity-stretch 4s ease-in-out infinite; }
+
+/* ===== 番茄钟 HUD：左上角 Night Glass 胶囊（专注/休息 + 剩余时间 + 进度条），仅开启时显示 ===== */
+.schedule-hud-layer {
+  position: fixed;
+  top: 36px;
+  left: 20px;
+  z-index: 9650;
+  pointer-events: none;
+  contain: layout style;
+}
+
+.schedule-hud {
+  display: none;
+  align-items: center;
+  gap: 8px;
+  box-sizing: border-box;
+  height: 30px;
+  max-width: 340px;
+  padding: 0 12px;
+  border-radius: 999px;
+  /* 性能：番茄钟 HUD 常显且每秒更新倒计时，不使用 backdrop-filter（高不透明度夜航玻璃底 + 描边/阴影），避免持续合成开销。 */
+  background: rgba(10, 15, 34, 0.88);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+  color: var(--text-primary);
+  font: 500 12.5px/1 var(--font-ui);
+  letter-spacing: 0.1px;
+  white-space: nowrap;
+  pointer-events: none;
+  opacity: 0;
+  visibility: hidden;
+  transform: translateY(-4px);
+  transition: opacity 180ms ease-out, transform 180ms ease-out, visibility 0s linear 180ms,
+    border-color 160ms ease, background-color 160ms ease;
+  contain: layout style;
+}
+
+.schedule-hud.visible {
+  display: flex;
+}
+
+.schedule-hud.show {
+  opacity: 1;
+  visibility: visible;
+  transform: translateY(0);
+  transition: opacity 200ms ease-out, transform 200ms ease-out, visibility 0s linear 0s,
+    border-color 160ms ease, background-color 160ms ease;
+  will-change: opacity, transform;
+}
+
+.schedule-hud-dot {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 0 10px var(--accent-glow);
+  transition: background-color 200ms ease, box-shadow 200ms ease;
+}
+
+.schedule-hud[data-phase="break"] {
+  border-color: rgba(255, 198, 109, 0.45);
+}
+
+.schedule-hud[data-phase="break"] .schedule-hud-dot {
+  background: #FFC66D;
+  box-shadow: 0 0 10px rgba(255, 198, 109, 0.48);
+}
+
+.schedule-hud-phase {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.schedule-hud-time {
+  color: var(--accent);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.3px;
+  transition: color 200ms ease;
+}
+
+.schedule-hud[data-phase="break"] .schedule-hud-time {
+  color: #FFC66D;
+}
+
+.schedule-hud-round {
+  display: none;
+  padding-left: 8px;
+  border-left: 1px solid rgba(255, 255, 255, 0.12);
+  color: rgba(244, 247, 255, 0.7);
+  font-size: 12px;
+  font-weight: 400;
+}
+
+.schedule-hud-round.has-round {
+  display: inline;
+}
+
+.schedule-hud-track {
+  flex: none;
+  width: 54px;
+  height: 3px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.14);
+  overflow: hidden;
+}
+
+.schedule-hud-fill {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: 999px;
+  background: var(--accent-gradient);
+  transform-origin: 0 50%;
+  transform: scaleX(0);
+}
+
+.schedule-hud[data-phase="break"] .schedule-hud-fill {
+  background: linear-gradient(135deg, #FFC66D 0%, #FFE0A6 100%);
 }
 
 /* ===== Agent 状态 HUD：右上角状态胶囊（仅活跃时显示，不进入命中掩码/不抢焦点） =====
@@ -547,6 +818,33 @@ body {
   .agent-hud.show .hud-dot {
     animation: none !important;
   }
+
+  #stage-root[data-activity] .character-box {
+    animation: none !important;
+  }
+
+  .activity-prop,
+  .activity-prop.show {
+    transition: opacity 200ms ease, visibility 0s linear 0s;
+  }
+
+  .activity-prop .activity-art {
+    animation: none !important;
+  }
+
+  .schedule-hud {
+    transform: none;
+    transition: opacity 180ms ease, visibility 0s linear 180ms, border-color 160ms ease, background-color 160ms ease;
+  }
+
+  .schedule-hud.show {
+    transform: none;
+    transition: opacity 200ms ease, visibility 0s linear 0s, border-color 160ms ease, background-color 160ms ease;
+  }
+
+  .schedule-hud-fill {
+    transition: none;
+  }
 }
 
 /* 降低透明度（若系统/WebKit 支持）：小面积玻璃降级为高不透明度实色底 */
@@ -571,5 +869,15 @@ body {
     -webkit-backdrop-filter: none;
     backdrop-filter: none;
     background: rgba(12, 17, 36, 0.95);
+  }
+
+  .speech-bubble.schedule {
+    background: rgba(12, 17, 36, 0.95);
+  }
+
+  .schedule-hud {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    background: rgba(10, 15, 34, 0.94);
   }
 }

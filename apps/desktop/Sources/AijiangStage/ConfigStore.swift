@@ -17,7 +17,7 @@ struct AgentConnectorUserConfig: Codable, Equatable {
 }
 
 struct UserConfig: Codable, Equatable {
-  static let currentVersion = 3
+  static let currentVersion = 4
 
   var configVersion: Int?
   var characterPack: String?
@@ -32,10 +32,12 @@ struct UserConfig: Codable, Equatable {
   var dialoguePath: String?
   /// Agent 连接器隐私/经验配置
   var agentConnector: AgentConnectorUserConfig?
+  /// 迭代 8：日程（活动/番茄钟/定时提醒；schema v4）
+  var schedule: ScheduleUserConfig?
 }
 
 /// 用户配置：~/Library/Application Support/Aijiang/config.json（无密钥、无遥测字段）。
-/// 所有读写都经过 ConfigStore 校验/迁移（schemaVersion 3），目录 0700、文件 0600、原子写。
+/// 所有读写都经过 ConfigStore 校验/迁移（schemaVersion 4），目录 0700、文件 0600、原子写。
 final class ConfigStore {
   static let currentVersion = UserConfig.currentVersion
   let dir: URL
@@ -117,6 +119,7 @@ final class ConfigStore {
       if let v = a.doneXp { a.doneXp = max(0, min(100, v)) }
       c.agentConnector = a
     }
+    c.schedule = ScheduleConfigNormalizer.normalize(c.schedule)
     return c
   }
 

@@ -135,15 +135,15 @@ private func perms(_ path: String) -> Int {
     }
   }
 
-  @Test func uiStateStaysOutOfConfigSchemaV3() {
+  @Test func uiStateStaysOutOfConfigSchema() {
     let dir = tmpDir("config-no-uistate")
     let store = ConfigStore(dir: dir)
     var cfg = store.load()
     cfg.wallpaperTheme = "aurora-night"
     _ = store.save(cfg)
-    // config.json 仍是 schema v3，且不包含 UI 偏好字段
+    // config.json 为 schema v4，且不包含 UI 偏好字段
     let raw = (try? String(contentsOf: store.fileURL, encoding: .utf8)) ?? ""
-    #expect(raw.contains("\"configVersion\" : 3") || raw.contains("\"configVersion\":3"))
+    #expect(raw.contains("\"configVersion\" : 4") || raw.contains("\"configVersion\":4"))
     #expect(!raw.contains("onboardingVersion"))
     #expect(!raw.contains("completedAt"))
     let ui = UIStateStore(configStore: store)

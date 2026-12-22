@@ -23,6 +23,7 @@ let package = Package(
         .linkedFramework("AVFoundation"),
         .linkedFramework("Carbon"),
         .linkedFramework("IOKit"),
+        .linkedFramework("UserNotifications"),
         .linkedLibrary("sqlite3")
       ]
     ),

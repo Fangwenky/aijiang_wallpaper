@@ -127,6 +127,18 @@ export interface HostState {
   agentSessionCount?: number;
   /** 当前壁纸主题强调色（#RRGGBB） */
   themeAccent?: string;
+  /** 当前展示的活动/状态：idle / daze / reading / tea / nap / sleep / focus / break */
+  activityId?: string;
+  /** 活动切换序号（宿主递增，用于去重与调试） */
+  activitySeq?: number;
+  /** 番茄钟阶段：off / focus / break */
+  pomodoroPhase?: string;
+  /** 番茄钟剩余秒数 */
+  pomodoroRemainingSec?: number;
+  /** 当前阶段总秒数（进度条分母） */
+  pomodoroTotalSec?: number;
+  /** 番茄钟轮次（从 1 开始） */
+  pomodoroRound?: number;
 }
 
 export interface ReadyInfo {

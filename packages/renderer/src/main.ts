@@ -10,6 +10,8 @@ import { loadImages, validateCharacterPack, type ImageMap } from './character/pa
 import { computeLayout } from './layout';
 import { createRenderer, resolveBackend } from './renderers';
 import { applyThemeAccent } from './visual/theme';
+import { ActivityView, activityEyeClosed, normalizeActivity, type ActivityId } from './schedule/activity';
+import { PomodoroHudView } from './schedule/pomodoro';
 import { LevelUpView, MOTION, spawnClickHearts, spawnGain } from './visual/feedback';
 import type { BubbleCategory, BubbleOptions, CharacterPack, FrameState, HostState, LayoutInfo, Pose, RendererConfig, RendererKind } from './types';
 
@@ -66,6 +68,9 @@ async function boot(): Promise<void> {
   levelUpView = new LevelUpView(bubbleView.layerEl, () => bubbleView.refreshPosition());
   levelUpView.setLayout(layout);
   const hudView = new HudView();
+  const activityView = new ActivityView();
+  activityView.setLayout(layout);
+  const pomodoroHud = new PomodoroHudView();
   const scheduler = new BubbleScheduler(dialogue, bubbleOptions);
   scheduler.start(performance.now());
   log(`bubble configured enabled=${bubbleOptions.enabled} min=${bubbleOptions.minIntervalSec} max=${bubbleOptions.maxIntervalSec} cooldown=${bubbleOptions.cooldownSec} duration=${bubbleOptions.durationMs} clickCooldown=${bubbleOptions.clickCooldownSec}`);
@@ -90,6 +95,9 @@ async function boot(): Promise<void> {
   let clickCooldownUntil = 0;
   let lastClickPoint = { x: 0, y: 0 };
   let agentState: AgentVisualState = 'idle';
+  let activityId: ActivityId = 'idle';
+  let activitySeq = -1;
+  rt.host.dataset.activity = 'idle';
   let lastAgentSeq = -1;
   let lastAgentBubbleAt = -1e12;
   let lastAgentBubbleKey = '';
@@ -162,6 +170,20 @@ async function boot(): Promise<void> {
     }
   }
 
+  function applyActivityVisual(partial: Partial<HostState>): void {
+    const hasFields = partial.activityId !== undefined || partial.activitySeq !== undefined;
+    if (!hasFields) return;
+    const next = partial.activityId !== undefined ? normalizeActivity(partial.activityId) : activityId;
+    const seq = typeof partial.activitySeq === 'number' ? partial.activitySeq : activitySeq;
+    if (next === activityId && seq === activitySeq) return;
+    const prev = activityId;
+    activityId = next;
+    activitySeq = seq;
+    rt.host.dataset.activity = next;
+    activityView.update(next, rt.layout);
+    if (next !== prev) log(`activity visual id=${next} prev=${prev}`);
+  }
+
   function triggerClick(x?: number, y?: number): void {
     const now = performance.now();
     if (now < clickCooldownUntil) return;
@@ -180,6 +202,7 @@ async function boot(): Promise<void> {
     let blinkClosed = false;
     if (targetFps > 2) blinkClosed = blink.tick(now);
     if (agentEyeClosed(agentState)) blinkClosed = true;
+    if (activityEyeClosed(activityId)) blinkClosed = true;
     const pose: Pose = computePose(now, clickStart, pack.motions.click, pack.motions);
     const frame: FrameState = { pose, blinkClosed, nowMs: now };
     try {
@@ -261,6 +284,8 @@ async function boot(): Promise<void> {
     const decision = scheduler.onStateChange(performance.now(), prev, state, bubbleContext());
     if (decision) showBubble(decision);
     applyAgentVisual(partial);
+    applyActivityVisual(partial);
+    if (partial.pomodoroPhase !== undefined) pomodoroHud.update(partial);
   }
 
   onState((partial) => applyState(partial));
@@ -293,6 +318,19 @@ async function boot(): Promise<void> {
         reportBubble({ category: cat, trigger: 'simulate', lineIndex: 0 });
         log(`simulate-bubble category=${cat}`);
       }
+    } else if (evt.type === 'schedule-say') {
+      // 日程台词：活动切换 / 番茄钟阶段 / 定时提醒（气泡文案由宿主给出，渲染层不改写）
+      const rawVariant = String(evt.variant || 'activity');
+      const variant = rawVariant === 'pomodoro' || rawVariant === 'reminder' ? rawVariant : 'activity';
+      const text = typeof evt.text === 'string' ? evt.text.trim() : '';
+      if (!text) return;
+      const rawDur = Math.round(Number(evt.durationMs));
+      const durationMs = Math.max(1200, Math.min(12000, Number.isFinite(rawDur) && rawDur > 0 ? rawDur : 4200));
+      if (bubbleOptions.enabled) {
+        bubbleView.show(text, bubbleOptions, { variant, durationMs });
+        reportBubble({ category: `schedule_${variant}`, trigger: 'schedule', lineIndex: -1 });
+      }
+      log(`schedule-say variant=${variant} len=${text.length}`);
     } else if (evt.type === 'video-status') {
       const active = evt.active === true;
       const mode = String(evt.mode || (pack.video?.mode ?? 'background'));
@@ -327,6 +365,7 @@ async function boot(): Promise<void> {
         rt.renderer = renderer;
         bubbleView.setLayout(layout);
         levelUpView?.setLayout(layout);
+        activityView.setLayout(layout);
         reportReady({ renderer: rt.kind, packId: pack.id, viewport: [window.innerWidth, window.innerHeight], rect: layout, dpr: window.devicePixelRatio });
         // 0fps（空闲/锁屏/遮挡/暂停）重建后也要画出首帧，避免静态画面空白
         renderFrame(performance.now());

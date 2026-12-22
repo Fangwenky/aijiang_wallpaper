@@ -63,6 +63,8 @@ struct LaunchOptions {
   var onboardingSelfTest = false
   var onboardingStep: Int = 0
   var settingsPage: String?
+  /// 截图/目检辅助：仅显式传参时临时加高设置窗口（默认仍为 920×620，最小 820×560）
+  var settingsWindowHeight: Double?
   var menuSelfTest = false
   var showMenu = false
   // 迭代 7：壁纸视觉层（HUD / 气泡 / 升级卡）应用内测试钩子（不注入 OS 输入、不新建窗口）
@@ -74,6 +76,14 @@ struct LaunchOptions {
   var simulateAgentSessions: Int?
   var simulateBubbleCategory: String?
   var simulateBubbleDelay: Double = 2.5
+  // 迭代 8：日程（活动/番茄钟/提醒）应用内测试钩子与自检
+  var simulateActivity: String?
+  var simulateActivityDelay: Double = 2.5
+  var simulatePomodoro: String?
+  var simulatePomodoroDelay: Double = 2.5
+  var simulateReminderText: String?
+  var simulateReminderDelay: Double = 2.5
+  var scheduleSelfTest = false
 
   static func parse(_ argv: [String]) -> LaunchOptions {
     var o = LaunchOptions()
@@ -151,6 +161,8 @@ struct LaunchOptions {
       case "settings-selftest": o.settingsSelfTest = true
       case "settings-selftest-redesign": o.settingsSelfTest = true
       case "settings-page": o.settingsPage = takeValue(inline)
+      case "settings-window-height":
+        if let v = takeValue(inline).flatMap(Double.init) { o.settingsWindowHeight = max(560, min(1600, v)) }
       case "config-dir": o.configDir = takeValue(inline)
       case "no-onboarding": o.noOnboarding = true
       case "show-onboarding": o.showOnboarding = true
@@ -171,6 +183,16 @@ struct LaunchOptions {
       case "simulate-bubble": o.simulateBubbleCategory = takeValue(inline)
       case "simulate-bubble-delay":
         if let v = takeValue(inline).flatMap(Double.init) { o.simulateBubbleDelay = max(0.2, min(60, v)) }
+      case "simulate-activity": o.simulateActivity = takeValue(inline)
+      case "simulate-activity-delay":
+        if let v = takeValue(inline).flatMap(Double.init) { o.simulateActivityDelay = max(0.2, min(60, v)) }
+      case "simulate-pomodoro": o.simulatePomodoro = takeValue(inline)
+      case "simulate-pomodoro-delay":
+        if let v = takeValue(inline).flatMap(Double.init) { o.simulatePomodoroDelay = max(0.2, min(60, v)) }
+      case "simulate-reminder": o.simulateReminderText = takeValue(inline)
+      case "simulate-reminder-delay":
+        if let v = takeValue(inline).flatMap(Double.init) { o.simulateReminderDelay = max(0.2, min(60, v)) }
+      case "schedule-selftest": o.scheduleSelfTest = true
       case "wallpaper-mode": o.wallpaperMode = (takeValue(inline) ?? "self-drawn").lowercased()
       case "wallpaper-theme": o.wallpaperTheme = takeValue(inline)
       case "wallpaper-selftest": o.wallpaperSelfTest = true

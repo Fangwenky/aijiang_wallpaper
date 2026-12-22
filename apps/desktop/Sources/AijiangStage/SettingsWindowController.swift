@@ -74,6 +74,9 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
       let maxH = max(560, vf.height - 32)
       if wf.width > maxW { wf.size.width = maxW }
       if wf.height > maxH { wf.size.height = maxH }
+      if let h = controller?.options.settingsWindowHeight {
+        wf.size.height = max(560, min(maxH, CGFloat(h)))
+      }
       let x = vf.midX - wf.width / 2
       let y = vf.midY - wf.height / 2
       window.setFrame(NSRect(x: round(x), y: round(y), width: wf.width, height: wf.height), display: false)
@@ -111,6 +114,10 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
 
   func refreshLive() {
     vm.refreshLive()
+  }
+
+  func refreshScheduleLive() {
+    vm.refreshScheduleLive()
   }
 
   // MARK: - 应用内自检（--settings-selftest；不使用任何 OS 鼠标/键盘注入）
@@ -155,7 +162,7 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
     let titleOK = window.title == "AI 酱 · 设置"
     let darkOK = window.appearance?.name == .darkAqua
     let screenOK = window.screen != nil && window.screen == c.preferredWindowScreen()
-    let pagesOK = pages == ["外观", "陪伴", "Agent 联动", "隐私与数据", "关于"]
+    let pagesOK = pages == ["外观", "陪伴", "日程", "Agent 联动", "隐私与数据", "关于"]
     let visibleOK = window.isVisible
     let st = c.connectorHost?.status()
     let connectorOK = vm.connectorHasHost && vm.socketPath == (st?.socketPath ?? "") && vm.agentsDir.hasPrefix(st?.agentsDir ?? "??")
@@ -182,7 +189,7 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
       "agentsShown": vm.agentsDir,
     ])
 
-    // 2) 侧栏 5 页可切换 + 页面切换时停止/恢复预览动画
+    // 2) 侧栏 6 页可切换 + 页面切换时停止/恢复预览动画
     var pageSwitchOK = true
     for p in SettingsPage.allCases {
       vm.page = p
@@ -342,6 +349,63 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
       "ok": offOK && onOK && highOK && presetToastOK && balOK && invalidOK && durOK && bubbleRestored,
       "offOK": offOK, "onOK": onOK, "highOK": highOK, "presetToastOK": presetToastOK,
       "balancedOK": balOK, "invalidOK": invalidOK, "durationOK": durOK, "restoredOK": bubbleRestored,
+    ])
+
+    // 7b) 日程页：活动开关/权重、番茄钟、提醒增删改、系统通知默认关闭（不触发系统授权弹窗）
+    vm.page = .schedule
+    let startSchedule = startCfg.schedule
+    vm.setActivitiesEnabled(false)
+    let scheduleActOff = vm.activitiesEnabled == false && c.userConfig.schedule?.activities?.enabled == false
+    vm.setActivitiesEnabled(true)
+    let scheduleActOn = vm.activitiesEnabled == true && ((c.userConfig.schedule?.activities?.enabled ?? true) == true)
+    let originalReadingWeight = vm.activityWeight("reading")
+    vm.setActivityWeight("reading", 7)
+    let scheduleWeightOK = vm.activityWeight("reading") == 7 && c.userConfig.schedule?.activities?.weights?["reading"] == 7
+    vm.setActivityWeight("reading", originalReadingWeight)
+    vm.setRestAtNight(false)
+    let scheduleNightOK = vm.restAtNight == false && c.userConfig.schedule?.activities?.restAtNight == false
+    vm.setRestAtNight(true)
+    vm.setPomodoroFocusMin(25)
+    vm.setPomodoroRestMin(5)
+    vm.setPomodoroEnabled(true)
+    let schedulePomoStart = c.pomodoroState.phase == .focus && c.pomodoroState.remainingSec > 1490 && c.pomodoroState.remainingSec <= 1500 && vm.pomodoroEnabled && vm.pomodoroPhaseKind == "focus"
+    let scheduleHudText = vm.pomodoroRemainingText
+    let scheduleHudOK = scheduleHudText.hasPrefix("25:") || scheduleHudText.hasPrefix("24:")
+    vm.setPomodoroEnabled(false)
+    let schedulePomoStop = c.pomodoroState.phase == .off && vm.pomodoroEnabled == false
+    let scheduleAdd = vm.addReminder(time: "09:30", text: "自检提醒 · 喝水", repeatRule: "daily", date: nil)
+    let schedulePersisted = c.configStore.load().schedule?.reminders?.contains(where: { $0.text == "自检提醒 · 喝水" }) == true
+    let scheduleBad = vm.addReminder(time: "25:99", text: "   ", repeatRule: "once", date: nil) == false && (vm.reminderInlineError?.isEmpty == false)
+    let scheduleRid = c.userConfig.schedule?.reminders?.first(where: { $0.text == "自检提醒 · 喝水" })?.id ?? ""
+    vm.setReminderEnabled(scheduleRid, false)
+    let scheduleToggle = c.userConfig.schedule?.reminders?.first(where: { $0.id == scheduleRid })?.enabled == false
+    vm.setReminderEnabled(scheduleRid, true)
+    vm.removeReminder(scheduleRid)
+    let scheduleRemoved = !(c.userConfig.schedule?.reminders?.contains(where: { $0.id == scheduleRid }) ?? false)
+    let scheduleNotifyDefault = vm.systemNotifications == (startSchedule?.systemNotifications ?? false) && !vm.notificationStatusText.isEmpty
+    c.updateUserConfig(rebuild: false) { $0.schedule = startSchedule }
+    vm.refresh()
+    let scheduleRestored = (c.userConfig.schedule?.reminders?.count ?? 0) == (startSchedule?.reminders?.count ?? 0)
+      && (c.userConfig.schedule?.pomodoroEnabled ?? false) == (startSchedule?.pomodoroEnabled ?? false)
+    let scheduleOK = scheduleActOff && scheduleActOn && scheduleWeightOK && scheduleNightOK
+      && schedulePomoStart && scheduleHudOK && schedulePomoStop
+      && scheduleAdd && schedulePersisted && scheduleBad && scheduleToggle && scheduleRemoved && scheduleNotifyDefault && scheduleRestored
+    log("settings-selftest-schedule", [
+      "ok": scheduleOK,
+      "actOff": scheduleActOff,
+      "actOn": scheduleActOn,
+      "weightOK": scheduleWeightOK,
+      "nightOK": scheduleNightOK,
+      "pomoStart": schedulePomoStart,
+      "pomoStop": schedulePomoStop,
+      "hudText": scheduleHudText,
+      "addOK": scheduleAdd,
+      "persisted": schedulePersisted,
+      "badOK": scheduleBad,
+      "toggleOK": scheduleToggle,
+      "removed": scheduleRemoved,
+      "notifyDefault": scheduleNotifyDefault,
+      "restored": scheduleRestored,
     ])
 
     // 8) summary 开关（默认关闭 → 开 → 关 → 恢复原值）

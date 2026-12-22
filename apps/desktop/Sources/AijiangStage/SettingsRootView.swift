@@ -44,6 +44,8 @@ struct SettingsRootView: View {
             AppearancePage(vm: vm)
           case .companion:
             CompanionPage(vm: vm)
+          case .schedule:
+            SchedulePage(vm: vm)
           case .agent:
             AgentPage(vm: vm)
           case .privacy:

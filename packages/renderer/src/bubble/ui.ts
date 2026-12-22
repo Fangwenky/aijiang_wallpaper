@@ -7,8 +7,10 @@ export function cleanBubbleText(raw: unknown, maxLen = 400): string {
   return t.length > maxLen ? t.slice(0, maxLen) : t;
 }
 
+export type BubbleVariant = 'agent' | 'activity' | 'pomodoro' | 'reminder';
+
 export interface BubbleShowOptions {
-  variant?: 'agent';
+  variant?: BubbleVariant;
   durationMs?: number;
   /** Agent 状态名：用于状态色点缀（data-state） */
   state?: string;
@@ -113,8 +115,13 @@ export class BubbleView {
       }
       const cleaned = cleanBubbleText(text);
       this.textEl.textContent = cleaned;
-      this.el.classList.toggle('agent', opts?.variant === 'agent');
-      if (opts?.variant === 'agent' && opts.state) this.el.dataset.state = opts.state;
+      const variant = opts?.variant ?? '';
+      const scheduleVariant = variant === 'activity' || variant === 'pomodoro' || variant === 'reminder';
+      this.el.classList.toggle('agent', variant === 'agent');
+      this.el.classList.toggle('schedule', scheduleVariant);
+      if (scheduleVariant) this.el.dataset.variant = variant;
+      else delete this.el.dataset.variant;
+      if (variant === 'agent' && opts?.state) this.el.dataset.state = opts.state;
       else delete this.el.dataset.state;
       this.el.setAttribute('aria-label', cleaned);
       const wasVisible = this.visible;
