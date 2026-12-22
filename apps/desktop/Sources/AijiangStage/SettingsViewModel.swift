@@ -41,7 +41,7 @@ enum SettingsPage: String, CaseIterable, Identifiable {
     case .companion: return "她偶尔说说话，也会记得你的陪伴"
     case .schedule: return "她有自己的小节奏，也能陪你专注、按时提醒"
     case .agent: return "连接本机 Agent，工作状态在壁纸上一眼可见"
-    case .privacy: return "数据只留在这台 Mac 上"
+    case .privacy: return PrivacyCopy.subtitle
     case .about: return "AI 酱壁纸引擎"
     }
   }

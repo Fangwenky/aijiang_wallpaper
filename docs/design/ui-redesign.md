@@ -277,16 +277,17 @@
 
 ### 3.6 隐私与数据页
 
-1. **结论卡**（三行，图标 18px accent + 标题 13px medium + 说明 11.5px secondary）：
-   - `wifi.slash` 「不联网、不上传」— 默认无遥测、无网络请求、无崩溃上报。
-   - `key.slash` 「不保存密钥」— 本版本不保存任何 API Key。
+1. **结论卡**（四行，图标 18px accent + 标题 13px medium + 说明 11.5px secondary；文案集中在 `PrivacyCopy`，与迭代 10 LLM 能力一致）：
+   - `wifi.slash` 「默认不联网、不上传」— 无遥测、无崩溃上报；系统通知默认关闭，不主动连接任何服务，也不上传任何数据。
+   - `key.fill` 「API Key 只存 macOS 钥匙串」— AI 对话默认关闭；开启后只请求你自己配置的 OpenAI 兼容端点，Key 不写入配置文件、日志或诊断信息。
+   - `paperplane` 「只发白名单字段」— 开启 AI 对话后只发送人设、时间时段、状态活动、好感度等级、触发方式、话题分类；不发送 Agent 内容、文件路径、聊天记录。
    - `eye.slash` 「Agent 只记四样」— 状态、工具名、项目目录名、时间戳。
 2. **数据位置卡**：
    - 应用数据 `~/Library/Application Support/Aijiang/` + [打开文件夹]
    - 连接器数据 `~/.aijiang/` + [打开文件夹]
    - 好感度存档 `affection.sqlite`（只读展示 + 说明「本地 SQLite，自动备份」）
    - 路径用 `type.mono` 11.5px secondary，按钮次要样式。
-3. **完整说明** 折叠：保留现有 4 条技术说明（AF_UNIX、0600/0700、最小采集等）作为「完整说明」。
+3. **完整说明** 折叠（7 条技术说明：默认不联网与系统通知默认关闭、AF_UNIX 0700/0600、Agent 最小采集、AI 对话默认关闭与 Key 只存钥匙串、只请求自配端点与白名单字段、不发送内容与日志不记 Key/对话正文、素材不下载不上传）。截图辅助 `--settings-expand-privacy` 可展开用于目检。
 
 ### 3.7 关于页
 

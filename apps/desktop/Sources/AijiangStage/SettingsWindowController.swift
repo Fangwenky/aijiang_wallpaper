@@ -65,6 +65,9 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
       if let raw = controller?.options.settingsPage, let p = SettingsPage(rawValue: raw) {
         vm.page = p
       }
+      if controller?.options.settingsExpandPrivacy == true {
+        vm.showFullPrivacy = true
+      }
       didApplyLaunchPage = true
     }
     if !didPosition, let screen = controller?.preferredWindowScreen() {

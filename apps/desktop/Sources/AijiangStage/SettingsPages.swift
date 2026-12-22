@@ -669,9 +669,9 @@ struct PrivacyPage: View {
   private var conclusionCard: some View {
     GlassCard {
       VStack(alignment: .leading, spacing: 16) {
-        privacyRow(icon: "wifi.slash", title: "不联网、不上传", detail: "默认无遥测、无网络请求、无崩溃上报。")
-        privacyRow(icon: "key.slash", title: "不保存密钥", detail: "本版本不保存任何 API Key。")
-        privacyRow(icon: "eye.slash", title: "Agent 只记四样", detail: "状态、工具名、项目目录名、时间戳。")
+        ForEach(PrivacyCopy.highlights) { row in
+          privacyRow(icon: row.icon, title: row.title, detail: row.detail)
+        }
       }
     }
   }
@@ -732,10 +732,9 @@ struct PrivacyPage: View {
         }
         if vm.showFullPrivacy {
           VStack(alignment: .leading, spacing: 8) {
-            Text("• 连接器仅使用本机 Unix Socket（AF_UNIX，目录权限 0700、通道 0600）与 ~/.aijiang/agents/*.json 状态文件（目录 0700）；不监听任何 TCP/UDP 端口。")
-            Text("• Agent 默认最小采集：状态、工具名、项目目录名、时间戳；summary 需显式开启；不采集 prompt、命令参数、文件内容、完整路径。")
-            Text("• 密钥不写入配置文件；本版本不保存任何 API Key。")
-            Text("• 壁纸主题与内置角色均由本机程序绘制或随应用分发，应用不下载、不上传任何素材。")
+            ForEach(PrivacyCopy.fullExplanation, id: \.self) { line in
+              Text(line)
+            }
           }
           .font(.ds(11.5))
           .foregroundColor(DS.textSecondary)
@@ -777,6 +776,14 @@ struct AboutPage: View {
           VStack(alignment: .leading, spacing: 3) {
             Text("素材").font(.ds(11.5)).foregroundColor(DS.textTertiary)
             Text("内置角色与壁纸主题均为项目原创绘制；本地角色包由用户自备，不随应用分发。")
+              .font(.ds(12.5))
+              .foregroundColor(DS.textSecondary)
+              .fixedSize(horizontal: false, vertical: true)
+          }
+          Rectangle().fill(DS.strokeSubtle).frame(height: 1)
+          VStack(alignment: .leading, spacing: 3) {
+            Text(PrivacyCopy.aboutTitle).font(.ds(11.5)).foregroundColor(DS.textTertiary)
+            Text(PrivacyCopy.aboutSummary)
               .font(.ds(12.5))
               .foregroundColor(DS.textSecondary)
               .fixedSize(horizontal: false, vertical: true)

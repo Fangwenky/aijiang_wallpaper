@@ -74,7 +74,7 @@ $AG hooks claude-code            # 查看可复制的 hooks JSON
 - Agent 连接器 / 设置：`--agent-home <dir>`（覆盖连接器目录，默认 `~/.aijiang`，测试用短路径）、`--open-settings`（打开设置窗口，测试钩子）、`--settings-page <appearance|companion|schedule|agent|privacy|about>`（启动时直达设置页）、`--settings-selftest`（应用内设置自检，不注入 OS 输入；`--settings-selftest-redesign` 为同义别名）
 - 引导与 UI 偏好：`--config-dir <dir>`（覆盖应用数据目录，测试隔离）、`--no-onboarding`（不自动弹引导）、`--show-onboarding`、`--onboarding-step <0..4>`、`--onboarding-selftest`（应用内引导自检；完成/重开/跳过路径，临时目录验证）
 - 菜单栏自检：`--menu-selftest`（结构/摘要/勾选/热键/子菜单断言）、`--show-menu`（仅当虚拟屏是 `NSScreen.main` 时弹出截图，否则记 `menu-shot-skipped`）
-- 日程：`--simulate-activity <id>`（`--simulate-activity-delay`）、`--simulate-pomodoro <focus|break|focus-end|break-end>`（`--simulate-pomodoro-delay`）、`--simulate-reminder <text>`（`--simulate-reminder-delay`）、`--schedule-selftest`（应用内日程自检）、`--settings-window-height <px>`（截图辅助：显式传参临时加高设置窗口，默认仍 920×620）
+- 日程：`--simulate-activity <id>`（`--simulate-activity-delay`）、`--simulate-pomodoro <focus|break|focus-end|break-end>`（`--simulate-pomodoro-delay`）、`--simulate-reminder <text>`（`--simulate-reminder-delay`）、`--schedule-selftest`（应用内日程自检）、`--settings-window-height <px>`（截图辅助：显式传参临时加高设置窗口，默认仍 920×620）、`--settings-expand-privacy`（截图辅助：启动时展开隐私页「查看完整说明」，默认仍折叠）
 - LLM 对话（迭代 10，默认关闭）：`--llm-keychain-service <org.aijiang.…>`（测试隔离钥匙串 service；非 `org.aijiang.` 前缀回退默认 `org.aijiang.wallpaper.llm`）；开关/端点/模型/人设/温度/频率在设置窗口「陪伴 → AI 对话（实验）」配置，Key 仅经设置页写入钥匙串
 - 测试钩子：`--wallpaper-selftest`（应用内验证窗口层级/不透明/命中/背景图层与冻结恢复）、`--simclick <delay>`、`--simclick-count <n>`、`--simclick-interval <sec>`、`--test-remote-nav <delay>`、`--ignore-battery`、`--ignore-occlusion`、`--simulate-battery`、`--simulate-lock`、`--no-tray`、`--no-hotkeys`、`--verbose`
 

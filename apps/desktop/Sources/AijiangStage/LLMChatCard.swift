@@ -5,14 +5,6 @@ import SwiftUI
 struct LLMChatCard: View {
   @ObservedObject var vm: SettingsViewModel
 
-  private static let sentFields: [String] = [
-    "角色人设 prompt（下方可编辑）",
-    "当前时间（时:分 + 时段）",
-    "她的状态与当前活动（如待机 / 专注 / 休息）",
-    "好感度等级、触发方式（偶尔说话 / 点击）、最近话题分类",
-    "模型名与生成参数（温度、最大长度）",
-  ]
-
   var body: some View {
     GlassCard {
       VStack(alignment: .leading, spacing: 16) {
@@ -41,7 +33,7 @@ struct LLMChatCard: View {
           Text("AI 对话（实验）")
             .font(.ds(13.5, .medium))
             .foregroundColor(DS.textPrimary)
-          Text(vm.llmEnabled ? "已开启 · 仅请求你的端点" : "默认关闭 · 不联网")
+          Text(vm.llmEnabled ? PrivacyCopy.llmBadgeOn : PrivacyCopy.llmBadgeOff)
             .font(.ds(10, .semibold))
             .foregroundColor(DS.textSecondary)
             .padding(.horizontal, 7)
@@ -75,7 +67,7 @@ struct LLMChatCard: View {
           .font(.ds(11.5, .semibold))
           .foregroundColor(DS.textPrimary)
       }
-      Text("API Key 只保存在 macOS 钥匙串，不写入 config.json、日志或诊断信息；默认不会连接 MiniMax 或任何第三方服务。")
+      Text(PrivacyCopy.llmPrivacySummary)
         .font(.ds(11))
         .foregroundColor(DS.textSecondary)
         .fixedSize(horizontal: false, vertical: true)
@@ -84,7 +76,7 @@ struct LLMChatCard: View {
         .font(.ds(11, .semibold))
         .foregroundColor(DS.textSecondary)
       VStack(alignment: .leading, spacing: 4) {
-        ForEach(Self.sentFields, id: \.self) { line in
+        ForEach(PrivacyCopy.llmSentFields, id: \.self) { line in
           HStack(alignment: .top, spacing: 6) {
             Circle().fill(vm.accentColor.opacity(0.8)).frame(width: 4, height: 4).padding(.top, 5)
             Text(line)
@@ -94,7 +86,7 @@ struct LLMChatCard: View {
           }
         }
       }
-      Text("不会发送：Agent 工作状态与内容、文件与路径、项目名、聊天记录、系统信息。")
+      Text(PrivacyCopy.llmNotSent)
         .font(.ds(11))
         .foregroundColor(DS.textTertiary)
         .fixedSize(horizontal: false, vertical: true)

@@ -65,6 +65,8 @@ struct LaunchOptions {
   var settingsPage: String?
   /// 截图/目检辅助：仅显式传参时临时加高设置窗口（默认仍为 920×620，最小 820×560）
   var settingsWindowHeight: Double?
+  /// 截图/目检辅助：展开「隐私与数据」页的完整说明折叠（默认仍为折叠态）
+  var settingsExpandPrivacy = false
   var menuSelfTest = false
   var showMenu = false
   // 迭代 7：壁纸视觉层（HUD / 气泡 / 升级卡）应用内测试钩子（不注入 OS 输入、不新建窗口）
@@ -165,6 +167,7 @@ struct LaunchOptions {
       case "settings-page": o.settingsPage = takeValue(inline)
       case "settings-window-height":
         if let v = takeValue(inline).flatMap(Double.init) { o.settingsWindowHeight = max(560, min(1600, v)) }
+      case "settings-expand-privacy": o.settingsExpandPrivacy = true
       case "config-dir": o.configDir = takeValue(inline)
       case "no-onboarding": o.noOnboarding = true
       case "show-onboarding": o.showOnboarding = true
