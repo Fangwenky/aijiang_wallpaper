@@ -60,8 +60,11 @@ final class StageView: NSObject, WKScriptMessageHandler, WKNavigationDelegate, W
   private(set) var ready = false
   private(set) var packID: String
   private let verbose: Bool
+  private var videoLayer: StageVideoLayer?
+  private var videoLastActive: Bool?
+  private var videoStatusReported = false
 
-  init(controller: StageController, screen: NSScreen, stageDir: URL, pack: CharacterPackInfo, rendererSetting: String, fps: Int, idleSec: Int, layout: String, level: String, options: LaunchOptions) {
+  init(controller: StageController, screen: NSScreen, stageDir: URL, pack: CharacterPackInfo, rendererSetting: String, fps: Int, idleSec: Int, layout: String, level: String, options: LaunchOptions, bubbleConfig: [String: Any], dialogueOverride: Any?, packDialogue: Any?) {
     self.controller = controller
     self.screen = screen
     self.displayID = (screen.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber)?.uint32Value ?? 0
@@ -85,6 +88,9 @@ final class StageView: NSObject, WKScriptMessageHandler, WKNavigationDelegate, W
     ]
     if let pr = options.pixiResolution { boot["pixiResolution"] = pr }
     if let cr = options.canvasResolution { boot["canvasResolution"] = cr }
+    boot["bubble"] = bubbleConfig
+    if let d = dialogueOverride { boot["dialogueOverride"] = d }
+    if let d = packDialogue { boot["dialoguePack"] = d }
     let bootData = (try? JSONSerialization.data(withJSONObject: boot, options: [.sortedKeys])) ?? Data("{}".utf8)
     let bootString = String(data: bootData, encoding: .utf8) ?? "{}"
     let bootLiteral = jsStringLiteral(bootString)
@@ -141,6 +147,7 @@ final class StageView: NSObject, WKScriptMessageHandler, WKNavigationDelegate, W
     webView.setValue(false, forKey: "drawsBackground")
     webView.underPageBackgroundColor = .clear
     window.contentView?.addSubview(webView)
+    setupVideoLayer(pack: pack, options: options)
 
     // 显示后显式按屏幕 frame 校正 bounds（M0 坑：桌面层窗口首次显示偶发内缩）
     window.orderFrontRegardless()
@@ -155,8 +162,92 @@ final class StageView: NSObject, WKScriptMessageHandler, WKNavigationDelegate, W
     }
   }
 
+  // MARK: - 原生透明视频层（AVPlayerLayer + HEVC with alpha）
+
+  private func setupVideoLayer(pack: CharacterPackInfo, options: LaunchOptions) {
+    let packDir = stageDir.appendingPathComponent("characters", isDirectory: true).appendingPathComponent(pack.dirName, isDirectory: true)
+    let parsed = VideoLayerSpecParser.parse(manifest: pack.manifest, packDir: packDir)
+    if let spec = parsed.spec, let url = parsed.url {
+      if options.noVideo {
+        controller?.logEvent("video-fallback", ["reason": "disabled-by-option", "src": spec.src, "display": displayID])
+        return
+      }
+      let v = StageVideoLayer(spec: spec, fileURL: url)
+      v.onItemReady = { [weak self] duration, tracks in
+        guard let self = self else { return }
+        self.controller?.logEvent("video-ready", [
+          "src": spec.src, "mode": spec.mode, "fps": spec.fps, "duration": duration, "videoTracks": tracks, "display": self.displayID,
+        ])
+      }
+      v.onItemFailed = { [weak self] message in
+        self?.handleVideoFailure(reason: message)
+      }
+      if let content = window.contentView {
+        v.attach(to: content)
+        videoLayer = v
+        controller?.logEvent("video-layer-created", ["src": spec.src, "mode": spec.mode, "fps": spec.fps, "display": displayID])
+      }
+    } else if let err = parsed.error, err != "none" {
+      controller?.logEvent("video-fallback", ["reason": err, "display": displayID])
+    }
+  }
+
+  private func handleVideoFailure(reason: String) {
+    let mode = videoLayer?.spec.mode ?? "unknown"
+    controller?.logEvent("video-fallback", ["reason": reason, "mode": mode, "display": displayID])
+    videoLayer?.destroy()
+    videoLayer = nil
+    videoLastActive = false
+    videoStatusReported = false
+    sendHostEvent(["type": "video-status", "active": false, "mode": mode])
+  }
+
+  func videoLayoutDidChange(rect: [String: Any]) {
+    guard let v = videoLayer,
+          let x = (rect["left"] as? NSNumber)?.doubleValue,
+          let y = (rect["top"] as? NSNumber)?.doubleValue,
+          let w = (rect["width"] as? NSNumber)?.doubleValue,
+          let h = (rect["height"] as? NSNumber)?.doubleValue else { return }
+    v.updateLayout(left: x, top: y, width: w, height: h, viewHeight: Double(window.frame.height))
+  }
+
+  private func updateVideoPlayback(from state: [String: Any]) {
+    guard let v = videoLayer else { return }
+    let reason = (state["reason"] as? String) ?? "unknown"
+    let fps = (state["targetFps"] as? NSNumber)?.intValue ?? 0
+    let shouldPlay = reason == "standby" && fps > 0
+    let wasActive = videoLastActive
+    if wasActive == shouldPlay { return }
+    let hadStarted = v.started
+    v.setActive(shouldPlay, reason: reason)
+    if shouldPlay {
+      if !hadStarted {
+        controller?.logEvent("video-started", ["mode": v.spec.mode, "fps": v.spec.fps, "src": v.spec.src, "display": displayID])
+      } else {
+        controller?.logEvent("video-resumed", ["mode": v.spec.mode, "display": displayID])
+      }
+      if !videoStatusReported {
+        videoStatusReported = true
+        sendHostEvent(["type": "video-status", "active": true, "mode": v.spec.mode])
+      }
+    } else if wasActive == true {
+      controller?.logEvent("video-paused", ["mode": v.spec.mode, "reason": reason, "display": displayID])
+    }
+    videoLastActive = shouldPlay
+  }
+
+  var hasVideoLayer: Bool { videoLayer != nil }
+
+  func videoProgress() -> [String: Any]? {
+    guard let v = videoLayer else { return nil }
+    var info = v.progressInfo()
+    info["mode"] = v.spec.mode
+    return info.isEmpty ? nil : info
+  }
+
   func pushState(_ state: [String: Any]) {
     guard ready else { return }
+    updateVideoPlayback(from: state)
     guard let data = try? JSONSerialization.data(withJSONObject: state, options: [.sortedKeys]),
           let json = String(data: data, encoding: .utf8) else { return }
     let js = "window.m0Host && window.m0Host.setState(\(jsStringLiteral(json)));"
@@ -209,6 +300,9 @@ final class StageView: NSObject, WKScriptMessageHandler, WKNavigationDelegate, W
   }
 
   func destroy() {
+    videoLayer?.destroy()
+    videoLayer = nil
+    videoLastActive = false
     webView.stopLoading()
     webView.navigationDelegate = nil
     webView.uiDelegate = nil
@@ -256,6 +350,11 @@ final class StageView: NSObject, WKScriptMessageHandler, WKNavigationDelegate, W
       let x = (body["x"] as? NSNumber)?.doubleValue ?? 0
       let y = (body["y"] as? NSNumber)?.doubleValue ?? 0
       controller?.stageDidClick(self, x: x, y: y)
+    case "bubble":
+      let category = String((body["category"] as? String ?? "unknown").prefix(24))
+      let trigger = String((body["trigger"] as? String ?? "unknown").prefix(24))
+      let lineIndex = (body["lineIndex"] as? NSNumber)?.intValue ?? -1
+      controller?.logEvent("bubble-shown", ["category": category, "trigger": trigger, "lineIndex": lineIndex, "display": displayID])
     case "log":
       if let msg = body["message"] as? String {
         controller?.logEvent("renderer-log", ["message": String(msg.prefix(500)), "display": displayID])

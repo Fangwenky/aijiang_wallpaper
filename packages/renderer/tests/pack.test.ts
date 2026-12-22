@@ -45,4 +45,29 @@ describe('character pack validation', () => {
     raw2.id = 'Bad ID!';
     expect(() => validateCharacterPack(raw2)).toThrow();
   });
+
+  it('accepts optional video (HEVC mp4/mov) and dialogue paths; rejects unsafe paths', () => {
+    const raw = JSON.parse(readFileSync(manifestPath, 'utf8'));
+    const validDialogue = { ...raw, dialogue: 'dialogue.json' };
+    expect(validateCharacterPack(validDialogue).dialogue).toBe('dialogue.json');
+    const validVideo = { ...raw, video: { src: 'video/aura-alpha.mp4', mode: 'replace', fps: 15 } };
+    const p = validateCharacterPack(validVideo);
+    expect(p.video?.src).toBe('video/aura-alpha.mp4');
+    expect(p.video?.mode).toBe('replace');
+    expect(collectAssetPaths(p)).toContain('video/aura-alpha.mp4');
+    expect(() => validateCharacterPack({ ...raw, video: { src: 'https://example.com/a.mp4' } })).toThrow();
+    expect(() => validateCharacterPack({ ...raw, video: { src: '../a.mp4' } })).toThrow();
+    expect(() => validateCharacterPack({ ...raw, video: { src: 'video/a.webm' } })).toThrow();
+    expect(() => validateCharacterPack({ ...raw, video: { src: 'video/a.mp4', mode: 'overlay' } })).toThrow();
+    expect(() => validateCharacterPack({ ...raw, dialogue: '../dialogue.json' })).toThrow();
+    expect(() => validateCharacterPack({ ...raw, dialogue: 'dialogue.js' })).toThrow();
+  });
+
+  it('accepts the bundled video demo pack with dialogue', () => {
+    const demoPath = resolve(repoRoot, 'resources/characters/aijiang-original-video-demo/character.json');
+    const demo = validateCharacterPack(JSON.parse(readFileSync(demoPath, 'utf8')));
+    expect(demo.video?.mode).toBe('replace');
+    expect(collectAssetPaths(demo)).toContain(demo.video!.src);
+    expect(demo.dialogue).toBe('dialogue.json');
+  });
 });

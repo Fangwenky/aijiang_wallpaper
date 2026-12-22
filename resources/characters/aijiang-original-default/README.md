@@ -12,4 +12,5 @@
 swift scripts/generate-character.swift resources/characters/aijiang-original-default/layers
 ```
 
-> 透明视频（HEVC with alpha，`video` 字段）已在格式中预留，原生 `AVPlayerLayer` 播放实现按 PLAN 标注放入下一迭代。
+- 台词：`dialogue.json`（21 条原创中文台词：standby 5 / night 4 / idle 3 / battery 2 / click 5 / levelup 2，含默认频率与冷却），格式见 [docs/dialogue-pack-format.md](../../../docs/dialogue-pack-format.md)；可用 `--dialogue <path>` 或 `~/Library/Application Support/Aijiang/dialogue.json` 覆盖。
+- 本默认包保持**纯分层 PNG**（不启用 `video`），以守住默认待机性能预算；透明视频演示见 `resources/characters/aijiang-original-video-demo/`（opt-in，`--character aijiang-original-video-demo`）。

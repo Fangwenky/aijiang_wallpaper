@@ -118,6 +118,16 @@ export function reportClick(info: ClickReport): void {
   post('click', { ...info });
 }
 
+export interface BubbleReport {
+  category: string;
+  trigger: string;
+  lineIndex: number;
+}
+
+export function reportBubble(info: BubbleReport): void {
+  post('bubble', { category: String(info.category).slice(0, 24), trigger: String(info.trigger).slice(0, 24), lineIndex: info.lineIndex });
+}
+
 export function reportError(message: string): void {
   post('error', { message: String(message).slice(0, 400) });
 }

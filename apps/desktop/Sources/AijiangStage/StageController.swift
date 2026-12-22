@@ -47,6 +47,7 @@ final class StageController: NSObject, NSApplicationDelegate, NSMenuDelegate {
   var idleTimer: Timer?
   var durationTimer: Timer?
   var simClickTimer: Timer?
+  var simClickRemaining = 0
   var remoteNavTimer: Timer?
   var hitTickCounter = 0
   var stateTickCounter = 0
@@ -57,9 +58,16 @@ final class StageController: NSObject, NSApplicationDelegate, NSMenuDelegate {
   // 菜单栏 / 快捷键 / 通知
   var statusItem: NSStatusItem?
   var statusSummaryItem: NSMenuItem?
+  var affectionSummaryItem: NSMenuItem?
+  var affectionDetailItem: NSMenuItem?
+  var affectionStatsItem: NSMenuItem?
+  var resetAffectionItem: NSMenuItem?
   var pauseItem: NSMenuItem?
   var disableItem: NSMenuItem?
   var characterMenu: NSMenu?
+  var affectionStore: AffectionStore?
+  var companionAccum = 0
+  var dialogueOverride: Any?
   let hotKeys = HotKeyManager()
   var signalSources: [DispatchSourceSignal] = []
   var occlusionObservers: [NSObjectProtocol] = []
@@ -91,6 +99,14 @@ final class StageController: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
     activePack = pack
 
+    configStore.ensureDirPermissions()
+    loadDialogueOverride()
+    setupAffection()
+    if options.level == "floating" {
+      logEvent("warning", ["message": "--level floating 仅用于测量/对照，不是默认桌面壁纸形态；默认启动为 desktop 层级"])
+      if options.verbose { print("[stage] WARNING: --level floating is measurement-only; default is desktop layer") }
+    }
+
     let power = currentPowerInfo()
     battery = power.onBattery
     lowPowerMode = power.lowPowerMode
@@ -120,16 +136,30 @@ final class StageController: NSObject, NSApplicationDelegate, NSMenuDelegate {
       }
     }
     if let d = options.simClickDelay {
-      simClickTimer = Timer.scheduledTimer(withTimeInterval: max(0.3, d), repeats: false) { [weak self] _ in
-        guard let self = self, let stage = self.stages.values.first else { return }
-        let cssX = (stage.hitMask?.x ?? 0) + (stage.hitMask?.w ?? 200) / 2
-        let cssY = (stage.hitMask?.y ?? 0) + (stage.hitMask?.h ?? 200) * 0.45
-        stage.sendSyntheticClick(cssX: cssX, cssY: cssY)
+      simClickRemaining = max(1, options.simClickCount)
+      simClickTimer = Timer.scheduledTimer(withTimeInterval: max(0.05, d), repeats: false) { [weak self] _ in
+        self?.fireSimClick()
       }
     }
     if let d = options.remoteNavTestDelay {
       remoteNavTimer = Timer.scheduledTimer(withTimeInterval: max(0.5, d), repeats: false) { [weak self] _ in
         self?.stages.values.first?.attemptRemoteNavigationForTest()
+      }
+    }
+  }
+
+  private func fireSimClick() {
+    guard let stage = stages.values.first else {
+      simClickRemaining = 0
+      return
+    }
+    let cssX = (stage.hitMask?.x ?? 0) + (stage.hitMask?.w ?? 200) / 2
+    let cssY = (stage.hitMask?.y ?? 0) + (stage.hitMask?.h ?? 200) * 0.45
+    stage.sendSyntheticClick(cssX: cssX, cssY: cssY)
+    simClickRemaining -= 1
+    if simClickRemaining > 0 {
+      simClickTimer = Timer.scheduledTimer(withTimeInterval: max(0.05, options.simClickInterval), repeats: false) { [weak self] _ in
+        self?.fireSimClick()
       }
     }
   }
@@ -238,7 +268,8 @@ final class StageController: NSObject, NSApplicationDelegate, NSMenuDelegate {
     for screen in screens {
       let stage = StageView(controller: self, screen: screen, stageDir: stageDir, pack: pack,
                             rendererSetting: rendererSetting(), fps: options.fps, idleSec: options.idleSec,
-                            layout: options.layout, level: options.level, options: options)
+                            layout: options.layout, level: options.level, options: options,
+                            bubbleConfig: bubbleConfigDict(), dialogueOverride: dialogueOverride, packDialogue: loadPackDialogue(pack))
       stages[stage.displayID] = stage
       stageOrder.append(stage.displayID)
       let token = NotificationCenter.default.addObserver(forName: NSWindow.didChangeOcclusionStateNotification, object: stage.window, queue: .main) { [weak self, weak stage] _ in
@@ -452,7 +483,16 @@ final class StageController: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
     if refreshOcclusionAll(log: true) { updateState() }
     updateState()
+    recordCompanionSecondIfActive()
     if stateTickCounter % 5 == 0 {
+      for stage in stages.values {
+        if let progress = stage.videoProgress() {
+          var fields = progress
+          fields["display"] = stage.displayID
+          logEvent("video-progress", fields)
+        }
+      }
+      let aff = affectionStore?.state
       stats.write("sample", [
         "label": options.label,
         "disabled": disabled,
@@ -468,6 +508,12 @@ final class StageController: NSObject, NSApplicationDelegate, NSMenuDelegate {
         "hit": stages.values.contains { $0.cursorInside },
         "renderer": stages.values.first?.rendererKind ?? "none",
         "pack": activePack?.id ?? "",
+        "affectionLevel": aff?.level ?? 1,
+        "affectionTotalXp": aff?.totalXP ?? 0,
+        "affectionXpInLevel": aff?.xpInLevel ?? 0,
+        "affectionXpNeeded": aff?.xpNeeded ?? 60,
+        "affectionClicks": aff?.clicks ?? 0,
+        "affectionCompanionSeconds": aff?.companionSeconds ?? 0,
       ])
     }
   }
@@ -566,6 +612,9 @@ final class StageController: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
       }
     }
+    if let rect = body["rect"] as? [String: Any] {
+      stage.videoLayoutDidChange(rect: rect)
+    }
     _ = refreshOcclusionAll(log: false)
     stage.pushState(currentStateDict())
     updateState()
@@ -591,6 +640,11 @@ final class StageController: NSObject, NSApplicationDelegate, NSMenuDelegate {
   func stageDidClick(_ stage: StageView, x: Double, y: Double) {
     boostUntil = Date().addingTimeInterval(5.0)
     logEvent("click", ["x": x, "y": y, "display": stage.displayID])
+    if let gain = affectionStore?.addClick() {
+      logAffectionGain(gain)
+      if gain.leveledUp { handleLevelUp(gain, stage: stage) }
+      updateMenu()
+    }
     updateState()
   }
 
@@ -665,6 +719,17 @@ final class StageController: NSObject, NSApplicationDelegate, NSMenuDelegate {
     for token in lockObservers { DistributedNotificationCenter.default().removeObserver(token) }
     lockObservers.removeAll()
     NotificationCenter.default.removeObserver(self)
+    if let store = affectionStore {
+      if companionAccum > 0 {
+        let n = companionAccum
+        companionAccum = 0
+        if let gain = store.addCompanionSeconds(n) {
+          logAffectionGain(gain)
+        }
+      }
+      store.close()
+      logEvent("affection-closed", ["level": store.state.level, "totalXp": store.state.totalXP])
+    }
     destroyAllStages()
     for src in signalSources { src.cancel() }
     signalSources.removeAll()
@@ -709,6 +774,27 @@ final class StageController: NSObject, NSApplicationDelegate, NSMenuDelegate {
     summary.isEnabled = false
     menu.addItem(summary)
 
+    // 好感度：菜单栏摘要 + 子菜单详情/重置入口
+    let affSummary = NSMenuItem(title: "好感度 Lv.1 · 0/60 XP", action: nil, keyEquivalent: "")
+    affSummary.isEnabled = false
+    menu.addItem(affSummary)
+    let affItem = NSMenuItem(title: "好感度", action: nil, keyEquivalent: "")
+    let affSub = NSMenu()
+    affSub.autoenablesItems = false
+    let affDetail = NSMenuItem(title: "Lv.1 · 经验 0/60", action: nil, keyEquivalent: "")
+    affDetail.isEnabled = false
+    let affStats = NSMenuItem(title: "互动 0 次 · 陪伴 0 分钟", action: nil, keyEquivalent: "")
+    affStats.isEnabled = false
+    let affReset = NSMenuItem(title: "重置好感度…", action: #selector(resetAffectionAction), keyEquivalent: "")
+    affReset.target = self
+    affSub.addItem(affDetail)
+    affSub.addItem(affStats)
+    affSub.addItem(.separator())
+    affSub.addItem(affReset)
+    affItem.submenu = affSub
+    menu.addItem(affItem)
+    menu.addItem(.separator())
+
     let pause = NSMenuItem(title: "暂停动画", action: #selector(togglePause), keyEquivalent: "p")
     pause.keyEquivalentModifierMask = [.option, .command]
     pause.target = self
@@ -735,6 +821,10 @@ final class StageController: NSObject, NSApplicationDelegate, NSMenuDelegate {
     item.menu = menu
     statusItem = item
     statusSummaryItem = summary
+    affectionSummaryItem = affSummary
+    affectionDetailItem = affDetail
+    affectionStatsItem = affStats
+    resetAffectionItem = affReset
     pauseItem = pause
     disableItem = disable
     characterMenu = sub
@@ -776,6 +866,17 @@ final class StageController: NSObject, NSApplicationDelegate, NSMenuDelegate {
   }
 
   private func updateMenu() {
+    let aff = affectionStore?.state
+    let lvl = aff?.level ?? 1
+    let xp = aff?.xpInLevel ?? 0
+    let need = aff?.xpNeeded ?? 60
+    let total = aff?.totalXP ?? 0
+    let clicks = aff?.clicks ?? 0
+    let companion = aff?.companionSeconds ?? 0
+    affectionSummaryItem?.title = "好感度 Lv.\(lvl) · \(xp)/\(need) XP（累计 \(total)）"
+    affectionDetailItem?.title = "Lv.\(lvl) · 经验 \(xp)/\(need) · 累计 \(total)"
+    affectionStatsItem?.title = "互动 \(clicks) 次 · 陪伴 \(companion / 60) 分钟"
+    resetAffectionItem?.isEnabled = true
     statusSummaryItem?.title = disabled ? "AI 酱壁纸 · 已停用（桌面为原壁纸）" : "AI 酱壁纸 · \(reasonLabel()) · \(targetFps) fps"
     pauseItem?.title = paused ? "继续动画" : "暂停动画"
     pauseItem?.state = paused ? .on : .off
@@ -791,6 +892,167 @@ final class StageController: NSObject, NSApplicationDelegate, NSMenuDelegate {
       mi.state = pack.id == activePack?.id ? .on : .off
       mi.isEnabled = !disabled
       sub.addItem(mi)
+    }
+  }
+
+  // MARK: - 气泡配置 / 台词覆盖 / 好感度
+
+  private func clampInt(_ v: Int, _ lo: Int, _ hi: Int) -> Int { max(lo, min(hi, v)) }
+
+  /// 气泡配置：CLI 覆盖 config.json；未设置的字段留给台词包 options / 渲染层默认值。
+  func bubbleConfigDict() -> [String: Any] {
+    let cfg = userConfig.bubble
+    var enabled = cfg?.enabled ?? true
+    if options.noBubble { enabled = false }
+    var dict: [String: Any] = ["enabled": enabled]
+    if let v = options.bubbleMinSec ?? cfg?.minIntervalSec { dict["minIntervalSec"] = clampInt(v, 1, 3600) }
+    if let v = options.bubbleMaxSec ?? cfg?.maxIntervalSec { dict["maxIntervalSec"] = clampInt(v, 1, 7200) }
+    if let v = options.bubbleCooldownSec ?? cfg?.cooldownSec { dict["cooldownSec"] = clampInt(v, 0, 3600) }
+    if let v = options.bubbleDurationMs ?? cfg?.durationMs { dict["durationMs"] = clampInt(v, 800, 20000) }
+    if let v = options.bubbleClickCooldownSec ?? cfg?.clickCooldownSec { dict["clickCooldownSec"] = max(0.0, min(60.0, v)) }
+    return dict
+  }
+
+  /// 独立台词包：--dialogue 指定文件，否则 ~/Library/Application Support/Aijiang/dialogue.json（可选）。
+  private func loadDialogueOverride() {
+    let url: URL
+    if let p = options.dialoguePath { url = URL(fileURLWithPath: p) } else { url = configStore.dialogueOverrideURL }
+    guard FileManager.default.fileExists(atPath: url.path) else { return }
+    guard let data = try? Data(contentsOf: url), data.count <= 256 * 1024 else {
+      logEvent("dialogue-override-invalid", ["reason": "unreadable-or-too-large"])
+      return
+    }
+    guard let obj = try? JSONSerialization.jsonObject(with: data), obj is [String: Any] else {
+      logEvent("dialogue-override-invalid", ["reason": "not-json-object"])
+      return
+    }
+    dialogueOverride = obj
+    logEvent("dialogue-override-loaded", ["source": options.dialoguePath != nil ? "cli" : "config-dir", "bytes": data.count])
+  }
+
+  /// 读取角色包内 dialogue 字段指向的台词包 JSON（严格相对路径 + 大小上限），注入渲染层。
+  private func loadPackDialogue(_ pack: CharacterPackInfo) -> Any? {
+    guard let rel = pack.manifest["dialogue"] as? String, !rel.isEmpty, rel.count <= 160 else { return nil }
+    let segs = rel.split(whereSeparator: { $0 == "/" || $0 == "\\" })
+    if rel.hasPrefix("/") || rel.contains("://") || rel.hasPrefix("data:") || segs.contains("..") || (rel as NSString).pathExtension.lowercased() != "json" {
+      logEvent("dialogue-pack-invalid", ["reason": "unsafe-path", "pack": pack.id])
+      return nil
+    }
+    let packDir = stageDir.appendingPathComponent("characters", isDirectory: true).appendingPathComponent(pack.dirName, isDirectory: true).standardizedFileURL
+    let fileURL = packDir.appendingPathComponent(rel).standardizedFileURL
+    guard fileURL.path.hasPrefix(packDir.path + "/") else {
+      logEvent("dialogue-pack-invalid", ["reason": "path-escape", "pack": pack.id])
+      return nil
+    }
+    guard let data = try? Data(contentsOf: fileURL), data.count <= 256 * 1024 else {
+      logEvent("dialogue-pack-invalid", ["reason": "missing-or-too-large", "pack": pack.id])
+      return nil
+    }
+    guard let obj = try? JSONSerialization.jsonObject(with: data), obj is [String: Any] else {
+      logEvent("dialogue-pack-invalid", ["reason": "not-json-object", "pack": pack.id])
+      return nil
+    }
+    return obj
+  }
+
+  private func setupAffection() {
+    var rules = AffectionRules()
+    if let v = options.clickXP { rules.clickXP = clampInt(v, 0, 1000) }
+    if let v = options.companionXP { rules.companionXPPerInterval = clampInt(v, 0, 1000) }
+    if let v = options.companionIntervalSec { rules.companionIntervalSec = clampInt(v, 1, 86400) }
+    let dbURL: URL
+    if let p = options.affectionDb { dbURL = URL(fileURLWithPath: p) } else { dbURL = configStore.affectionDBURL }
+    let store = AffectionStore(dbURL: dbURL, rules: rules)
+    affectionStore = store
+    let diag = store.diagnostics
+    if diag.corruptedMainDB {
+      logEvent("affection-corrupt", ["movedTo": diag.corruptMovedTo ?? "", "recoveredFromBackup": diag.recoveredFromBackup, "recreated": diag.recreatedFresh])
+    }
+    if diag.recoveredFromBackup {
+      logEvent("affection-recovered", ["source": "backup", "level": store.state.level, "totalXp": store.state.totalXP, "clicks": store.state.clicks])
+    }
+    if diag.recreatedFresh {
+      logEvent("affection-recreated", ["reason": "main-and-backup-unusable"])
+    }
+    if let err = diag.error {
+      logEvent("affection-error", ["message": err])
+    }
+    if options.resetAffection {
+      let ok = store.reset()
+      logEvent("affection-reset", ["ok": ok, "source": "cli", "menuSummary": affectionMenuSummary()])
+    }
+    logEvent("affection-opened", [
+      "menuSummary": affectionMenuSummary(),
+      "level": store.state.level,
+      "totalXp": store.state.totalXP,
+      "xpInLevel": store.state.xpInLevel,
+      "xpNeeded": store.state.xpNeeded,
+      "clicks": store.state.clicks,
+      "companionSeconds": store.state.companionSeconds,
+      "clickXp": rules.clickXP,
+      "companionXp": rules.companionXPPerInterval,
+      "companionIntervalSec": rules.companionIntervalSec,
+    ])
+  }
+
+  private func affectionMenuSummary() -> String {
+    let st = affectionStore?.state ?? AffectionState()
+    return "好感度 Lv.\(st.level) · \(st.xpInLevel)/\(st.xpNeeded) XP（累计 \(st.totalXP)）"
+  }
+
+  private func logAffectionGain(_ gain: AffectionGain) {
+    logEvent("affection-xp", [
+      "menuSummary": affectionMenuSummary(),
+      "source": gain.source,
+      "gained": gain.gained,
+      "totalXp": gain.totalXP,
+      "level": gain.level,
+      "xpInLevel": gain.xpInLevel,
+      "xpNeeded": gain.xpNeeded,
+      "leveledUp": gain.leveledUp,
+      "clicks": gain.state.clicks,
+      "companionSeconds": gain.state.companionSeconds,
+    ])
+  }
+
+  private func handleLevelUp(_ gain: AffectionGain, stage: StageView? = nil) {
+    logEvent("affection-levelup", ["menuSummary": affectionMenuSummary(), "level": gain.level, "previousLevel": gain.previousLevel, "totalXp": gain.totalXP])
+    for s in stages.values {
+      s.sendHostEvent(["type": "level-up", "level": gain.level])
+    }
+  }
+
+  /// 陪伴时长：仅在角色可见待机/电池降帧（targetFps > 0）时累计；空闲/锁屏/遮挡/暂停/停用不计。
+  private func recordCompanionSecondIfActive() {
+    guard let store = affectionStore else { return }
+    let active = !disabled && !paused && !locked && !simulatedLock && !sleeping && !idle && targetFps > 0
+      && (reason == "standby" || reason == "battery")
+    guard active else { return }
+    companionAccum += 1
+    let interval = max(1, store.rules.companionIntervalSec)
+    if companionAccum >= interval {
+      let n = companionAccum
+      companionAccum = 0
+      if let gain = store.addCompanionSeconds(n) {
+        logAffectionGain(gain)
+        if gain.leveledUp { handleLevelUp(gain) }
+        updateMenu()
+      }
+    }
+  }
+
+  @objc func resetAffectionAction() {
+    guard let store = affectionStore else { return }
+    let alert = NSAlert()
+    alert.messageText = "重置好感度？"
+    alert.informativeText = "等级、经验、互动次数与陪伴时长都会清零，此操作不可撤销。"
+    alert.addButton(withTitle: "重置")
+    alert.addButton(withTitle: "取消")
+    if alert.runModal() == .alertFirstButtonReturn {
+      let ok = store.reset()
+      logEvent("affection-reset", ["ok": ok, "source": "menu", "menuSummary": affectionMenuSummary()])
+      for s in stages.values { s.sendHostEvent(["type": "affection-reset"]) }
+      updateMenu()
     }
   }
 
@@ -826,6 +1088,11 @@ final class StageController: NSObject, NSApplicationDelegate, NSMenuDelegate {
       "ignoreOcclusion": options.ignoreOcclusion,
       "level": options.level,
       "displayFilter": options.displayFilter ?? "all",
+      "bubble": bubbleConfigDict(),
+      "affectionClickXp": options.clickXP ?? AffectionRules().clickXP,
+      "affectionCompanionXp": options.companionXP ?? AffectionRules().companionXPPerInterval,
+      "affectionCompanionIntervalSec": options.companionIntervalSec ?? AffectionRules().companionIntervalSec,
+      "noVideo": options.noVideo,
     ])
   }
 

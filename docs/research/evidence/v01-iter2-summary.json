@@ -1,0 +1,1520 @@
+{
+  "iteration": "v0.1-iter2",
+  "date": "2026-12-22",
+  "env": {
+    "os": "macOS 27.0 (26A428) arm64",
+    "cpu": "Apple M5 Pro",
+    "display": "virtual display created by build/tools/bin/vdisplay 1600 1000 3600 -> displayID 29, NSScreen 3200x2000 @1x; physical main display untouched",
+    "windowLayer": "default desktop layer CGWindowLevelForKey(.desktopWindow)+1 = -2147483622 (below Finder desktop icons -2147483603, above wallpaper -2147483624); --level floating NOT used in any iter2 measurement or screenshot",
+    "power": "AC Power during tests (pmset: Now drawing from AC Power); 30fps runs use --ignore-battery; battery policy measured with --simulate-battery 15fps",
+    "measurement": "scripts/perf/measure.py: external ps cputime delta / wall time (100% = 1 core) summed over AijiangStage tree + WebKit XPC spawned by run + VTDecoderXPCService; RSS sum; fps = renderer draw() reports per second",
+    "caveat": "Cannot be directly compared with iter1 CPU 5.09% on main display 1512x982@2x floating layer: iter2 uses virtual 3200x2000@1x default desktop layer, adds bubble scheduler + SQLite affection + video layer, and does not use floating workaround"
+  },
+  "perf": {
+    "standby60": {
+      "label": "standby60",
+      "argv": [
+        "./dist/Aijiang.app/Contents/MacOS/AijiangStage",
+        "--display",
+        "29",
+        "--renderer",
+        "css",
+        "--ignore-battery",
+        "--idle-sec",
+        "100000",
+        "--affection-db",
+        "build/perf/iter2/standby-aff.sqlite",
+        "--stats",
+        "build/perf/iter2/standby60-app.jsonl"
+      ],
+      "warmupSec": 5.0,
+      "durationSec": 60.0,
+      "intervalSec": 3.0,
+      "sampledSec": 60.1,
+      "samples": 20,
+      "cpuMean": 7.25,
+      "cpuMax": 7.9,
+      "cpuMin": 6.54,
+      "rssMeanMB": 143.8,
+      "rssMaxMB": 159.3,
+      "rssMinMB": 138.7,
+      "fpsCount": 60,
+      "fpsMean": 30.1,
+      "fpsMin": 29,
+      "fpsMax": 31,
+      "targetFps": [
+        30
+      ],
+      "reasons": [
+        "standby"
+      ],
+      "renderers": [
+        "css"
+      ],
+      "statesSeen": [
+        [
+          "standby",
+          30
+        ]
+      ],
+      "visibleFlags": [
+        true
+      ],
+      "perProcessLast": [
+        {
+          "pid": 27683,
+          "cpu": 2.98,
+          "rssMB": 68.9,
+          "comm": "AijiangStage"
+        },
+        {
+          "pid": 27685,
+          "cpu": 0.99,
+          "rssMB": 25.2,
+          "comm": "com.apple.WebKit.GPU"
+        },
+        {
+          "pid": 27686,
+          "cpu": 3.48,
+          "rssMB": 37.0,
+          "comm": "com.apple.WebKit.WebContent"
+        },
+        {
+          "pid": 27687,
+          "cpu": 0.0,
+          "rssMB": 7.8,
+          "comm": "com.apple.WebKit.Networking"
+        }
+      ]
+    },
+    "standby600_10min": {
+      "label": "standby600",
+      "argv": [
+        "./dist/Aijiang.app/Contents/MacOS/AijiangStage",
+        "--display",
+        "29",
+        "--renderer",
+        "css",
+        "--ignore-battery",
+        "--idle-sec",
+        "100000",
+        "--affection-db",
+        "build/perf/iter2/standby600-aff.sqlite",
+        "--stats",
+        "build/perf/iter2/standby600-app.jsonl"
+      ],
+      "warmupSec": 5.0,
+      "durationSec": 600.0,
+      "intervalSec": 5.0,
+      "sampledSec": 600.1,
+      "samples": 119,
+      "cpuMean": 6.8,
+      "cpuMax": 8.54,
+      "cpuMin": 5.55,
+      "rssMeanMB": 129.2,
+      "rssMaxMB": 152.4,
+      "rssMinMB": 122.6,
+      "fpsCount": 598,
+      "fpsMean": 30.1,
+      "fpsMin": 29,
+      "fpsMax": 31,
+      "targetFps": [
+        30
+      ],
+      "reasons": [
+        "standby"
+      ],
+      "renderers": [
+        "css"
+      ],
+      "statesSeen": [
+        [
+          "standby",
+          30
+        ]
+      ],
+      "visibleFlags": [
+        true
+      ],
+      "perProcessLast": [
+        {
+          "pid": 28108,
+          "cpu": 3.01,
+          "rssMB": 63.6,
+          "comm": "AijiangStage"
+        },
+        {
+          "pid": 28112,
+          "cpu": 0.0,
+          "rssMB": 5.5,
+          "comm": "com.apple.WebKit.Networking"
+        },
+        {
+          "pid": 28110,
+          "cpu": 0.69,
+          "rssMB": 25.4,
+          "comm": "com.apple.WebKit.GPU"
+        },
+        {
+          "pid": 28111,
+          "cpu": 3.7,
+          "rssMB": 30.4,
+          "comm": "com.apple.WebKit.WebContent"
+        }
+      ]
+    },
+    "idle40": {
+      "label": "idle40",
+      "argv": [
+        "./dist/Aijiang.app/Contents/MacOS/AijiangStage",
+        "--display",
+        "29",
+        "--renderer",
+        "css",
+        "--ignore-battery",
+        "--idle-sec",
+        "2",
+        "--affection-db",
+        "build/perf/iter2/idle-aff.sqlite",
+        "--stats",
+        "build/perf/iter2/idle40-app.jsonl"
+      ],
+      "warmupSec": 5.0,
+      "durationSec": 40.0,
+      "intervalSec": 3.0,
+      "sampledSec": 40.0,
+      "samples": 14,
+      "cpuMean": 0.26,
+      "cpuMax": 0.98,
+      "cpuMin": 0.0,
+      "rssMeanMB": 178.1,
+      "rssMaxMB": 181.3,
+      "rssMinMB": 173.5,
+      "fpsCount": 40,
+      "fpsMean": 0,
+      "fpsMin": 0,
+      "fpsMax": 0,
+      "targetFps": [
+        0
+      ],
+      "reasons": [
+        "idle"
+      ],
+      "renderers": [
+        "css"
+      ],
+      "statesSeen": [
+        [
+          "idle",
+          0
+        ]
+      ],
+      "visibleFlags": [
+        true
+      ],
+      "perProcessLast": [
+        {
+          "pid": 27734,
+          "cpu": 0.0,
+          "rssMB": 72.6,
+          "comm": "AijiangStage"
+        },
+        {
+          "pid": 27736,
+          "cpu": 0.0,
+          "rssMB": 31.6,
+          "comm": "com.apple.WebKit.GPU"
+        },
+        {
+          "pid": 27737,
+          "cpu": 0.0,
+          "rssMB": 58.4,
+          "comm": "com.apple.WebKit.WebContent"
+        },
+        {
+          "pid": 27738,
+          "cpu": 0.0,
+          "rssMB": 10.9,
+          "comm": "com.apple.WebKit.Networking"
+        }
+      ],
+      "note": "--idle-sec 2; 0fps static first frame; entering idle triggers one idle-line bubble"
+    },
+    "occluded36": {
+      "label": "occluded30",
+      "argv": [
+        "./dist/Aijiang.app/Contents/MacOS/AijiangStage",
+        "--display",
+        "29",
+        "--renderer",
+        "css",
+        "--ignore-battery",
+        "--idle-sec",
+        "100000",
+        "--affection-db",
+        "build/perf/iter2/occluded-aff.sqlite",
+        "--stats",
+        "build/perf/iter2/occluded36-app.jsonl"
+      ],
+      "warmupSec": 6.0,
+      "durationSec": 36.0,
+      "intervalSec": 3.0,
+      "sampledSec": 36.1,
+      "samples": 12,
+      "cpuMean": 0.17,
+      "cpuMax": 0.38,
+      "cpuMin": 0.0,
+      "rssMeanMB": 140.4,
+      "rssMaxMB": 166.7,
+      "rssMinMB": 121.3,
+      "fpsCount": 18,
+      "fpsMean": 0,
+      "fpsMin": 0,
+      "fpsMax": 0,
+      "targetFps": [
+        0
+      ],
+      "reasons": [
+        "occluded"
+      ],
+      "renderers": [
+        "css"
+      ],
+      "statesSeen": [
+        [
+          "occluded",
+          0
+        ]
+      ],
+      "visibleFlags": [
+        false
+      ],
+      "perProcessLast": [
+        {
+          "pid": 27768,
+          "cpu": 0.38,
+          "rssMB": 67.1,
+          "comm": "AijiangStage"
+        },
+        {
+          "pid": 27770,
+          "cpu": 0.0,
+          "rssMB": 18.6,
+          "comm": "com.apple.WebKit.GPU"
+        },
+        {
+          "pid": 27771,
+          "cpu": 0.0,
+          "rssMB": 28.5,
+          "comm": "com.apple.WebKit.WebContent"
+        },
+        {
+          "pid": 27772,
+          "cpu": 0.0,
+          "rssMB": 7.2,
+          "comm": "com.apple.WebKit.Networking"
+        }
+      ],
+      "note": "covered virtual display with build/tools/bin/cover 29 55; no --ignore-occlusion; visible=false"
+    },
+    "locked40": {
+      "label": "locked40",
+      "argv": [
+        "./dist/Aijiang.app/Contents/MacOS/AijiangStage",
+        "--display",
+        "29",
+        "--renderer",
+        "css",
+        "--ignore-battery",
+        "--idle-sec",
+        "100000",
+        "--affection-db",
+        "build/perf/iter2/locked-aff.sqlite",
+        "--stats",
+        "build/perf/iter2/locked40-app.jsonl"
+      ],
+      "warmupSec": 5.0,
+      "durationSec": 40.0,
+      "intervalSec": 2.0,
+      "sampledSec": 40.1,
+      "samples": 20,
+      "cpuMean": 3.52,
+      "cpuMax": 8.24,
+      "cpuMin": 0.0,
+      "rssMeanMB": 121.5,
+      "rssMaxMB": 165.4,
+      "rssMinMB": 114.4,
+      "fpsCount": 40,
+      "fpsMean": 13.2,
+      "fpsMin": 0,
+      "fpsMax": 31,
+      "targetFps": [
+        0,
+        30
+      ],
+      "reasons": [
+        "locked",
+        "standby"
+      ],
+      "renderers": [
+        "css"
+      ],
+      "statesSeen": [
+        [
+          "locked",
+          0
+        ],
+        [
+          "standby",
+          30
+        ]
+      ],
+      "visibleFlags": [
+        true
+      ],
+      "perProcessLast": [
+        {
+          "pid": 27901,
+          "cpu": 4.04,
+          "rssMB": 58.8,
+          "comm": "AijiangStage"
+        },
+        {
+          "pid": 27904,
+          "cpu": 3.03,
+          "rssMB": 33.0,
+          "comm": "com.apple.WebKit.WebContent"
+        },
+        {
+          "pid": 27905,
+          "cpu": 0.0,
+          "rssMB": 6.5,
+          "comm": "com.apple.WebKit.Networking"
+        },
+        {
+          "pid": 27903,
+          "cpu": 1.01,
+          "rssMB": 18.5,
+          "comm": "com.apple.WebKit.GPU"
+        }
+      ],
+      "note": "SIGUSR2 lock/unlock toggle at ~8s/~30s; overall includes standby segments; see lockedPeriod",
+      "lockedPeriod": {
+        "windowSec": [
+          12,
+          31
+        ],
+        "samples": 10,
+        "cpuMean": 0.34,
+        "cpuMax": 0.98,
+        "cpuMin": 0.0,
+        "rssMeanMB": 116.0,
+        "rssMaxMB": 116.3,
+        "rssMinMB": 114.6,
+        "note": "稳定窗口为切换后第二个采样点至恢复前（约 12–31 s）；转换瞬间与恢复瞬间单独见 overall cpuMax"
+      }
+    },
+    "disabled40": {
+      "label": "disabled40",
+      "argv": [
+        "./dist/Aijiang.app/Contents/MacOS/AijiangStage",
+        "--display",
+        "29",
+        "--renderer",
+        "css",
+        "--ignore-battery",
+        "--idle-sec",
+        "100000",
+        "--affection-db",
+        "build/perf/iter2/disabled-aff.sqlite",
+        "--stats",
+        "build/perf/iter2/disabled40-app.jsonl"
+      ],
+      "warmupSec": 5.0,
+      "durationSec": 40.0,
+      "intervalSec": 2.0,
+      "sampledSec": 40.0,
+      "samples": 20,
+      "cpuMean": 3.85,
+      "cpuMax": 16.02,
+      "cpuMin": 0.0,
+      "rssMeanMB": 119.3,
+      "rssMaxMB": 167.6,
+      "rssMinMB": 91.1,
+      "fpsCount": 17,
+      "fpsMean": 30.1,
+      "fpsMin": 30,
+      "fpsMax": 31,
+      "targetFps": [
+        30
+      ],
+      "reasons": [
+        "standby"
+      ],
+      "renderers": [
+        "css"
+      ],
+      "statesSeen": [
+        [
+          "disabled",
+          0
+        ],
+        [
+          "standby",
+          30
+        ]
+      ],
+      "visibleFlags": [
+        true
+      ],
+      "perProcessLast": [
+        {
+          "pid": 27839,
+          "cpu": 3.28,
+          "rssMB": 77.2,
+          "comm": "AijiangStage"
+        },
+        {
+          "pid": 27841,
+          "cpu": 0.0,
+          "rssMB": 21.1,
+          "comm": "com.apple.WebKit.GPU"
+        },
+        {
+          "pid": 27866,
+          "cpu": 3.28,
+          "rssMB": 56.9,
+          "comm": "com.apple.WebKit.WebContent"
+        },
+        {
+          "pid": 27867,
+          "cpu": 0.0,
+          "rssMB": 11.0,
+          "comm": "com.apple.WebKit.Networking"
+        }
+      ],
+      "note": "SIGUSR1 disable/enable toggle at ~8s/~30s; overall includes standby segments and window rebuild spike; see disabledPeriod",
+      "disabledPeriod": {
+        "windowSec": [
+          12,
+          31
+        ],
+        "samples": 10,
+        "cpuMean": 0.05,
+        "cpuMax": 0.49,
+        "cpuMin": 0.0,
+        "rssMeanMB": 92.2,
+        "rssMaxMB": 92.8,
+        "rssMinMB": 91.1,
+        "note": "稳定窗口为切换后第二个采样点至恢复前（约 12–31 s）；转换瞬间与恢复瞬间单独见 overall cpuMax"
+      }
+    },
+    "batteryAC": {
+      "label": "battery60",
+      "argv": [
+        "./dist/Aijiang.app/Contents/MacOS/AijiangStage",
+        "--display",
+        "29",
+        "--renderer",
+        "css",
+        "--idle-sec",
+        "100000",
+        "--affection-db",
+        "build/perf/iter2/battery-aff.sqlite",
+        "--stats",
+        "build/perf/iter2/battery60-app.jsonl"
+      ],
+      "warmupSec": 5.0,
+      "durationSec": 60.0,
+      "intervalSec": 3.0,
+      "sampledSec": 60.0,
+      "samples": 20,
+      "cpuMean": 7.22,
+      "cpuMax": 8.56,
+      "cpuMin": 5.84,
+      "rssMeanMB": 143.4,
+      "rssMaxMB": 172.7,
+      "rssMinMB": 126.5,
+      "fpsCount": 60,
+      "fpsMean": 30.1,
+      "fpsMin": 30,
+      "fpsMax": 31,
+      "targetFps": [
+        30
+      ],
+      "reasons": [
+        "standby"
+      ],
+      "renderers": [
+        "css"
+      ],
+      "statesSeen": [
+        [
+          "standby",
+          30
+        ]
+      ],
+      "visibleFlags": [
+        true
+      ],
+      "perProcessLast": [
+        {
+          "pid": 27947,
+          "cpu": 2.43,
+          "rssMB": 68.4,
+          "comm": "AijiangStage"
+        },
+        {
+          "pid": 27949,
+          "cpu": 0.49,
+          "rssMB": 25.9,
+          "comm": "com.apple.WebKit.GPU"
+        },
+        {
+          "pid": 27950,
+          "cpu": 2.92,
+          "rssMB": 34.8,
+          "comm": "com.apple.WebKit.WebContent"
+        },
+        {
+          "pid": 27951,
+          "cpu": 0.0,
+          "rssMB": 7.3,
+          "comm": "com.apple.WebKit.Networking"
+        }
+      ],
+      "note": "NOT a battery result: machine was on AC Power so app correctly stayed standby 30fps; recorded to document AC behavior"
+    },
+    "batterySim60": {
+      "label": "batterySim60",
+      "argv": [
+        "./dist/Aijiang.app/Contents/MacOS/AijiangStage",
+        "--display",
+        "29",
+        "--renderer",
+        "css",
+        "--simulate-battery",
+        "--idle-sec",
+        "100000",
+        "--affection-db",
+        "build/perf/iter2/battersim-aff.sqlite",
+        "--stats",
+        "build/perf/iter2/batterySim60-app.jsonl"
+      ],
+      "warmupSec": 5.0,
+      "durationSec": 60.0,
+      "intervalSec": 3.0,
+      "sampledSec": 60.0,
+      "samples": 20,
+      "cpuMean": 5.29,
+      "cpuMax": 6.25,
+      "cpuMin": 4.6,
+      "rssMeanMB": 138.0,
+      "rssMaxMB": 171.1,
+      "rssMinMB": 124.3,
+      "fpsCount": 60,
+      "fpsMean": 15.1,
+      "fpsMin": 15,
+      "fpsMax": 16,
+      "targetFps": [
+        15
+      ],
+      "reasons": [
+        "battery"
+      ],
+      "renderers": [
+        "css"
+      ],
+      "statesSeen": [
+        [
+          "battery",
+          15
+        ]
+      ],
+      "visibleFlags": [
+        true
+      ],
+      "perProcessLast": [
+        {
+          "pid": 28039,
+          "cpu": 2.2,
+          "rssMB": 66.7,
+          "comm": "AijiangStage"
+        },
+        {
+          "pid": 28041,
+          "cpu": 0.0,
+          "rssMB": 27.9,
+          "comm": "com.apple.WebKit.GPU"
+        },
+        {
+          "pid": 28042,
+          "cpu": 2.64,
+          "rssMB": 43.4,
+          "comm": "com.apple.WebKit.WebContent"
+        },
+        {
+          "pid": 28043,
+          "cpu": 0.0,
+          "rssMB": 6.8,
+          "comm": "com.apple.WebKit.Networking"
+        }
+      ],
+      "note": "--simulate-battery test hook -> battery reason targetFps 15"
+    },
+    "videoIterations": {
+      "v1_320x400_15fps": {
+        "label": "video60",
+        "argv": [
+          "./dist/Aijiang.app/Contents/MacOS/AijiangStage",
+          "--display",
+          "29",
+          "--character",
+          "aijiang-original-video-demo",
+          "--renderer",
+          "css",
+          "--ignore-battery",
+          "--idle-sec",
+          "100000",
+          "--affection-db",
+          "build/perf/iter2/video-aff.sqlite",
+          "--stats",
+          "build/perf/iter2/video60-app.jsonl"
+        ],
+        "warmupSec": 5.0,
+        "durationSec": 60.0,
+        "intervalSec": 3.0,
+        "sampledSec": 60.1,
+        "samples": 20,
+        "cpuMean": 10.21,
+        "cpuMax": 11.11,
+        "cpuMin": 9.2,
+        "rssMeanMB": 183.3,
+        "rssMaxMB": 210.5,
+        "rssMinMB": 149.6,
+        "fpsCount": 60,
+        "fpsMean": 30.1,
+        "fpsMin": 30,
+        "fpsMax": 31,
+        "targetFps": [
+          30
+        ],
+        "reasons": [
+          "standby"
+        ],
+        "renderers": [
+          "css"
+        ],
+        "statesSeen": [
+          [
+            "standby",
+            30
+          ]
+        ],
+        "visibleFlags": [
+          true
+        ],
+        "perProcessLast": [
+          {
+            "pid": 28386,
+            "cpu": 4.03,
+            "rssMB": 75.8,
+            "comm": "AijiangStage"
+          },
+          {
+            "pid": 28388,
+            "cpu": 0.5,
+            "rssMB": 27.3,
+            "comm": "com.apple.WebKit.GPU"
+          },
+          {
+            "pid": 28389,
+            "cpu": 3.02,
+            "rssMB": 41.4,
+            "comm": "com.apple.WebKit.WebContent"
+          },
+          {
+            "pid": 28390,
+            "cpu": 0.0,
+            "rssMB": 7.8,
+            "comm": "com.apple.WebKit.Networking"
+          },
+          {
+            "pid": 28392,
+            "cpu": 2.01,
+            "rssMB": 49.8,
+            "comm": "VTDecoderXPCService"
+          }
+        ],
+        "note": "first demo clip; CPU 10.21% exceeded 8% budget"
+      },
+      "v2_240x300_10fps": {
+        "label": "videoLow60",
+        "argv": [
+          "./dist/Aijiang.app/Contents/MacOS/AijiangStage",
+          "--display",
+          "29",
+          "--character",
+          "aijiang-original-video-demo",
+          "--renderer",
+          "css",
+          "--ignore-battery",
+          "--idle-sec",
+          "100000",
+          "--affection-db",
+          "build/perf/iter2/video-low-aff.sqlite",
+          "--stats",
+          "build/perf/iter2/videoLow60-app.jsonl"
+        ],
+        "warmupSec": 5.0,
+        "durationSec": 60.0,
+        "intervalSec": 3.0,
+        "sampledSec": 60.0,
+        "samples": 20,
+        "cpuMean": 8.08,
+        "cpuMax": 10.13,
+        "cpuMin": 5.11,
+        "rssMeanMB": 175.9,
+        "rssMaxMB": 193.0,
+        "rssMinMB": 158.9,
+        "fpsCount": 60,
+        "fpsMean": 30.1,
+        "fpsMin": 29,
+        "fpsMax": 31,
+        "targetFps": [
+          30
+        ],
+        "reasons": [
+          "standby"
+        ],
+        "renderers": [
+          "css"
+        ],
+        "statesSeen": [
+          [
+            "standby",
+            30
+          ]
+        ],
+        "visibleFlags": [
+          true
+        ],
+        "perProcessLast": [
+          {
+            "pid": 28668,
+            "cpu": 2.32,
+            "rssMB": 72.9,
+            "comm": "AijiangStage"
+          },
+          {
+            "pid": 28672,
+            "cpu": 1.86,
+            "rssMB": 32.8,
+            "comm": "com.apple.WebKit.WebContent"
+          },
+          {
+            "pid": 28673,
+            "cpu": 0.0,
+            "rssMB": 7.0,
+            "comm": "com.apple.WebKit.Networking"
+          },
+          {
+            "pid": 28675,
+            "cpu": 0.93,
+            "rssMB": 53.5,
+            "comm": "VTDecoderXPCService"
+          },
+          {
+            "pid": 28671,
+            "cpu": 0.0,
+            "rssMB": 22.6,
+            "comm": "com.apple.WebKit.GPU"
+          }
+        ],
+        "note": "second clip; CPU 8.08% still slightly over 8% budget"
+      },
+      "v3_160x200_8fps_final": {
+        "label": "videoLow60b",
+        "argv": [
+          "./dist/Aijiang.app/Contents/MacOS/AijiangStage",
+          "--display",
+          "29",
+          "--character",
+          "aijiang-original-video-demo",
+          "--renderer",
+          "css",
+          "--ignore-battery",
+          "--idle-sec",
+          "100000",
+          "--affection-db",
+          "build/perf/iter2/video-low2-aff.sqlite",
+          "--stats",
+          "build/perf/iter2/videoLow60b-app.jsonl"
+        ],
+        "warmupSec": 5.0,
+        "durationSec": 60.0,
+        "intervalSec": 3.0,
+        "sampledSec": 60.0,
+        "samples": 20,
+        "cpuMean": 5.71,
+        "cpuMax": 6.31,
+        "cpuMin": 4.93,
+        "rssMeanMB": 191.5,
+        "rssMaxMB": 227.9,
+        "rssMinMB": 154.1,
+        "fpsCount": 60,
+        "fpsMean": 30.1,
+        "fpsMin": 30,
+        "fpsMax": 31,
+        "targetFps": [
+          30
+        ],
+        "reasons": [
+          "standby"
+        ],
+        "renderers": [
+          "css"
+        ],
+        "statesSeen": [
+          [
+            "standby",
+            30
+          ]
+        ],
+        "visibleFlags": [
+          true
+        ],
+        "perProcessLast": [
+          {
+            "pid": 28934,
+            "cpu": 2.7,
+            "rssMB": 73.7,
+            "comm": "AijiangStage"
+          },
+          {
+            "pid": 28936,
+            "cpu": 0.45,
+            "rssMB": 28.2,
+            "comm": "com.apple.WebKit.GPU"
+          },
+          {
+            "pid": 28937,
+            "cpu": 2.25,
+            "rssMB": 41.6,
+            "comm": "com.apple.WebKit.WebContent"
+          },
+          {
+            "pid": 28938,
+            "cpu": 0.0,
+            "rssMB": 8.2,
+            "comm": "com.apple.WebKit.Networking"
+          },
+          {
+            "pid": 28941,
+            "cpu": 0.9,
+            "rssMB": 76.2,
+            "comm": "VTDecoderXPCService"
+          }
+        ],
+        "note": "final demo clip 160x200@8fps HEVC alpha 3s loop 243,505 bytes; default bubble enabled; renderer fps 30.1 is stage draw rate, video stream is 8fps"
+      }
+    }
+  },
+  "behavior": {
+    "dialoguePack": {
+      "source": "pack",
+      "lines": 21,
+      "categories": [
+        "standby 5",
+        "night 4",
+        "idle 3",
+        "battery 2",
+        "click 5",
+        "levelup 2"
+      ]
+    },
+    "bubbleDefaults": {
+      "enabled": true,
+      "minIntervalSec": 28,
+      "maxIntervalSec": 70,
+      "cooldownSec": 6,
+      "durationMs": 4200,
+      "clickCooldownSec": 1.5
+    },
+    "desktopLayerRuns": {
+      "behaviorRun": [
+        {
+          "affectionClickXp": 60,
+          "affectionCompanionIntervalSec": 2,
+          "affectionCompanionXp": 5,
+          "bubble": {
+            "cooldownSec": 0,
+            "durationMs": 8000,
+            "enabled": true,
+            "maxIntervalSec": 2,
+            "minIntervalSec": 2
+          },
+          "canvasResolution": 0,
+          "desktopIconLevel": -2147483603,
+          "desktopWindowLevel": -2147483623,
+          "displayFilter": "29",
+          "fps": 30,
+          "hitPollHz": 20,
+          "idleSec": 100000,
+          "ignoreBattery": true,
+          "ignoreOcclusion": false,
+          "label": "stage",
+          "level": "desktop",
+          "noVideo": false,
+          "os": "版本27.0（版号26A428）",
+          "packId": "aijiang-original-default",
+          "pid": 29872,
+          "pixiResolution": 0,
+          "rendererRequested": "css",
+          "screens": [
+            {
+              "frame": "{{0, 0}, {2560, 1440}}",
+              "id": 4,
+              "scale": 2
+            },
+            {
+              "frame": "{{2560, -560}, {3200, 2000}}",
+              "id": 29,
+              "scale": 1
+            }
+          ],
+          "shell": "native-swift-wkwebview",
+          "simulatedBattery": false,
+          "simulatedLock": false,
+          "stageDir": "/Users/wenky/Document/Project/aijiang_wallpaper/.worktrees/v0.1-iter1/dist/Aijiang.app/Contents/Resources/stage",
+          "startDisabled": false,
+          "version": "0.1.0",
+          "windowLevel": -2147483622
+        },
+        {
+          "backingScale": 1,
+          "display": 29,
+          "event": "window-shown",
+          "frame": "{{2560, -560}, {3200, 2000}}",
+          "level": -2147483622,
+          "pack": "aijiang-original-default",
+          "rendererRequested": "css"
+        },
+        {
+          "clicks": 0,
+          "companionSeconds": 2,
+          "display": 29,
+          "event": "affection-xp",
+          "gained": 5,
+          "level": 1,
+          "leveledUp": false,
+          "menuSummary": "好感度 Lv.1 · 5/60 XP（累计 5）",
+          "source": "companion",
+          "totalXp": 5,
+          "xpInLevel": 5,
+          "xpNeeded": 60
+        },
+        {
+          "display": 29,
+          "event": "click",
+          "x": 2432,
+          "y": 1573
+        },
+        {
+          "clicks": 1,
+          "companionSeconds": 2,
+          "display": 29,
+          "event": "affection-xp",
+          "gained": 60,
+          "level": 2,
+          "leveledUp": true,
+          "menuSummary": "好感度 Lv.2 · 5/100 XP（累计 65）",
+          "source": "click",
+          "totalXp": 65,
+          "xpInLevel": 5,
+          "xpNeeded": 100
+        },
+        {
+          "display": 29,
+          "event": "affection-levelup",
+          "level": 2,
+          "menuSummary": "好感度 Lv.2 · 5/100 XP（累计 65）",
+          "previousLevel": 1,
+          "totalXp": 65
+        },
+        {
+          "category": "click",
+          "display": 29,
+          "event": "bubble-shown",
+          "lineIndex": 1,
+          "trigger": "click"
+        },
+        {
+          "category": "levelup",
+          "display": 29,
+          "event": "bubble-shown",
+          "lineIndex": 0,
+          "trigger": "levelup"
+        },
+        {
+          "clicks": 1,
+          "companionSeconds": 4,
+          "display": 29,
+          "event": "affection-xp",
+          "gained": 5,
+          "level": 2,
+          "leveledUp": false,
+          "menuSummary": "好感度 Lv.2 · 10/100 XP（累计 70）",
+          "source": "companion",
+          "totalXp": 70,
+          "xpInLevel": 10,
+          "xpNeeded": 100
+        },
+        {
+          "category": "night",
+          "display": 29,
+          "event": "bubble-shown",
+          "lineIndex": 3,
+          "trigger": "occasional"
+        },
+        {
+          "clicks": 1,
+          "companionSeconds": 6,
+          "display": 29,
+          "event": "affection-xp",
+          "gained": 5,
+          "level": 2,
+          "leveledUp": false,
+          "menuSummary": "好感度 Lv.2 · 15/100 XP（累计 75）",
+          "source": "companion",
+          "totalXp": 75,
+          "xpInLevel": 15,
+          "xpNeeded": 100
+        },
+        {
+          "category": "night",
+          "display": 29,
+          "event": "bubble-shown",
+          "lineIndex": 1,
+          "trigger": "occasional"
+        },
+        {
+          "clicks": 1,
+          "companionSeconds": 8,
+          "display": 29,
+          "event": "affection-xp",
+          "gained": 5,
+          "level": 2,
+          "leveledUp": false,
+          "menuSummary": "好感度 Lv.2 · 20/100 XP（累计 80）",
+          "source": "companion",
+          "totalXp": 80,
+          "xpInLevel": 20,
+          "xpNeeded": 100
+        },
+        {
+          "category": "night",
+          "display": 29,
+          "event": "bubble-shown",
+          "lineIndex": 2,
+          "trigger": "occasional"
+        },
+        {
+          "clicks": 1,
+          "companionSeconds": 9,
+          "display": 29,
+          "event": "affection-xp",
+          "gained": 0,
+          "level": 2,
+          "leveledUp": false,
+          "menuSummary": "好感度 Lv.2 · 20/100 XP（累计 80）",
+          "source": "companion",
+          "totalXp": 80,
+          "xpInLevel": 20,
+          "xpNeeded": 100
+        }
+      ],
+      "recoverRun": [
+        {
+          "event": "affection-corrupt",
+          "movedTo": "iter2-final-behavior.sqlite.corrupt-1797949019",
+          "recoveredFromBackup": true,
+          "recreated": false
+        },
+        {
+          "clicks": 1,
+          "event": "affection-recovered",
+          "level": 2,
+          "source": "backup",
+          "totalXp": 80
+        },
+        {
+          "clicks": 1,
+          "clickXp": 2,
+          "companionIntervalSec": 60,
+          "companionSeconds": 9,
+          "companionXp": 5,
+          "event": "affection-opened",
+          "level": 2,
+          "menuSummary": "好感度 Lv.2 · 20/100 XP（累计 80）",
+          "totalXp": 80,
+          "xpInLevel": 20,
+          "xpNeeded": 100
+        }
+      ],
+      "resetRun": [
+        {
+          "event": "affection-reset",
+          "menuSummary": "好感度 Lv.1 · 0/60 XP（累计 0）",
+          "ok": true,
+          "source": "cli"
+        },
+        {
+          "clicks": 0,
+          "clickXp": 2,
+          "companionIntervalSec": 60,
+          "companionSeconds": 0,
+          "companionXp": 5,
+          "event": "affection-opened",
+          "level": 1,
+          "menuSummary": "好感度 Lv.1 · 0/60 XP（累计 0）",
+          "totalXp": 0,
+          "xpInLevel": 0,
+          "xpNeeded": 60
+        }
+      ],
+      "videoRun": [
+        {
+          "display": 29,
+          "event": "video-layer-created",
+          "fps": 8,
+          "mode": "replace",
+          "src": "video/aura-alpha.mp4"
+        },
+        {
+          "backingScale": 1,
+          "display": 29,
+          "event": "window-shown",
+          "frame": "{{2560, -560}, {3200, 2000}}",
+          "level": -2147483622,
+          "pack": "aijiang-original-video-demo",
+          "rendererRequested": "css"
+        },
+        {
+          "battery": false,
+          "display": 29,
+          "event": "state",
+          "idle": false,
+          "locked": false,
+          "paused": false,
+          "reason": "standby",
+          "targetFps": 30,
+          "windows": 1
+        },
+        {
+          "display": 29,
+          "event": "video-started",
+          "fps": 8,
+          "mode": "replace",
+          "src": "video/aura-alpha.mp4"
+        },
+        {
+          "display": 29,
+          "duration": 3,
+          "event": "video-ready",
+          "fps": 8,
+          "mode": "replace",
+          "src": "video/aura-alpha.mp4",
+          "videoTracks": 1
+        },
+        {
+          "battery": false,
+          "display": 29,
+          "event": "state",
+          "idle": false,
+          "locked": false,
+          "paused": false,
+          "reason": "standby",
+          "targetFps": 30,
+          "windows": 1
+        },
+        {
+          "active": true,
+          "display": 29,
+          "event": "video-progress",
+          "failed": false,
+          "mode": "replace",
+          "rate": 1,
+          "reason": "standby",
+          "status": 1,
+          "time": 1.646992
+        },
+        {
+          "battery": false,
+          "display": 29,
+          "event": "state",
+          "idle": false,
+          "locked": true,
+          "paused": false,
+          "reason": "locked",
+          "targetFps": 0,
+          "windows": 1
+        },
+        {
+          "display": 29,
+          "event": "video-paused",
+          "mode": "replace",
+          "reason": "locked"
+        },
+        {
+          "battery": false,
+          "display": 29,
+          "event": "state",
+          "idle": false,
+          "locked": false,
+          "paused": false,
+          "reason": "standby",
+          "targetFps": 30,
+          "windows": 1
+        },
+        {
+          "display": 29,
+          "event": "video-resumed",
+          "mode": "replace"
+        },
+        {
+          "active": true,
+          "display": 29,
+          "event": "video-progress",
+          "failed": false,
+          "mode": "replace",
+          "rate": 1,
+          "reason": "standby",
+          "status": 1,
+          "time": 2.629186166
+        }
+      ],
+      "videoFallbackDisabled": [
+        {
+          "display": 29,
+          "event": "video-fallback",
+          "reason": "disabled-by-option",
+          "src": "video/aura-alpha.mp4"
+        },
+        {
+          "backingScale": 1,
+          "display": 29,
+          "event": "window-shown",
+          "frame": "{{2560, -560}, {3200, 2000}}",
+          "level": -2147483622,
+          "pack": "aijiang-original-video-demo",
+          "rendererRequested": "css"
+        }
+      ],
+      "videoFallbackMissing": [
+        {
+          "display": 29,
+          "event": "video-fallback",
+          "reason": "file-missing"
+        },
+        {
+          "backingScale": 1,
+          "display": 29,
+          "event": "window-shown",
+          "frame": "{{2560, -560}, {3200, 2000}}",
+          "level": -2147483622,
+          "pack": "aijiang-original-video-demo",
+          "rendererRequested": "css"
+        }
+      ],
+      "smokeRun": [
+        {
+          "affectionClickXp": 2,
+          "affectionCompanionIntervalSec": 60,
+          "affectionCompanionXp": 5,
+          "bubble": {
+            "enabled": true
+          },
+          "canvasResolution": 0,
+          "desktopIconLevel": -2147483603,
+          "desktopWindowLevel": -2147483623,
+          "displayFilter": "29",
+          "fps": 30,
+          "hitPollHz": 20,
+          "idleSec": 100000,
+          "ignoreBattery": true,
+          "ignoreOcclusion": false,
+          "label": "stage",
+          "level": "desktop",
+          "noVideo": false,
+          "os": "版本27.0（版号26A428）",
+          "packId": "aijiang-original-default",
+          "pid": 29905,
+          "pixiResolution": 0,
+          "rendererRequested": "css",
+          "screens": [
+            {
+              "frame": "{{0, 0}, {2560, 1440}}",
+              "id": 4,
+              "scale": 2
+            },
+            {
+              "frame": "{{2560, -560}, {3200, 2000}}",
+              "id": 29,
+              "scale": 1
+            }
+          ],
+          "shell": "native-swift-wkwebview",
+          "simulatedBattery": false,
+          "simulatedLock": false,
+          "stageDir": "/Users/wenky/Document/Project/aijiang_wallpaper/.worktrees/v0.1-iter1/dist/Aijiang.app/Contents/Resources/stage",
+          "startDisabled": false,
+          "version": "0.1.0",
+          "windowLevel": -2147483622
+        },
+        {
+          "backingScale": 1,
+          "display": 29,
+          "event": "window-shown",
+          "frame": "{{2560, -560}, {3200, 2000}}",
+          "level": -2147483622,
+          "pack": "aijiang-original-default",
+          "rendererRequested": "css"
+        },
+        {
+          "battery": false,
+          "display": 29,
+          "event": "state",
+          "idle": false,
+          "locked": false,
+          "paused": false,
+          "reason": "standby",
+          "targetFps": 30,
+          "windows": 1
+        },
+        {
+          "display": 29,
+          "event": "renderer-log",
+          "message": "renderer mounted kind=css backend={\"backend\":\"css-compositor\"} pack=aijiang-original-default viewport=3200x2000 dpr=1 layout={\"left\":2196,\"top\":1304,\"width\":472,\"height\":598,\"scale\":0.7868421052631579,\"canvasW\":600,\"canvasH\":760,\"viewportW\":3200,\"viewportH\":2000} video=none"
+        },
+        {
+          "display": 29,
+          "event": "renderer-log",
+          "message": "dialogue source=pack lines=21"
+        },
+        {
+          "display": 29,
+          "event": "renderer-log",
+          "message": "bubble configured enabled=true min=28 max=70 cooldown=6 duration=4200 clickCooldown=1.5"
+        },
+        {
+          "battery": false,
+          "display": 29,
+          "event": "state",
+          "idle": false,
+          "locked": false,
+          "paused": false,
+          "reason": "standby",
+          "targetFps": 30,
+          "windows": 1
+        }
+      ],
+      "noBubbleRun": [
+        "dialogue source=pack lines=21",
+        "bubble configured enabled=false min=1 max=1 cooldown=0 duration=4200 clickCooldown=1.5",
+        "bubble-shown events: 0"
+      ],
+      "dialogueOverrideRun": [
+        "dialogue source=override lines=1",
+        "bubble configured enabled=true min=100 max=100 cooldown=6 duration=4200 clickCooldown=1.5",
+        "click -> bubble-shown category=click trigger=click lineIndex=0 (自定义台词：你好呀！)"
+      ]
+    },
+    "longRunBubble": {
+      "standby600BubbleCount": 11,
+      "sampleCategories": [
+        "standby",
+        "night (22:00+ local time)"
+      ],
+      "actionsWhileOccludedLockedDisabled": 0
+    },
+    "menuSummarySamples": [
+      "好感度 Lv.1 · 0/60 XP（累计 0）",
+      "好感度 Lv.1 · 5/60 XP（累计 5）",
+      "好感度 Lv.2 · 5/100 XP（累计 65）",
+      "好感度 Lv.2 · 20/100 XP（累计 80）"
+    ]
+  },
+  "video": {
+    "asset": {
+      "path": "resources/characters/aijiang-original-video-demo/video/aura-alpha.mp4",
+      "bytes": 243505,
+      "codec": "HEVC with alpha (hvc1, yuva420p, hevc_videotoolbox)",
+      "size": "160x200",
+      "fps": 8,
+      "durationSec": 3,
+      "loop": true,
+      "license": "CC0-1.0 original CoreGraphics frames",
+      "generator": "scripts/generate-video-demo.swift + scripts/generate-video-demo.sh"
+    },
+    "mode": "replace (AVPlayerLayer inserted below WKWebView in same StageWindow; renderer hides PNG character body via video-status host event)",
+    "fallback": [
+      "--no-video -> video-fallback reason=disabled-by-option (PNG layers remain)",
+      "missing mp4 -> video-fallback reason=file-missing (PNG layers remain)",
+      "failed status -> handleVideoFailure destroys layer and sends video-status active=false"
+    ],
+    "progressWrapSampleTimes": [
+      1.3844,
+      2.3844,
+      0.3844,
+      2.3844,
+      1.3844
+    ],
+    "screenshotDiff": {
+      "region": {
+        "x": 2196,
+        "y": 1304,
+        "w": 472,
+        "h": 598
+      },
+      "meanAbsDiff": 27.189,
+      "changedFrac": 0.3158,
+      "files": "iter2-video-a.png vs iter2-video-b.png (screencapture -D 2 on virtual display)"
+    }
+  },
+  "security": {
+    "S1": "pass: WKWebView nonPersistent, custom read-only aijiang://stage scheme, navigation policy allows only aijiang://stage/renderer/index.html, strict CSP unchanged (connect-src none, no unsafe-eval)",
+    "S2": "pass: web->host whitelist extended only with bubble (category/trigger/lineIndex, bounded strings); dialogue override/pack evaluated by host and injected as boot config, not fetched by web",
+    "S3": "pass (this iteration scope): lsof -a -p <pid> -i -P -n = empty while running; no network ports; connector/Unix socket deferred to iter3",
+    "S4": "n/a: no LLM keys/secrets; config has no key fields; dialogue/affection data local only",
+    "S5": "pass: no telemetry/network code; offline; stats JSONL only with --stats; affection DB only total_xp/clicks/companion_seconds/updated_at",
+    "S6": "pass: pnpm-lock.yaml unchanged; pnpm audit --prod => No known vulnerabilities found; Swift system frameworks only (SQLite3 added, no third-party package)",
+    "S7": "mvp: no auto-update implemented",
+    "S8": "pass: Info.plist has no NS*UsageDescription/permission keys; only LSUIElement/basic keys",
+    "S9": "pass: desktop-layer run exit -> winlist no AI 酱 window, no AijiangStage process; wallpaper Store Index.plist md5 unchanged 35af534bdf21ea2bd40ed4800ed77dc3; no wallpaper API calls"
+  },
+  "dataPermissions": {
+    "dir": "~/Library/Application Support/Aijiang 0700",
+    "db": "affection.sqlite 0600 (+ .bak 0600), corrupt file moved to .corrupt-<ts> 0600",
+    "journalMode": "DELETE, synchronous=FULL",
+    "rules": {
+      "clickXP": 2,
+      "companionXPPerInterval": 5,
+      "companionIntervalSec": 60,
+      "xpNeeded": "60 + (level-1)*40",
+      "maxLevel": 99
+    }
+  },
+  "tests": {
+    "renderer": "pnpm --dir packages/renderer typecheck && test: 4 files, 22 tests passed",
+    "swift": "swift test --package-path apps/desktop: 9 tests in 1 suite passed"
+  },
+  "screenshots": {
+    "v01-iter2-bubble-desktop.jpg": "full virtual desktop (3200x2000) default desktop layer + character + occasional bubble「今天也谢谢你的陪伴。」",
+    "v01-iter2-bubble-closeup.jpg": "close-up of desktop-layer bubble",
+    "v01-iter2-levelup-closeup.jpg": "level-up bubble「我们又更熟悉了一点呢（Lv.2）。」after click XP triggers Lv.1->Lv.2",
+    "v01-iter2-video-a.jpg": "video demo pack frame A on desktop layer (HEVC alpha AVPlayerLayer, wallpaper visible through transparent areas)",
+    "v01-iter2-video-b.jpg": "video demo pack frame B (different frame, loop)",
+    "v01-iter2-video-fallback.jpg": "video demo pack with --no-video -> PNG layers fallback"
+  }
+}

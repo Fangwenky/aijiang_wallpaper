@@ -47,7 +47,9 @@ def tree(procs, root):
     return res
 
 def webkit_pids(procs):
-    return {pid for pid, p in procs.items() if 'com.apple.WebKit' in p['comm']}
+    # 计入 WebKit XPC 与视频解码辅助 XPC（HEVC alpha 由 VTDecoderXPCService 解码，需计入本应用开销）
+    return {pid for pid, p in procs.items()
+            if 'com.apple.WebKit' in p['comm'] or 'VTDecoderXPCService' in p['comm']}
 
 def main():
     ap = argparse.ArgumentParser()
@@ -182,7 +184,7 @@ def main():
         'visibleFlags': sorted(set(not r.get('occluded', False) for r in fps_rows)),
         'statesSeen': sorted(set((r.get('reason'), r.get('targetFps')) for r in state_rows)),
         'perProcessLast': samples[-1]['procs'] if samples else [],
-        'events': [e.get('event') for e in events_rows if e.get('event') in ('state','pause','resume','disable','enable','simulate-lock','idle','occlusion','hit','click','quit','cleanup-done','renderer-error','ready')],
+        'events': [e.get('event') for e in events_rows if e.get('event') in ('state','pause','resume','disable','enable','simulate-lock','idle','occlusion','hit','click','bubble-shown','affection-levelup','affection-reset','video-started','video-paused','video-resumed','video-fallback','video-ready','quit','cleanup-done','renderer-error','ready')],
         'rawSamples': samples,
     }
     with open(a.out, 'w') as f:

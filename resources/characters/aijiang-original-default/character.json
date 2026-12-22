@@ -118,5 +118,6 @@
       "cooldownMs": 350,
       "heartMs": 760
     }
-  }
+  },
+  "dialogue": "dialogue.json"
 }

@@ -1,4 +1,4 @@
-import type { CharacterLayer, CharacterPack, LayerMotion, MotionSpec } from '../types';
+import type { CharacterLayer, CharacterPack, LayerMotion, MotionSpec, VideoMode } from '../types';
 
 export type ImageMap = Map<string, HTMLImageElement>;
 
@@ -23,16 +23,20 @@ function str(v: unknown, path: string, maxLen = 200): string {
 }
 
 /** 角色包内资源路径必须是相对路径，禁止远程 URL、绝对路径与目录穿越（安全约束 S1）。 */
-function safeRelativePath(v: unknown, path: string): string {
+function safeRelativePath(v: unknown, path: string, extRe: RegExp, extLabel: string): string {
   const s = str(v, path, 160);
   if (s.startsWith('/') || s.includes('://') || s.startsWith('data:') || s.split(/[\\/]/).some((seg) => seg === '..')) {
     throw new Error(`character.json: ${path} 必须是角色包内的相对路径`);
   }
-  if (!/\.(png|webp)$/i.test(s)) {
-    throw new Error(`character.json: ${path} 仅支持 png/webp 分层素材`);
+  if (!extRe.test(s)) {
+    throw new Error(`character.json: ${path} 仅支持 ${extLabel} 素材`);
   }
   return s;
 }
+
+const IMAGE_EXT_RE = /\.(png|webp)$/i;
+const VIDEO_EXT_RE = /\.(mp4|mov)$/i;
+const DIALOGUE_EXT_RE = /\.json$/i;
 
 function checkMotion(raw: unknown, path: string): LayerMotion | undefined {
   if (raw === undefined) return undefined;
@@ -57,7 +61,7 @@ function checkLayer(raw: unknown, index: number): CharacterLayer {
     throw new Error(`character.json: ${path} 不能同时提供 src 与 variants`);
   }
   if (raw.src !== undefined) {
-    layer.src = safeRelativePath(raw.src, `${path}.src`);
+    layer.src = safeRelativePath(raw.src, `${path}.src`, IMAGE_EXT_RE, 'png/webp 分层');
   } else if (raw.variants !== undefined) {
     if (!isRecord(raw.variants) || Object.keys(raw.variants).length === 0 || Object.keys(raw.variants).length > 8) {
       throw new Error(`character.json: ${path}.variants 必须是非空对象（≤8 个变体）`);
@@ -65,7 +69,7 @@ function checkLayer(raw: unknown, index: number): CharacterLayer {
     const variants: Record<string, string> = {};
     for (const [k, v] of Object.entries(raw.variants)) {
       if (!/^[a-z0-9_-]{1,24}$/.test(k)) throw new Error(`character.json: ${path}.variants 的键名不合法`);
-      variants[k] = safeRelativePath(v, `${path}.variants.${k}`);
+      variants[k] = safeRelativePath(v, `${path}.variants.${k}`, IMAGE_EXT_RE, 'png/webp 分层');
     }
     layer.variants = variants;
     if (raw.defaultVariant !== undefined) {
@@ -122,6 +126,33 @@ function checkMotions(raw: unknown): MotionSpec {
   };
 }
 
+function checkVideo(raw: unknown): CharacterPack['video'] {
+  if (!isRecord(raw)) throw new Error('character.json: video 必须是对象');
+  const src = safeRelativePath(raw.src, 'video.src', VIDEO_EXT_RE, 'HEVC with alpha 的 mp4/mov');
+  const modeRaw = raw.mode === undefined ? 'background' : raw.mode;
+  if (modeRaw !== 'background' && modeRaw !== 'replace') {
+    throw new Error('character.json: video.mode 只能是 background 或 replace');
+  }
+  const anchorRaw = raw.anchor;
+  let anchor = { x: 0.5, y: 0.5 };
+  if (anchorRaw !== undefined) {
+    if (!isRecord(anchorRaw)) throw new Error('character.json: video.anchor 必须是对象');
+    anchor = {
+      x: num(anchorRaw.x ?? 0.5, 'video.anchor.x', 0, 1),
+      y: num(anchorRaw.y ?? 0.5, 'video.anchor.y', 0, 1),
+    };
+  }
+  return {
+    src,
+    mode: modeRaw as VideoMode,
+    loop: raw.loop !== false,
+    fps: raw.fps === undefined ? 30 : num(raw.fps, 'video.fps', 1, 60),
+    anchor,
+    scale: raw.scale === undefined ? 1 : num(raw.scale, 'video.scale', 0.1, 4),
+    opacity: raw.opacity === undefined ? 1 : num(raw.opacity, 'video.opacity', 0, 1),
+  };
+}
+
 /** 校验并规范化 character.json；任何不合法字段直接抛错，避免半加载状态。 */
 export function validateCharacterPack(raw: unknown): CharacterPack {
   if (!isRecord(raw)) throw new Error('character.json 必须是对象');
@@ -151,10 +182,11 @@ export function validateCharacterPack(raw: unknown): CharacterPack {
   layers.sort((a, b) => a.z - b.z);
   let video: CharacterPack['video'];
   if (raw.video !== undefined && raw.video !== null) {
-    if (!isRecord(raw.video)) throw new Error('character.json: video 必须是对象');
-    const src = safeRelativePath(raw.video.src, 'video.src');
-    if (!/\.(mp4|mov)$/i.test(src)) throw new Error('character.json: video.src 仅支持 HEVC with alpha 的 mp4/mov');
-    video = { src, loop: raw.video.loop !== false, fps: raw.video.fps === undefined ? 30 : num(raw.video.fps, 'video.fps', 1, 60) };
+    video = checkVideo(raw.video);
+  }
+  let dialogue: string | undefined;
+  if (raw.dialogue !== undefined && raw.dialogue !== null) {
+    dialogue = safeRelativePath(raw.dialogue, 'dialogue', DIALOGUE_EXT_RE, 'json 台词包');
   }
   const pack: CharacterPack = {
     format: 'aijiang-character',
@@ -170,19 +202,26 @@ export function validateCharacterPack(raw: unknown): CharacterPack {
     layers,
     motions: checkMotions(raw.motions),
     ...(video ? { video } : {}),
+    ...(dialogue ? { dialogue } : {}),
   };
   return pack;
 }
 
-/** 汇总角色包引用的全部相对资源路径。 */
-export function collectAssetPaths(pack: CharacterPack): string[] {
+/** 汇总角色包引用的分层图片相对路径（loadImages 用，视频/台词不进 <img> 加载）。 */
+export function collectImagePaths(pack: CharacterPack): string[] {
   const paths = new Set<string>();
   for (const l of pack.layers) {
     if (l.src) paths.add(l.src);
     if (l.variants) for (const v of Object.values(l.variants)) paths.add(v);
   }
-  if (pack.video) paths.add(pack.video.src);
   return [...paths];
+}
+
+/** 汇总角色包引用的全部相对资源路径（含可选透明视频）。 */
+export function collectAssetPaths(pack: CharacterPack): string[] {
+  const paths = collectImagePaths(pack);
+  if (pack.video) paths.push(pack.video.src);
+  return paths;
 }
 
 export function resolveAssetUrl(packBase: string, rel: string): string {
@@ -202,7 +241,7 @@ function loadImage(url: string): Promise<HTMLImageElement> {
 
 export async function loadImages(pack: CharacterPack, packBase: string): Promise<ImageMap> {
   const entries = await Promise.all(
-    collectAssetPaths(pack).map(async (rel) => {
+    collectImagePaths(pack).map(async (rel) => {
       const url = resolveAssetUrl(packBase, rel);
       const img = await loadImage(url);
       return [url, img] as const;

@@ -3,7 +3,8 @@
 > 状态：规划稿 v3（2026-12-22）。已记录用户拍板的五项决定（MIT、性能优先、桌面动态壁纸且停用/退出还原本机原壁纸、安全验收项、仅 GitHub Releases 分发），详见第 8 节。
 > M0 技术预研已完成（2026-12-22）：实测报告 [docs/research/m0-macos-window.md](research/m0-macos-window.md)，ADR 见 [docs/adr/](adr/)。M0 结论：桌面层窗口策略通过；Electron 未满足性能硬预算（CPU 9.6%、内存 365 MB，空窗口下限 305 MB），原生 Swift + WKWebView 对比原型达标（CPU 7.75%、内存 122 MB）。
 > **外壳已确认切换原生 Swift 舞台进程 + WKWebView**（2026-12-22 用户答复「接受切换原生」，[ADR-0002](adr/0002-shell-electron-vs-native-wkwebview.md) Accepted）。渲染兼容性 spike 已完成（[docs/research/wkwebview-render-spike.md](research/wkwebview-render-spike.md)）：WebGL2 + PixiJS 可用、内存达标；透明视频定为原生 `AVPlayerLayer` + HEVC with alpha（页内 `<video>` 需手势、VP9 alpha 不支持）；**WebGL 呈现链路 CPU 约 11–13%，列为 v0.1 首要优化项**。
-> **v0.1 迭代 1 已完成（2026-12-22）**：原生 Swift 舞台宿主 + WKWebView 渲染层、原创占位角色包（分层 PNG 参数动画）、性能达标（默认 CSS 合成后端待机 30fps CPU 约 5.1%、内存 ~137–175 MB；PixiJS WebGL 12.2% / Canvas2D 8.26% 超预算 → [ADR-0003](adr/0003-renderer-backend-and-render-path.md) 改默认 CSS，未放宽预算），详见 [docs/research/v0.1-iter1-stage.md](research/v0.1-iter1-stage.md)。透明视频播放（AVPlayerLayer + HEVC alpha）推迟到下一迭代。
+> **v0.1 迭代 1 已完成（2026-12-22）**：原生 Swift 舞台宿主 + WKWebView 渲染层、原创占位角色包（分层 PNG 参数动画）、性能达标（默认 CSS 合成后端待机 30fps CPU 约 5.1%、内存 ~137–175 MB；PixiJS WebGL 12.2% / Canvas2D 8.26% 超预算 → [ADR-0003](adr/0003-renderer-backend-and-render-path.md) 改默认 CSS，未放宽预算），详见 [docs/research/v0.1-iter1-stage.md](research/v0.1-iter1-stage.md)。
+> **v0.1 迭代 2 已完成（2026-12-22）**：气泡说话（M1 雏形：桌面层窗口内 DOM、本地原创台词包、频率/冷却、点击/夜间/空闲/电池/升级选词、可自定义覆盖）+ 基础好感度（M2 雏形：点击/陪伴 XP、等级/升级台词、SQLite + .bak 备份与损坏恢复、0700/0600 权限、菜单栏摘要与重置）+ 透明视频（原生 `AVPlayerLayer` + `AVPlayerLooper` 播放 HEVC with alpha，角色包可选层/主体，失败/缺失/--no-video 回退 PNG，默认包保持纯 PNG，新增原创演示包）。默认桌面层与所有性能/截图均在虚拟显示器真实桌面层复测达标（待机 10 分钟均值 6.80% / RSS 129.2 MB；空闲 0.26%、遮挡 0.17%、模拟锁屏稳定段 0.34%、停用 0.05%、电池策略 15fps 5.29%；视频演示 160×200@8fps 5.71% / 191.5 MB），未放宽预算，详见 [docs/research/v0.1-iter2-bubble-affection-video.md](research/v0.1-iter2-bubble-affection-video.md) 与 [ADR-0004](adr/0004-bubble-affection-video.md)。`--level floating` 仅保留为显式测量/对照，不是默认形态。
 > 目标平台：macOS（arm64，开发机 macOS 27）
 > 仓库：https://github.com/Fangwenky/aijiang_wallpaper
 
@@ -168,7 +169,7 @@
 
 ### 3.2 角色渲染与动画格式
 
-- **渲染层**：自研轻量角色运行时 + 可插拔渲染后端。**v0.1 迭代 1 实测后默认改为 CSS 合成后端**（分层 `<img>` 仅更新动层 transform，待机 CPU ~5.1%，见 ADR-0003）；PixiJS（WebGL 2D 渲染，MIT 许可）保留为可选后端（`--renderer pixi`，实测待机 CPU 12.2% 超 8% 预算），Canvas2D 为 `--renderer canvas`（实测 8.26%，略超）；透明视频层由 Swift 宿主的原生 `AVPlayerLayer` 承载（v0.1 迭代 1 仅定义并校验 `video` 字段，播放实现推迟到下一迭代）。
+- **渲染层**：自研轻量角色运行时 + 可插拔渲染后端。**v0.1 迭代 1 实测后默认改为 CSS 合成后端**（分层 `<img>` 仅更新动层 transform，见 ADR-0003）；PixiJS（WebGL 2D 渲染，MIT 许可）保留为可选后端（`--renderer pixi`，实测待机 CPU 12.2% 超 8% 预算），Canvas2D 为 `--renderer canvas`（实测 8.26%，略超）；**v0.1 迭代 2 已落地透明视频层**（Swift 宿主原生 `AVPlayerLayer` + `AVPlayerLooper`，位于同一桌面层窗口 WKWebView 之下，播放 HEVC with alpha，可选 `background` / `replace`，失败回退 PNG，默认包不启用）与**气泡 DOM**（同一窗口内 `pointer-events:none`，台词包由宿主注入，见 ADR-0004）。
 - **默认开放格式「AI酱角色包」（Aijiang Character Pack）**：
   - `character.json`：角色元信息、默认尺寸、锚点、表情/动作表、声线/台词包引用；
   - 分层素材：身体、眼睛（睁/闭/半闭）、嘴型、头发、饰品等 PNG/WebP 分层图；
@@ -381,6 +382,14 @@
 - 未完成/推迟：透明视频 HEVC alpha 原生 `AVPlayerLayer` 播放（下一迭代，格式字段已定义并校验）；真实锁屏/睡眠唤醒、Stage Manager、显示桌面、物理外接屏、GPU 隔离占用与电池功耗（待人工/后续补测）；气泡台词、好感度、Agent 连接器、设置面板属后续迭代。
 - 报告：[docs/research/v0.1-iter1-stage.md](research/v0.1-iter1-stage.md)；决策：[docs/adr/0003-renderer-backend-and-render-path.md](adr/0003-renderer-backend-and-render-path.md)。
 
+**v0.1 迭代 2 进展（2026-12-22，已完成）**
+
+- 完成「气泡说话 + 基础好感度 + 透明视频（AVPlayerLayer）」：气泡为桌面层窗口内 `pointer-events:none` DOM（无独立置顶窗、不拦截鼠标、不抢焦点；原创台词包 21 条，默认 28–70 s 间隔 + 6 s 冷却 + 4.2 s 显示，支持点击/夜间/空闲/电池/升级选词、`config.json bubble`/CLI 调参、`--dialogue` 或 `~/Library/Application Support/Aijiang/dialogue.json` 覆盖、`--no-bubble` 关闭）；好感度 SQLite（`affection.sqlite`，点击默认 +2 XP、陪伴每 60 s +5 XP，`xpNeeded=60+(lv-1)*40`，每次写入刷新 `.bak`，启动校验/损坏恢复，目录 0700/文件 0600，菜单栏摘要与确认重置、`--reset-affection`）；透明视频原生 `AVPlayerLayer`（`AVQueuePlayer+AVPlayerLooper`，HEVC with alpha，非 standby 暂停，缺失/失败/`--no-video` 回退 PNG，新增原创演示包 `aijiang-original-video-demo` 160×200@8fps CC0-1.0，默认包保持纯 PNG）。
+- 性能硬预算（虚拟显示器 3200×2000@1x、默认桌面层、CSS + 气泡 + 好感度、外部 cputime 口径含 VTDecoderXPCService）：待机 60 s CPU 均值 7.25% / RSS 143.8 MB / fps 30.1；10 分钟长测 CPU 均值 6.80%（单点峰 8.54%）/ RSS 129.2 MB；空闲 0.26%、遮挡 0.17%、模拟锁屏稳定段 0.34%、停用稳定段 0.05%、电池策略 15fps 5.29%；透明视频演示包（320×400@15 10.21% → 240×300@10 8.08% → 160×200@8 5.71% / 191.5 MB）达标；未放宽预算。虚拟屏口径与迭代 1 主屏浮层不可直接横比。
+- 默认启动即桌面层（`-2147483622`）；`--level floating` 仅显式测量/对照并写 warning；Swift 单测断言默认 desktop、低于图标层与普通窗口。原壁纸保障与 S1–S9 保持通过（白名单仅新增受限 `bubble`；无网络端口；依赖审计 0 漏洞；退出后无残留窗口/进程、壁纸 Store md5 不变）。
+- 未完成/推迟：Agent 连接器（CLI/Unix Socket/Hook/状态文件）、完整设置面板与首次运行引导留待迭代 3；真实锁屏/睡眠唤醒、Stage Manager、物理外接屏、GPU 隔离占用与真实电池功耗仍待人工/后续补测；高分辨率/帧率自备透明视频素材需按同口径复测。
+- 报告：[docs/research/v0.1-iter2-bubble-affection-video.md](research/v0.1-iter2-bubble-affection-video.md)；决策：[docs/adr/0004-bubble-affection-video.md](adr/0004-bubble-affection-video.md)；台词包格式：[docs/dialogue-pack-format.md](dialogue-pack-format.md)。
+
 ### v0.2
 
 - 活动与日程模块（待机活动、番茄钟、定时提醒、空闲感知）；
@@ -433,7 +442,7 @@ aijiang_wallpaper/
 └─ .gitignore
 ```
 
-> 当前仓库处于 v0.1 迭代 1 完成阶段：除 M0 原型与文档外，已建立正式实现目录 `apps/desktop/`（Swift SPM 可执行 `AijiangStage`，`Sources/AijiangStage/*.swift` 为宿主源码，`Info.plist`）、`packages/renderer/`（TS + Vite，`src/character/` 角色包与动画、`src/renderers/` 三后端、`tests/` 单测）、`resources/characters/aijiang-original-default/`（原创默认角色包）、`scripts/`（构建脚本 `build-renderer.sh` / `build-app.sh` / `build-all.sh` / `run-stage.sh`、角色素材生成 `generate-character.swift`、性能采样 `perf/measure.py`、`tools/` 测试辅助）与根 `package.json` / `pnpm-workspace.yaml` / `pnpm-lock.yaml`。`packages/core/`、`apps/agent-cli/`、`packages/connector-protocol/`、`packages/modules/`、`packages/shared/` 等目录在后续迭代创建，不提前占位。
+> 当前仓库处于 v0.1 迭代 2 完成阶段：在迭代 1 基础上，`apps/desktop/` 新增 `Affection.swift`、`StageVideo.swift` 与 Swift Testing 单测 `Tests/AijiangStageTests/`；`packages/renderer/` 新增 `src/bubble/{dialogue,scheduler,ui}.ts` 与 `tests/bubble.test.ts`；`resources/characters/` 新增默认包 `dialogue.json` 与原创透明视频演示包 `aijiang-original-video-demo/`；`scripts/` 新增视频素材生成脚本 `generate-video-demo.swift/.sh`，`perf/measure.py` 纳入 `VTDecoderXPCService`；`docs/` 新增 `dialogue-pack-format.md`、`adr/0004-bubble-affection-video.md` 与 `research/v0.1-iter2-bubble-affection-video.md`。`packages/core/`、`apps/agent-cli/`、`packages/connector-protocol/`、`packages/modules/`、`packages/shared/` 等目录在后续迭代创建，不提前占位。
 
 ### 6.2 开发约定
 

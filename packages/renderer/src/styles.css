@@ -74,3 +74,61 @@ body {
   transform: rotate(45deg);
   transform-origin: 100% 100%;
 }
+
+/* 透明视频替代分层 PNG 时隐藏角色主体（气泡/爱心不受影响） */
+#stage-root.video-replace .character-box {
+  visibility: hidden;
+}
+
+/* 角色头顶气泡：独立层，pointer-events:none 不拦截鼠标，也不进入命中掩码 */
+.bubble-layer {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 9500;
+  overflow: hidden;
+  contain: layout style;
+}
+
+.speech-bubble {
+  position: absolute;
+  max-width: 280px;
+  padding: 9px 14px 10px;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.96);
+  color: #2a2f45;
+  font: 500 14px/1.45 -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Helvetica Neue", sans-serif;
+  text-align: center;
+  white-space: pre-wrap;
+  word-break: break-word;
+  box-shadow: 0 4px 14px rgba(20, 26, 60, 0.18);
+  border: 1px solid rgba(120, 140, 220, 0.28);
+  pointer-events: none;
+  opacity: 0;
+  visibility: hidden;
+  transform: translate(-50%, calc(-100% - 10px)) scale(0.94);
+  transform-origin: 50% 100%;
+  transition: opacity 0.16s ease, transform 0.16s ease, visibility 0s linear 0.16s;
+  will-change: opacity, transform;
+}
+
+.speech-bubble.show {
+  opacity: 1;
+  visibility: visible;
+  transform: translate(-50%, calc(-100% - 10px)) scale(1);
+  transition: opacity 0.16s ease, transform 0.16s ease;
+}
+
+.speech-bubble::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  bottom: -7px;
+  width: 12px;
+  height: 12px;
+  background: rgba(255, 255, 255, 0.96);
+  border-right: 1px solid rgba(120, 140, 220, 0.28);
+  border-bottom: 1px solid rgba(120, 140, 220, 0.28);
+  transform: translateX(-50%) rotate(45deg);
+  border-bottom-right-radius: 3px;
+}

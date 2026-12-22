@@ -22,6 +22,8 @@ resources/characters/*
 !resources/characters/.gitkeep
 !resources/characters/aijiang-original-default/
 !resources/characters/aijiang-original-default/**
+!resources/characters/aijiang-original-video-demo/
+!resources/characters/aijiang-original-video-demo/**
 
 # M0 原型本地运行产物（stats/日志/截图/编译出的辅助工具）
 prototypes/**/artifacts/

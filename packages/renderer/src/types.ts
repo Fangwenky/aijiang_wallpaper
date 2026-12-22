@@ -40,14 +40,18 @@ export interface MotionSpec {
   click: { durationMs: number; hopPx: number; squash: number; cooldownMs: number; heartMs?: number };
 }
 
+export type VideoMode = 'background' | 'replace';
+
 export interface VideoSpec {
-  /** HEVC with alpha（.mp4 / hvc1），由原生 AVPlayerLayer 承载；本迭代仅定义格式，播放实现见 PLAN 标注 */
+  /** HEVC with alpha（.mp4 / hvc1），由原生 AVPlayerLayer 承载（ADR-0002 / ADR-0004） */
   src: string;
-  loop?: boolean;
-  fps?: number;
-  anchor?: CharacterAnchor;
-  scale?: number;
-  opacity?: number;
+  /** background（默认）：置于分层 PNG 之后作背景/光环；replace：视频替代分层 PNG 主体，失败时回退 PNG */
+  mode: VideoMode;
+  loop: boolean;
+  fps: number;
+  anchor: CharacterAnchor;
+  scale: number;
+  opacity: number;
 }
 
 export interface CharacterPack {
@@ -64,6 +68,19 @@ export interface CharacterPack {
   layers: CharacterLayer[];
   motions: MotionSpec;
   video?: VideoSpec;
+  /** 可选台词包（包内相对路径 .json）；缺省使用内置中文台词 */
+  dialogue?: string;
+}
+
+export type BubbleCategory = 'standby' | 'night' | 'idle' | 'battery' | 'click' | 'levelup';
+
+export interface BubbleOptions {
+  enabled: boolean;
+  minIntervalSec: number;
+  maxIntervalSec: number;
+  cooldownSec: number;
+  durationMs: number;
+  clickCooldownSec: number;
 }
 
 export interface RendererConfig {
@@ -77,6 +94,12 @@ export interface RendererConfig {
   packManifest?: unknown;
   pixiResolution?: number;
   canvasResolution?: number;
+  /** 宿主合并后的气泡配置（缺省字段由台词包/渲染层默认值补齐） */
+  bubble?: Partial<BubbleOptions>;
+  /** 独立配置的台词包覆盖（~/Library/Application Support/Aijiang/dialogue.json 或 --dialogue） */
+  dialogueOverride?: unknown;
+  /** 角色包内 dialogue.json 内容（由宿主读取注入，避免 WebView fetch 触碰 CSP connect-src 'none'） */
+  dialoguePack?: unknown;
 }
 
 export interface HostState {

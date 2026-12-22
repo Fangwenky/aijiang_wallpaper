@@ -1,6 +1,6 @@
 # AI 酱角色包格式 v1（Aijiang Character Pack）
 
-一个角色包 = 一个文件夹（建议放在 `resources/characters/<pack-id>/`），包含 `character.json` 与分层 PNG/WebP 素材。渲染层用严格校验器加载（`packages/renderer/src/character/pack.ts`），拒绝远程 URL、绝对路径与目录穿越。
+一个角色包 = 一个文件夹（建议放在 `resources/characters/<pack-id>/`），包含 `character.json` 与分层 PNG/WebP 素材；可选择附带透明视频（HEVC with alpha）与台词包 JSON。渲染层用严格校验器加载（`packages/renderer/src/character/pack.ts`），拒绝远程 URL、绝对路径与目录穿越。
 
 ## character.json 字段
 
@@ -14,9 +14,48 @@
 | `anchor` | `{ x, y }` 归一化脚底/锚点（0–1），用于缩放旋转与落点 |
 | `layers[]` | 图层列表：`id`（唯一）、`z`、`src` 或 `variants`+`defaultVariant`、`motion?{ breathe, sway, blink }`、`offset?{x,y}` |
 | `motions` | 参数动画：`breathing{ cycleMs, translateYPx, scaleY }`、`sway{ cycleMs, translateXPx, rotateDeg }`、`blink{ minIntervalMs, maxIntervalMs, durationMs, doubleChance }`、`click{ durationMs, hopPx, squash, cooldownMs, heartMs? }` |
-| `video?` | 可选透明视频：`src`（HEVC with alpha `.mp4/.mov`）、`loop?`、`fps?`（**本迭代仅定义格式与校验，原生 AVPlayerLayer 播放放入下一迭代**） |
+| `video?` | 可选透明视频层（见下） |
+| `dialogue?` | 可选台词包相对路径（仅 `.json`），格式见 [台词包格式 v1](dialogue-pack-format.md) |
+
+## 透明视频（`video?`）
+
+```json
+"video": {
+  "src": "video/aura-alpha.mp4",
+  "mode": "replace",
+  "loop": true,
+  "fps": 8,
+  "anchor": { "x": 0.5, "y": 0.5 },
+  "scale": 1,
+  "opacity": 1
+}
+```
+
+| 字段 | 必填 | 默认 | 校验/含义 |
+| --- | --- | --- | --- |
+| `src` | 是 | — | 包内相对路径，仅 `.mp4` / `.mov`，必须为 HEVC with alpha（`hvc1` + alpha） |
+| `mode` | 否 | `"background"` | `"background"`：视频层位于分层 PNG 主体之后；`"replace"`：视频激活时渲染层隐藏 PNG 主体，视频作为角色主体 |
+| `loop` | 否 | `true` | 是否循环；关闭时播放到结尾停帧 |
+| `fps` | 否 | `30` | 素材建议帧率元数据（1–60）；实际解码由视频自身帧率决定，渲染层只用于文档/性能提示 |
+| `anchor` | 否 | `{0.5, 0.5}` | 视频相对角色布局矩形的归一化锚点（0–1） |
+| `scale` | 否 | `1` | 视频相对角色布局矩形的缩放（0.1–4） |
+| `opacity` | 否 | `1` | 视频图层不透明度（0–1） |
+
+播放实现（ADR-0004）：
+
+- 由 Swift 宿主创建原生 `AVPlayerLayer`（`AVQueuePlayer` + `AVPlayerLooper`）作为同一桌面层 `StageWindow` 的子视图，位于 `WKWebView` **之下**，与 Web 内容分层合成；**不使用页内 `<video>`**，也不支持 VP9 alpha WebM（spike 结论）。
+- 仅当状态机处于可见的 `standby`（`targetFps > 0`）时播放；空闲 / 遮挡 / 锁屏 / 暂停 / 停用 / 电池降帧等状态暂停解码。
+- 回退：`--no-video`、视频文件缺失、扩展名/模式无效、解码失败（`AVPlayerItem.status == .failed` 或 ready 超时）时记录 `video-fallback`（含 reason），销毁视频层并继续显示分层 PNG；`mode: "replace"` 时渲染层通过宿主 `video-status active=false` 恢复 PNG 主体。
+- 性能建议：视频层会额外唤醒 VideoToolbox（`VTDecoderXPCService`），高分辨率/高帧率素材会显著增加待机 CPU；内置演示素材为 160×200@8fps（实测 5.71%，见 [v0.1 迭代 2 报告](research/v0.1-iter2-bubble-affection-video.md)）。默认角色包不启用 `video`，以守住默认待机预算。
+
+## 台词（`dialogue?`）
+
+- 指向包内 `.json` 相对路径，由宿主读取后注入渲染层（渲染页 `connect-src 'none'`，不做网络请求）。
+- 独立覆盖优先：`--dialogue <path>` 或 `~/Library/Application Support/Aijiang/dialogue.json`；角色包内台词包次之；最后回退内置中文台词。
+- 字段、分类、频率与冷却见 [docs/dialogue-pack-format.md](dialogue-pack-format.md)。
 
 ## 安全约束
 
-- 素材路径只能是包内相对路径，仅允许 `.png` / `.webp`（视频 `.mp4` / `.mov`）。
-- 宿主只把当前角色包清单通过 `WKUserScript` 注入，WebView 只允许读取舞台目录（`stage/`），不允许远程资源与导航。
+- 素材路径只能是包内相对路径：图片仅允许 `.png` / `.webp`，视频仅允许 `.mp4` / `.mov`，台词仅允许 `.json`；拒绝绝对路径、`..`、`://` 与远程 URL。
+- 宿主只把当前角色包清单、台词包与配置通过 `WKUserScript` 注入，WebView 只允许读取舞台目录（`aijiang://stage/`），不允许远程资源与导航；视频素材仅由宿主 `AVPlayerLayer` 以本地文件方式读取。
+- 包内不得含任何受版权保护或来源不明的素材；仓库内置角色包全部为项目原创（CC0-1.0）。

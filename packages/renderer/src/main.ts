@@ -1,10 +1,13 @@
 import './styles.css';
-import { getConfig, log, onHostEvent, onState, reportClick, reportError, reportFps, reportReady } from './bridge';
+import { getConfig, log, onHostEvent, onState, reportBubble, reportClick, reportError, reportFps, reportReady } from './bridge';
+import { loadDialogue, mergeBubbleOptions } from './bubble/dialogue';
+import { BubbleScheduler } from './bubble/scheduler';
+import { BubbleView } from './bubble/ui';
 import { BlinkController, computePose } from './character/motion';
 import { loadImages, validateCharacterPack, type ImageMap } from './character/pack';
 import { computeLayout } from './layout';
 import { createRenderer, resolveBackend } from './renderers';
-import type { CharacterPack, FrameState, HostState, LayoutInfo, Pose, RendererConfig, RendererKind } from './types';
+import type { BubbleOptions, CharacterPack, FrameState, HostState, LayoutInfo, Pose, RendererConfig, RendererKind } from './types';
 
 function errMessage(e: unknown): string {
   if (e instanceof Error) return `${e.message}\n${e.stack ?? ''}`;
@@ -65,7 +68,16 @@ async function boot(): Promise<void> {
   const renderer = createRenderer(kind, pack, cfg, images, cfg.packBase, layout);
   await renderer.mount(host);
   const rt: Runtime = { cfg, pack, images, kind, layout, renderer, host };
-  log(`renderer mounted kind=${kind} backend=${JSON.stringify(renderer.backendInfo)} pack=${pack.id} viewport=${window.innerWidth}x${window.innerHeight} dpr=${window.devicePixelRatio} layout=${JSON.stringify(layout)}`);
+  log(`renderer mounted kind=${kind} backend=${JSON.stringify(renderer.backendInfo)} pack=${pack.id} viewport=${window.innerWidth}x${window.innerHeight} dpr=${window.devicePixelRatio} layout=${JSON.stringify(layout)} video=${pack.video ? pack.video.mode : 'none'}`);
+
+  // 气泡台词：台词包（独立覆盖 > 角色包 > 内置）+ 频率/冷却配置（宿主 config/CLI > 台词包 > 默认）
+  const dialogue = await loadDialogue(pack, cfg, cfg.packBase, log);
+  const bubbleOptions: BubbleOptions = mergeBubbleOptions(cfg.bubble, dialogue.options);
+  const bubbleView = new BubbleView();
+  bubbleView.setLayout(layout);
+  const scheduler = new BubbleScheduler(dialogue, bubbleOptions);
+  scheduler.start(performance.now());
+  log(`bubble configured enabled=${bubbleOptions.enabled} min=${bubbleOptions.minIntervalSec} max=${bubbleOptions.maxIntervalSec} cooldown=${bubbleOptions.cooldownSec} duration=${bubbleOptions.durationMs} clickCooldown=${bubbleOptions.clickCooldownSec}`);
 
   let state: HostState = {
     targetFps: Math.max(0, Math.min(60, cfg.fps || 30)),
@@ -86,6 +98,24 @@ async function boot(): Promise<void> {
   let clickStart = -1;
   let clickCooldownUntil = 0;
   const blink = new BlinkController(pack.motions.blink);
+  let renderErrorLogged = false;
+
+  function bubbleContext() {
+    return {
+      reason: state.reason,
+      targetFps: state.targetFps,
+      idle: state.idle,
+      battery: state.battery,
+      hour: new Date().getHours(),
+    };
+  }
+
+  function showBubble(decision: { category: string; text: string; trigger: string; lineIndex: number }): void {
+    const opts = scheduler.options;
+    if (!opts.enabled || !decision.text) return;
+    bubbleView.show(decision.text, opts);
+    reportBubble({ category: decision.category, trigger: decision.trigger, lineIndex: decision.lineIndex });
+  }
 
   function triggerClick(x?: number, y?: number): void {
     const now = performance.now();
@@ -96,9 +126,10 @@ async function boot(): Promise<void> {
     const py = y ?? rt.layout.top + rt.layout.height * 0.42;
     spawnHeart(px, py, pack.motions.click.heartMs ?? 760);
     reportClick({ x: Math.round(px), y: Math.round(py) });
+    const decision = scheduler.onClick(now, bubbleContext());
+    if (decision) showBubble(decision);
   }
 
-  let renderErrorLogged = false;
   function renderFrame(now: number): void {
     let blinkClosed = false;
     if (targetFps > 2) blinkClosed = blink.tick(now);
@@ -113,6 +144,9 @@ async function boot(): Promise<void> {
       }
     }
     framesTotal += 1;
+    // 偶尔说话只在有帧循环（跑服务）时检查；空闲/锁屏/遮挡/暂停 0fps 不主动开口
+    const decision = scheduler.maybeOccasional(now, bubbleContext());
+    if (decision) showBubble(decision);
   }
 
   function rafLoop(now: number): void {
@@ -166,6 +200,7 @@ async function boot(): Promise<void> {
   }
 
   function applyState(partial: Partial<HostState>): void {
+    const prev = state;
     const nextTarget = Math.max(0, Math.min(60, Math.round(partial.targetFps ?? targetFps)));
     const prevTarget = targetFps;
     state = { ...state, ...partial, targetFps: nextTarget };
@@ -175,11 +210,24 @@ async function boot(): Promise<void> {
       else startLoop();
       if (targetFps > 2) blink.reset(performance.now());
     }
+    const decision = scheduler.onStateChange(performance.now(), prev, state, bubbleContext());
+    if (decision) showBubble(decision);
   }
 
   onState((partial) => applyState(partial));
   onHostEvent((evt) => {
     if (evt.type === 'simulate-click') triggerClick();
+    else if (evt.type === 'level-up') {
+      const level = Math.max(1, Math.round(Number(evt.level) || 1));
+      const decision = scheduler.onLevelUp(performance.now(), level);
+      if (decision) showBubble(decision);
+    } else if (evt.type === 'video-status') {
+      const active = evt.active === true;
+      const mode = String(evt.mode || (pack.video?.mode ?? 'background'));
+      const replaceActive = mode === 'replace' && active && Boolean(pack.video);
+      host.classList.toggle('video-replace', replaceActive);
+      log(`video-status active=${active} mode=${mode} replaceActive=${replaceActive}`);
+    }
   });
   document.addEventListener('pointerdown', (e) => triggerClick(e.clientX, e.clientY));
 
@@ -205,6 +253,7 @@ async function boot(): Promise<void> {
         await renderer.mount(host);
         rt.layout = layout;
         rt.renderer = renderer;
+        bubbleView.setLayout(layout);
         reportReady({ renderer: rt.kind, packId: pack.id, viewport: [window.innerWidth, window.innerHeight], rect: layout, dpr: window.devicePixelRatio });
         // 0fps（空闲/锁屏/遮挡/暂停）重建后也要画出首帧，避免静态画面空白
         renderFrame(performance.now());

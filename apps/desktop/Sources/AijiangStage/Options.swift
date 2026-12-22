@@ -24,6 +24,23 @@ struct LaunchOptions {
   var level = "desktop"
   var displayFilter: String?
   var verbose = false
+  // 迭代 2：气泡配置（CLI 覆盖 config.json / 台词包）
+  var bubbleMinSec: Int?
+  var bubbleMaxSec: Int?
+  var bubbleCooldownSec: Int?
+  var bubbleDurationMs: Int?
+  var bubbleClickCooldownSec: Double?
+  var noBubble = false
+  var dialoguePath: String?
+  // 迭代 2：好感度与测试钩子
+  var affectionDb: String?
+  var resetAffection = false
+  var clickXP: Int?
+  var companionIntervalSec: Int?
+  var companionXP: Int?
+  var simClickCount = 1
+  var simClickInterval: Double = 0.25
+  var noVideo = false
 
   static func parse(_ argv: [String]) -> LaunchOptions {
     var o = LaunchOptions()
@@ -69,6 +86,31 @@ struct LaunchOptions {
         if let v = takeValue(inline).flatMap(Double.init) { o.pixiResolution = v }
       case "canvas-res":
         if let v = takeValue(inline).flatMap(Double.init) { o.canvasResolution = v }
+      case "bubble-min":
+        if let v = takeValue(inline).flatMap(Int.init) { o.bubbleMinSec = v }
+      case "bubble-max":
+        if let v = takeValue(inline).flatMap(Int.init) { o.bubbleMaxSec = v }
+      case "bubble-cooldown":
+        if let v = takeValue(inline).flatMap(Int.init) { o.bubbleCooldownSec = v }
+      case "bubble-duration":
+        if let v = takeValue(inline).flatMap(Int.init) { o.bubbleDurationMs = v }
+      case "bubble-click-cooldown":
+        if let v = takeValue(inline).flatMap(Double.init) { o.bubbleClickCooldownSec = v }
+      case "no-bubble": o.noBubble = true
+      case "dialogue": o.dialoguePath = takeValue(inline)
+      case "affection-db": o.affectionDb = takeValue(inline)
+      case "reset-affection": o.resetAffection = true
+      case "click-xp":
+        if let v = takeValue(inline).flatMap(Int.init) { o.clickXP = v }
+      case "companion-interval":
+        if let v = takeValue(inline).flatMap(Int.init) { o.companionIntervalSec = v }
+      case "companion-xp":
+        if let v = takeValue(inline).flatMap(Int.init) { o.companionXP = v }
+      case "simclick-count":
+        if let v = takeValue(inline).flatMap(Int.init) { o.simClickCount = max(1, min(200, v)) }
+      case "simclick-interval":
+        if let v = takeValue(inline).flatMap(Double.init) { o.simClickInterval = max(0.05, v) }
+      case "no-video": o.noVideo = true
       case "start-disabled": o.startDisabled = true
       case "simulate-battery": o.simulateBattery = true
       case "simulate-lock": o.simulateLock = true

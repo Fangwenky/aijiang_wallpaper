@@ -16,8 +16,15 @@ let package = Package(
         .linkedFramework("WebKit"),
         .linkedFramework("AVFoundation"),
         .linkedFramework("Carbon"),
-        .linkedFramework("IOKit")
+        .linkedFramework("IOKit"),
+        .linkedLibrary("sqlite3")
       ]
+    ),
+    .testTarget(
+      name: "AijiangStageTests",
+      dependencies: ["AijiangStage"],
+      path: "Tests/AijiangStageTests",
+      linkerSettings: [.linkedLibrary("sqlite3")]
     )
   ]
 )
