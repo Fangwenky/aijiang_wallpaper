@@ -1,0 +1,20 @@
+# macOS
+.DS_Store
+
+# 依赖与构建产物
+node_modules/
+dist/
+out/
+build/
+release/
+
+# 日志与临时文件
+*.log
+*.tmp
+.env
+.env.*
+
+# 本地角色包与用户数据（禁止提交受版权保护素材）
+*.aijiang-pack/
+resources/characters/*/
+!resources/characters/.gitkeep
