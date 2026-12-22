@@ -1,0 +1,58 @@
+{
+  "environment": "macOS 27.0 (26A428) arm64 Apple M5 Pro; virtual display 3200x2000@1x displayID 30; default desktop layer -2147483622",
+  "wallpaperStore": {
+    "path": "~/Library/Application Support/com.apple.wallpaper/Store/Index.plist",
+    "md5Before": "35af534bdf21ea2bd40ed4800ed77dc3",
+    "md5After": "35af534bdf21ea2bd40ed4800ed77dc3"
+  },
+  "compareRegion": {
+    "x": 2150,
+    "y": 1250,
+    "w": 550,
+    "h": 650
+  },
+  "imgdiff": {
+    "baseline_vs_baseline_1s": {
+      "meanAbsDiff": 0,
+      "maxDiff": 0,
+      "changedFrac": 0
+    },
+    "baseline_vs_running": {
+      "meanAbsDiff": 26.221,
+      "maxDiff": 252,
+      "changedFrac": 0.2778
+    },
+    "baseline_vs_disabled": {
+      "meanAbsDiff": 0,
+      "maxDiff": 0,
+      "changedFrac": 0
+    },
+    "baseline_vs_after_exit": {
+      "meanAbsDiff": 0,
+      "maxDiff": 0,
+      "changedFrac": 0
+    },
+    "baseline_vs_after_kill9": {
+      "meanAbsDiff": 0,
+      "maxDiff": 0,
+      "changedFrac": 0
+    }
+  },
+  "processAndWindowChecks": {
+    "afterDisable": {
+      "aiWindows": 0,
+      "processAlive": true,
+      "reenabledWindows": 1
+    },
+    "afterNormalExit": {
+      "aiWindows": 0,
+      "aijiangStageProcesses": 0
+    },
+    "afterKill9": {
+      "aiWindows": 0,
+      "aijiangStageProcesses": 0,
+      "staleSocketFile": "/tmp/aijiang-restore/run/aijiang.sock mode 0600 (unlinked on next start)"
+    }
+  },
+  "note": "No system wallpaper API calls and no wallpaper file writes; desktop restored by closing desktop-layer overlay window. Tests on virtual display; no OS mouse/keyboard injection."
+}

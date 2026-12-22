@@ -1,6 +1,6 @@
 import Foundation
 
-struct BubbleUserConfig: Codable {
+struct BubbleUserConfig: Codable, Equatable {
   var enabled: Bool?
   var minIntervalSec: Int?
   var maxIntervalSec: Int?
@@ -9,35 +9,50 @@ struct BubbleUserConfig: Codable {
   var clickCooldownSec: Double?
 }
 
-struct UserConfig: Codable {
+struct AgentConnectorUserConfig: Codable, Equatable {
+  /// 是否允许采集可选 summary（默认关闭；PLAN 7.4 隐私默认）。
+  var captureSummary: Bool?
+  /// Agent 任务完成时的好感度经验（默认 10）。
+  var doneXp: Int?
+}
+
+struct UserConfig: Codable, Equatable {
+  static let currentVersion = 2
+
+  var configVersion: Int?
   var characterPack: String?
   var renderer: String?
   var fps: Int?
   var idleSec: Int?
   /// 气泡频率/冷却配置（可配置；CLI 测试/临时选项可覆盖）
   var bubble: BubbleUserConfig?
+  /// 台词包覆盖文件（绝对路径，JSON）；未设置时回退旧版 App Support/dialogue.json
+  var dialoguePath: String?
+  /// Agent 连接器隐私/经验配置
+  var agentConnector: AgentConnectorUserConfig?
 }
 
 /// 用户配置：~/Library/Application Support/Aijiang/config.json（无密钥、无遥测字段）。
+/// 所有读写都经过 ConfigStore 校验/迁移（schemaVersion 2），目录 0700、文件 0600、原子写。
 final class ConfigStore {
+  static let currentVersion = UserConfig.currentVersion
   let dir: URL
   let fileURL: URL
+  private(set) var lastLoadError: String?
+  private(set) var migratedOnLoad = false
 
-  init() {
-    let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
-      ?? URL(fileURLWithPath: NSHomeDirectory()).appendingPathComponent("Library/Application Support", isDirectory: true)
-    dir = base.appendingPathComponent("Aijiang", isDirectory: true)
-    fileURL = dir.appendingPathComponent("config.json")
-  }
-
-  func load() -> UserConfig {
-    guard let data = try? Data(contentsOf: fileURL), let cfg = try? JSONDecoder().decode(UserConfig.self, from: data) else {
-      return UserConfig()
+  init(dir: URL? = nil) {
+    if let dir = dir {
+      self.dir = dir.standardizedFileURL
+    } else {
+      let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
+        ?? URL(fileURLWithPath: NSHomeDirectory()).appendingPathComponent("Library/Application Support", isDirectory: true)
+      self.dir = base.appendingPathComponent("Aijiang", isDirectory: true)
     }
-    return cfg
+    self.fileURL = self.dir.appendingPathComponent("config.json")
   }
 
-  /// 独立台词包覆盖文件：~/Library/Application Support/Aijiang/dialogue.json（可选）
+  /// 独立台词包覆盖文件（旧版兼容）：~/Library/Application Support/Aijiang/dialogue.json（可选）
   var dialogueOverrideURL: URL {
     dir.appendingPathComponent("dialogue.json")
   }
@@ -52,16 +67,79 @@ final class ConfigStore {
     try? FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: dir.path)
   }
 
-  func save(_ cfg: UserConfig) {
+  static func normalize(_ input: UserConfig) -> UserConfig {
+    var c = input
+    c.configVersion = currentVersion
+    if let pack = c.characterPack {
+      let t = pack.trimmingCharacters(in: .whitespacesAndNewlines)
+      c.characterPack = (!t.isEmpty && t.count <= 128) ? t : nil
+    }
+    if let r = c.renderer {
+      let allowed: Set<String> = ["auto", "css", "pixi", "canvas"]
+      let t = r.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+      c.renderer = allowed.contains(t) ? t : nil
+    }
+    if let fps = c.fps { c.fps = max(1, min(60, fps)) }
+    if let idle = c.idleSec { c.idleSec = max(1, min(86400, idle)) }
+    if var b = c.bubble {
+      if let v = b.minIntervalSec { b.minIntervalSec = max(1, min(3600, v)) }
+      if let v = b.maxIntervalSec { b.maxIntervalSec = max(1, min(7200, v)) }
+      if let minV = b.minIntervalSec, let maxV = b.maxIntervalSec, maxV < minV {
+        b.maxIntervalSec = minV
+      }
+      if let v = b.cooldownSec { b.cooldownSec = max(0, min(3600, v)) }
+      if let v = b.durationMs { b.durationMs = max(800, min(20000, v)) }
+      if let v = b.clickCooldownSec { b.clickCooldownSec = max(0.0, min(60.0, v)) }
+      c.bubble = b
+    }
+    if let raw = c.dialoguePath {
+      let expanded = (raw as NSString).expandingTildeInPath.trimmingCharacters(in: .whitespacesAndNewlines)
+      let invalid = expanded.isEmpty || expanded.count > 1024 || !expanded.hasPrefix("/") || expanded.contains("\0") || expanded.contains("\n") || (expanded as NSString).pathExtension.lowercased() != "json"
+      c.dialoguePath = invalid ? nil : (expanded as NSString).standardizingPath
+    }
+    if var a = c.agentConnector {
+      if let v = a.doneXp { a.doneXp = max(0, min(100, v)) }
+      c.agentConnector = a
+    }
+    return c
+  }
+
+  func load() -> UserConfig {
+    lastLoadError = nil
+    migratedOnLoad = false
+    guard FileManager.default.fileExists(atPath: fileURL.path) else {
+      return Self.normalize(UserConfig())
+    }
+    guard let data = try? Data(contentsOf: fileURL) else {
+      lastLoadError = "unreadable"
+      return Self.normalize(UserConfig())
+    }
+    guard let decoded = try? JSONDecoder().decode(UserConfig.self, from: data) else {
+      // 不覆盖损坏/不可解析的用户文件，避免丢失现场；本次使用默认配置运行
+      lastLoadError = "invalid-json"
+      return Self.normalize(UserConfig())
+    }
+    let normalized = Self.normalize(decoded)
+    if normalized != decoded {
+      migratedOnLoad = true
+      _ = save(normalized)
+    }
+    return normalized
+  }
+
+  @discardableResult
+  func save(_ cfg: UserConfig) -> UserConfig {
+    let normalized = Self.normalize(cfg)
+    ensureDirPermissions()
     do {
-      try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
       let enc = JSONEncoder()
-      enc.outputFormatting = [.prettyPrinted, .sortedKeys]
-      let data = try enc.encode(cfg)
+      enc.outputFormatting = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
+      let data = try enc.encode(normalized)
       try data.write(to: fileURL, options: .atomic)
       try? FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: fileURL.path)
     } catch {
       FileHandle.standardError.write("config save failed: \(error)\n".data(using: .utf8)!)
     }
+    return normalized
   }
 }

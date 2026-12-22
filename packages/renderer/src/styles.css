@@ -132,3 +132,63 @@ body {
   transform: translateX(-50%) rotate(45deg);
   border-bottom-right-radius: 3px;
 }
+
+
+/* Agent 状态 → 角色动作（只做 GPU 合成 transform 动画；不创建窗口、不改变命中掩码） */
+@keyframes agent-think {
+  0%, 100% { transform: rotate(-1.4deg) translateY(0); }
+  50% { transform: rotate(1.8deg) translateY(-3px); }
+}
+@keyframes agent-busy {
+  0%, 100% { transform: translateY(0) rotate(0deg); }
+  50% { transform: translateY(-4px) rotate(0.5deg); }
+}
+@keyframes agent-wait {
+  0%, 100% { transform: translateY(0) scale(1); }
+  50% { transform: translateY(-7px) scale(1.015); }
+}
+@keyframes agent-done {
+  0% { transform: translateY(0) scale(1); }
+  22% { transform: translateY(-16px) scale(1.02); }
+  48% { transform: translateY(0) scale(0.99); }
+  66% { transform: translateY(-7px) scale(1.01); }
+  100% { transform: translateY(0) scale(1); }
+}
+@keyframes agent-error {
+  0%, 100% { transform: translateX(0) rotate(0deg); }
+  20% { transform: translateX(-5px) rotate(-1.4deg); }
+  40% { transform: translateX(5px) rotate(1.4deg); }
+  60% { transform: translateX(-3px) rotate(-0.8deg); }
+  80% { transform: translateX(3px) rotate(0.8deg); }
+}
+#stage-root.agent-thinking .character-box { animation: agent-think 2.6s ease-in-out infinite; }
+#stage-root.agent-running_tool .character-box { animation: agent-busy 0.9s ease-in-out infinite; }
+#stage-root.agent-waiting_approval .character-box { animation: agent-wait 1.3s ease-in-out infinite; }
+#stage-root.agent-done .character-box { animation: agent-done 2.2s ease-in-out infinite; }
+#stage-root.agent-error .character-box { animation: agent-error 1.1s ease-in-out infinite; }
+
+/* 小额 Agent 气泡：更紧凑，仍为 pointer-events:none 的桌面层 DOM */
+.speech-bubble.agent {
+  max-width: 240px;
+  padding: 6px 11px 7px;
+  border-radius: 12px;
+  font-size: 13px;
+  line-height: 1.35;
+  background: rgba(245, 249, 255, 0.96);
+  border-color: rgba(96, 135, 220, 0.4);
+}
+.speech-bubble.agent::after {
+  background: rgba(245, 249, 255, 0.96);
+  border-right-color: rgba(96, 135, 220, 0.4);
+  border-bottom-color: rgba(96, 135, 220, 0.4);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #stage-root.agent-thinking .character-box,
+  #stage-root.agent-running_tool .character-box,
+  #stage-root.agent-waiting_approval .character-box,
+  #stage-root.agent-done .character-box,
+  #stage-root.agent-error .character-box {
+    animation: none;
+  }
+}

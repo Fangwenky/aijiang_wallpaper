@@ -1,0 +1,588 @@
+{
+  "iteration": "v0.1-iter3",
+  "date": "2026-12-22",
+  "worktree": ".worktrees/v0.1-iter3 (branch feat/v0.1-iter3, base d81cd48)",
+  "env": {
+    "os": "macOS 27.0 (26A428) arm64",
+    "cpu": "Apple M5 Pro",
+    "display": "virtual display displayID=30, 3200x2000@1x (vdisplay), default desktop layer -2147483622",
+    "power": "AC Power",
+    "swift": "/usr/bin/swift 6.4 (CLT-only)",
+    "testInputPolicy": "no OS mouse/keyboard injection; virtual display + in-app hooks/CLI/signals/screencapture only"
+  },
+  "perf": {
+    "standby60": {
+      "label": "standby60",
+      "durationSec": 60.0,
+      "sampledSec": 60.1,
+      "samples": 20,
+      "cpuMean": 7.21,
+      "cpuMax": 8.18,
+      "cpuMin": 6.54,
+      "rssMeanMB": 157.4,
+      "rssMaxMB": 173.4,
+      "rssMinMB": 129.2,
+      "fpsCount": 60,
+      "fpsMean": 30.1,
+      "fpsMin": 30,
+      "fpsMax": 31,
+      "reasons": [
+        "standby"
+      ],
+      "renderers": [
+        "css"
+      ],
+      "visibleFlags": [
+        true
+      ],
+      "statesSeen": [
+        [
+          "standby",
+          30
+        ]
+      ]
+    },
+    "standby600": {
+      "label": "standby600",
+      "durationSec": 600.0,
+      "sampledSec": 600.1,
+      "samples": 119,
+      "cpuMean": 7.56,
+      "cpuMax": 8.89,
+      "cpuMin": 6.53,
+      "rssMeanMB": 132.8,
+      "rssMaxMB": 172.5,
+      "rssMinMB": 123.6,
+      "fpsCount": 598,
+      "fpsMean": 30.1,
+      "fpsMin": 30,
+      "fpsMax": 31,
+      "reasons": [
+        "standby"
+      ],
+      "renderers": [
+        "css"
+      ],
+      "visibleFlags": [
+        true
+      ],
+      "statesSeen": [
+        [
+          "standby",
+          30
+        ]
+      ]
+    },
+    "idle40": {
+      "label": "idle40",
+      "durationSec": 40.0,
+      "sampledSec": 40.1,
+      "samples": 14,
+      "cpuMean": 0.47,
+      "cpuMax": 1.31,
+      "cpuMin": 0.0,
+      "rssMeanMB": 164.2,
+      "rssMaxMB": 181.4,
+      "rssMinMB": 154.5,
+      "fpsCount": 40,
+      "fpsMean": 0,
+      "fpsMin": 0,
+      "fpsMax": 0,
+      "reasons": [
+        "idle"
+      ],
+      "renderers": [
+        "css"
+      ],
+      "visibleFlags": [
+        true
+      ],
+      "statesSeen": [
+        [
+          "idle",
+          0
+        ]
+      ]
+    },
+    "occluded40": {
+      "label": "occluded40",
+      "durationSec": 40.0,
+      "sampledSec": 40.1,
+      "samples": 14,
+      "cpuMean": 0.3,
+      "cpuMax": 0.65,
+      "cpuMin": 0.0,
+      "rssMeanMB": 158.9,
+      "rssMaxMB": 171.6,
+      "rssMinMB": 127.2,
+      "fpsCount": 21,
+      "fpsMean": 0,
+      "fpsMin": 0,
+      "fpsMax": 0,
+      "reasons": [
+        "occluded"
+      ],
+      "renderers": [
+        "css"
+      ],
+      "visibleFlags": [
+        false
+      ],
+      "statesSeen": [
+        [
+          "occluded",
+          0
+        ]
+      ]
+    },
+    "lock": {
+      "label": "lock40",
+      "durationSec": 30.0,
+      "sampledSec": 30.1,
+      "samples": 10,
+      "cpuMean": 0.47,
+      "cpuMax": 0.79,
+      "cpuMin": 0.33,
+      "rssMeanMB": 165.8,
+      "rssMaxMB": 171.1,
+      "rssMinMB": 118.6,
+      "fpsCount": 30,
+      "fpsMean": 0,
+      "fpsMin": 0,
+      "fpsMax": 0,
+      "reasons": [
+        "locked"
+      ],
+      "renderers": [
+        "css"
+      ],
+      "visibleFlags": [
+        true
+      ],
+      "statesSeen": [
+        [
+          "locked",
+          0
+        ]
+      ]
+    },
+    "disabled": {
+      "label": "disabled-run",
+      "durationSec": 15.0,
+      "sampledSec": 15.1,
+      "samples": 8,
+      "cpuMean": 0.12,
+      "cpuMax": 0.49,
+      "cpuMin": 0.0,
+      "rssMeanMB": 53.0,
+      "rssMaxMB": 53.1,
+      "rssMinMB": 53.0,
+      "fpsCount": 0,
+      "fpsMean": null,
+      "fpsMin": null,
+      "fpsMax": null,
+      "reasons": [],
+      "renderers": [],
+      "visibleFlags": [],
+      "statesSeen": [
+        [
+          "disabled",
+          0
+        ]
+      ]
+    },
+    "battery60": {
+      "label": "battery60",
+      "durationSec": 60.0,
+      "sampledSec": 60.1,
+      "samples": 20,
+      "cpuMean": 6.08,
+      "cpuMax": 7.08,
+      "cpuMin": 5.56,
+      "rssMeanMB": 151.1,
+      "rssMaxMB": 172.6,
+      "rssMinMB": 133.3,
+      "fpsCount": 60,
+      "fpsMean": 15.1,
+      "fpsMin": 15,
+      "fpsMax": 16,
+      "reasons": [
+        "battery"
+      ],
+      "renderers": [
+        "css"
+      ],
+      "visibleFlags": [
+        true
+      ],
+      "statesSeen": [
+        [
+          "battery",
+          15
+        ]
+      ]
+    },
+    "agentActive": {
+      "label": "agent-active",
+      "durationSec": 55.0,
+      "sampledSec": 55.0,
+      "samples": 18,
+      "cpuMean": 8.09,
+      "cpuMax": 8.84,
+      "cpuMin": 7.52,
+      "rssMeanMB": 173.7,
+      "rssMaxMB": 185.7,
+      "rssMinMB": 144.3,
+      "fpsCount": 55,
+      "fpsMean": 30.1,
+      "fpsMin": 30,
+      "fpsMax": 31,
+      "reasons": [
+        "standby"
+      ],
+      "renderers": [
+        "css"
+      ],
+      "visibleFlags": [
+        true
+      ],
+      "statesSeen": [
+        [
+          "standby",
+          30
+        ]
+      ]
+    }
+  },
+  "perfSummary": {
+    "hardBudget": "standby CPU mean <= 8%, RSS <= 300 MB (not relaxed)",
+    "standby60": "CPU mean 7.21%, max 8.18%, RSS max 173.4 MB, fps 30.1 -> PASS",
+    "standby600": "CPU mean 7.56%, max 8.89% (single sample above 8, mean meets), RSS max 172.5 MB, fps 30.1 -> PASS",
+    "otherScenarios": "idle/occluded/locked/disabled/battery all far below budget; agent-active stress 8.09% mean (not standby metric), RSS 185.7 MB"
+  },
+  "selftest": {
+    "events": {
+      "settings-selftest-menu": {
+        "display": 30,
+        "event": "settings-selftest-menu",
+        "hasSettingsItem": true,
+        "kind": "event",
+        "resetItemOK": true,
+        "settingsItemOK": true,
+        "t": 1797952151059,
+        "trayAvailable": true
+      },
+      "settings-selftest-menu-dispatch": {
+        "display": 30,
+        "event": "settings-selftest-menu-dispatch",
+        "kind": "event",
+        "level": 0,
+        "t": 1797952151076,
+        "visible": true
+      },
+      "settings-selftest-window": {
+        "aboutOK": true,
+        "agentsShown": "/tmp/aijiang-selftest/agents（0 个活跃状态文件）",
+        "behaviorOK": true,
+        "connectorOK": true,
+        "connectorStatus": "监听中（仅本机 AF_UNIX，权限 0600）· 状态文件会话 0",
+        "display": 30,
+        "event": "settings-selftest-window",
+        "height": 928,
+        "kind": "event",
+        "level": 0,
+        "levelOK": true,
+        "ok": true,
+        "privacyOK": true,
+        "screenOK": true,
+        "sectionsOK": true,
+        "socketShown": "/tmp/aijiang-selftest/run/aijiang.sock",
+        "t": 1797952151077,
+        "visible": true,
+        "width": 620
+      },
+      "settings-selftest-character": {
+        "count": 2,
+        "display": 30,
+        "event": "settings-selftest-character",
+        "kind": "event",
+        "ok": true,
+        "pack": "aijiang-original-default",
+        "selected": "AI 酱（原创占位角色）",
+        "t": 1797952151116
+      },
+      "settings-selftest-fps": {
+        "display": 30,
+        "event": "settings-selftest-fps",
+        "kind": "event",
+        "ok": true,
+        "restored": 30,
+        "set24": 24,
+        "t": 1797952151161
+      },
+      "settings-selftest-renderer": {
+        "display": 30,
+        "event": "settings-selftest-renderer",
+        "kind": "event",
+        "ok": true,
+        "restored": "css",
+        "set": "canvas",
+        "t": 1797952151209
+      },
+      "settings-selftest-bubble": {
+        "appliedOK": true,
+        "display": 30,
+        "event": "settings-selftest-bubble",
+        "kind": "event",
+        "offOK": true,
+        "ok": true,
+        "restoredOK": true,
+        "t": 1797952151302
+      },
+      "settings-selftest-summary": {
+        "display": 30,
+        "event": "settings-selftest-summary",
+        "kind": "event",
+        "offOK": true,
+        "ok": true,
+        "onOK": true,
+        "t": 1797952151348
+      },
+      "settings-selftest-dialogue": {
+        "cleared": true,
+        "display": 30,
+        "event": "settings-selftest-dialogue",
+        "kind": "event",
+        "labelShows": true,
+        "ok": true,
+        "saved": true,
+        "t": 1797952151397
+      },
+      "settings-selftest-copy": {
+        "display": 30,
+        "event": "settings-selftest-copy",
+        "feedback": "已复制（含 Hook JSON 与 3 步）",
+        "hasGuide": true,
+        "hasHook": true,
+        "kind": "event",
+        "length": 3195,
+        "ok": true,
+        "t": 1797952151399
+      },
+      "settings-selftest-reset": {
+        "alertOK": true,
+        "display": 30,
+        "event": "settings-selftest-reset",
+        "kind": "event",
+        "menuAfter": 0,
+        "menuBefore": 10,
+        "menuButtons": "重置 / 取消",
+        "menuMessage": "重置好感度？",
+        "ok": true,
+        "setAfter": 0,
+        "setBefore": 10,
+        "t": 1797952151418
+      },
+      "settings-selftest-done": {
+        "display": 30,
+        "event": "settings-selftest-done",
+        "kind": "event",
+        "ok": true,
+        "t": 1797952151420
+      }
+    },
+    "allOk": true,
+    "configUpdatedCount": 13,
+    "affectionReset": [
+      {
+        "display": 30,
+        "event": "affection-reset",
+        "kind": "event",
+        "menuSummary": "好感度 Lv.1 · 0/60 XP（累计 0）",
+        "ok": true,
+        "source": "menu",
+        "t": 1797952151413
+      },
+      {
+        "display": 30,
+        "event": "affection-reset",
+        "kind": "event",
+        "menuSummary": "好感度 Lv.1 · 0/60 XP（累计 0）",
+        "ok": true,
+        "source": "settings",
+        "t": 1797952151417
+      }
+    ]
+  },
+  "functional": {
+    "connector": {
+      "socket": "AF_UNIX ~/.aijiang/run/aijiang.sock mode 0600, dirs 0700, same-uid, no TCP/UDP (lsof verified)",
+      "emitToHostLatencyMs": "1-13 ms (requirement <=1 s)",
+      "states": [
+        "thinking",
+        "running_tool",
+        "waiting_approval",
+        "done",
+        "idle"
+      ],
+      "multiSession": "activeCount=2 label='等待确认 · 2 个任务' bubble='等你确认（2 个任务）'",
+      "ttlFallback": "thinking with --ttl-sec 2 fell back to idle after ~1.35 s (first 500 ms tick)",
+      "doneAffection": "+10 XP source agent-done, no clicks/companion increment",
+      "claudeHookStdin": "PreToolUse->running_tool (project basename only); Notification(permission_prompt)->waiting_approval; Stop->done; SECRET_TOKEN/prompt/transcript grep 0",
+      "stateFileFallback": "emit writes agents/*.json mode 0600 when host stopped; host restart reads file origin; delete triggers agent-file-removed + idle",
+      "hookInstaller": "preview keeps settings.json sha256 unchanged, no backup; --confirm creates 0600 .bak and merges preserving existing keys; ~/.claude/settings.json untouched",
+      "summaryPrivacy": "default dropped (hasSummary:false, grep 0); enabled only via config agentConnector.captureSummary=true; logs never contain summary text",
+      "offlineDegrade": "sandbox deny network -> bind-failed:1 -> connector-listen-failed -> file-watcher mode, exit 0"
+    },
+    "settingsWindow": "native AppKit level 0, managed, hidesOnDeactivate=false, 620x928 frame (900 content), scrollable, centered on stage screen; opened via menu 'Settings…' (Cmd+,) wiring and internal NSApp.sendAction dispatch",
+    "restoreWallpaper": {
+      "environment": "macOS 27.0 (26A428) arm64 Apple M5 Pro; virtual display 3200x2000@1x displayID 30; default desktop layer -2147483622",
+      "wallpaperStore": {
+        "path": "~/Library/Application Support/com.apple.wallpaper/Store/Index.plist",
+        "md5Before": "35af534bdf21ea2bd40ed4800ed77dc3",
+        "md5After": "35af534bdf21ea2bd40ed4800ed77dc3"
+      },
+      "compareRegion": {
+        "x": 2150,
+        "y": 1250,
+        "w": 550,
+        "h": 650
+      },
+      "imgdiff": {
+        "baseline_vs_baseline_1s": {
+          "meanAbsDiff": 0,
+          "maxDiff": 0,
+          "changedFrac": 0
+        },
+        "baseline_vs_running": {
+          "meanAbsDiff": 26.221,
+          "maxDiff": 252,
+          "changedFrac": 0.2778
+        },
+        "baseline_vs_disabled": {
+          "meanAbsDiff": 0,
+          "maxDiff": 0,
+          "changedFrac": 0
+        },
+        "baseline_vs_after_exit": {
+          "meanAbsDiff": 0,
+          "maxDiff": 0,
+          "changedFrac": 0
+        },
+        "baseline_vs_after_kill9": {
+          "meanAbsDiff": 0,
+          "maxDiff": 0,
+          "changedFrac": 0
+        }
+      },
+      "processAndWindowChecks": {
+        "afterDisable": {
+          "aiWindows": 0,
+          "processAlive": true,
+          "reenabledWindows": 1
+        },
+        "afterNormalExit": {
+          "aiWindows": 0,
+          "aijiangStageProcesses": 0
+        },
+        "afterKill9": {
+          "aiWindows": 0,
+          "aijiangStageProcesses": 0,
+          "staleSocketFile": "/tmp/aijiang-restore/run/aijiang.sock mode 0600 (unlinked on next start)"
+        }
+      },
+      "note": "No system wallpaper API calls and no wallpaper file writes; desktop restored by closing desktop-layer overlay window. Tests on virtual display; no OS mouse/keyboard injection."
+    },
+    "offline": {
+      "exitCode": 0,
+      "events": [
+        "affection-opened",
+        null,
+        "hotkeys",
+        "window-shown",
+        "state",
+        "connector-socket-rejected",
+        "connector-listen-failed",
+        "connector-started",
+        "renderer-log",
+        "renderer-log",
+        "renderer-log",
+        "ready",
+        "hitmask-ready",
+        "state",
+        null,
+        null,
+        null,
+        "duration-reached",
+        "quit",
+        "affection-xp",
+        "affection-closed",
+        "window-destroyed",
+        "cleanup-done"
+      ],
+      "socketRejected": true,
+      "listenFailed": true,
+      "rendererMounted": true
+    }
+  },
+  "security": {
+    "S1": "renderer isolation unchanged; CSP connect-src 'none', no remote nav/iframe/new resources",
+    "S2": "minimal typed bridge; only whitelisted bubble report added (agent category/trigger/lineIndex)",
+    "S3": "AF_UNIX 0600 same-uid, state files 0600 atomic, dirs 0700, no TCP/UDP (lsof), symlink rejected",
+    "S4": "no secrets in config/logs; new config fields dialoguePath/captureSummary/doneXp only",
+    "S5": "no telemetry/network by default; summary dropped by default; hook stdin filtered; basename only; logs sanitized",
+    "S6": "pnpm audit --prod: No known vulnerabilities found (exit 0); lockfile unchanged; Swift system frameworks only; aijiang-agent built from repo source",
+    "S7": "no updater in MVP",
+    "S8": "Info.plist has no NS*UsageDescription/permission keys; no TCC APIs",
+    "S9": "disable/exit/kill -9 leave no windows/processes; pixels restored; wallpaper Store md5 unchanged; stale 0600 socket unlinked on next start"
+  },
+  "tests": {
+    "swift": {
+      "command": "swift test --package-path apps/desktop -Xswiftc -plugin-path -Xswiftc /Library/Developer/CommandLineTools/usr/lib/swift/host/plugins/testing",
+      "result": "23 tests in 3 suites passed",
+      "suites": [
+        "AgentProtocolTests",
+        "ConnectorHostTests",
+        "AffectionTests"
+      ]
+    },
+    "renderer": {
+      "command": "pnpm test:renderer",
+      "result": "5 files / 28 tests passed (agent.test.ts 6 new)"
+    },
+    "typecheck": "pnpm typecheck passed",
+    "build": "bash scripts/build-all.sh -> dist/Aijiang.app with AijiangStage + aijiang-agent; aijiang-agent --version 0.1.0"
+  },
+  "screenshots": {
+    "settingsWindow": "evidence/v01-iter3-settings-window.jpg",
+    "agentThinking": "evidence/v01-iter3-agent-thinking.jpg",
+    "agentWaiting": "evidence/v01-iter3-agent-waiting.jpg",
+    "agentMulti": "evidence/v01-iter3-agent-multi.jpg",
+    "summaryOff": "evidence/v01-iter3-summary-off.jpg",
+    "summaryOn": "evidence/v01-iter3-summary-on.jpg",
+    "restore": [
+      "evidence/v01-iter3-restore-baseline.jpg",
+      "evidence/v01-iter3-restore-running.jpg",
+      "evidence/v01-iter3-restore-disabled.jpg",
+      "evidence/v01-iter3-restore-after-exit.jpg",
+      "evidence/v01-iter3-restore-after-kill9.jpg"
+    ],
+    "selftestLog": "evidence/v01-iter3-selftest.jsonl",
+    "offlineLog": "evidence/v01-iter3-offline.jsonl",
+    "restoreMetrics": "evidence/v01-iter3-restore-metrics.json"
+  },
+  "constraintDisclosure": "Before the user's no-OS-input constraint arrived (~22:44-22:48), exploratory scripts using CGWarpMouseCursorPosition/CGEventPost and one AXPress toggled the settings window on the virtual display; scripts (build/accept/scroll.swift, click.swift, axact.swift, axdump.swift) were deleted and none of their results are used as acceptance evidence. Final acceptance used no OS cursor/keyboard injection.",
+  "limitations": [
+    "No physical clicks/NSOpenPanel/real NSAlert modal automation; verified via wiring checks, in-process NSApp.sendAction, resetConfirmOverride and screenshots",
+    "Real lock screen/sleep/battery drain/Stage Manager/physical external display only simulated",
+    "Agent-active stress CPU mean 8.09% (not standby budget), standby single sample peak 8.89% in 600 s while mean 7.56%",
+    "Video replace mode does not follow CSS agent actions (native AVPlayerLayer)",
+    "Real Claude Code session not auto-started; hook stdin tested via real JSON format without touching ~/.claude",
+    "SIGKILL may leave stale 0600 socket file (cleaned on next start)"
+  ],
+  "artifacts": {
+    "acceptanceReport": "docs/research/v0.1-mvp-acceptance.md",
+    "adr": "docs/adr/0005-agent-connector-settings.md",
+    "agentConnectorDoc": "docs/agent-connector.md"
+  }
+}

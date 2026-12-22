@@ -1,5 +1,6 @@
 import './styles.css';
 import { getConfig, log, onHostEvent, onState, reportBubble, reportClick, reportError, reportFps, reportReady } from './bridge';
+import { AGENT_STATES, agentBubbleDurationMs, agentBubbleKey, agentBubbleText, agentEyeClosed, agentStateFromHost, agentVisualClass, type AgentVisualState } from './agent/status';
 import { loadDialogue, mergeBubbleOptions } from './bubble/dialogue';
 import { BubbleScheduler } from './bubble/scheduler';
 import { BubbleView } from './bubble/ui';
@@ -97,6 +98,10 @@ async function boot(): Promise<void> {
   let lastReportFrames = 0;
   let clickStart = -1;
   let clickCooldownUntil = 0;
+  let agentState: AgentVisualState = 'idle';
+  let lastAgentSeq = -1;
+  let lastAgentBubbleAt = -1e12;
+  let lastAgentBubbleKey = '';
   const blink = new BlinkController(pack.motions.blink);
   let renderErrorLogged = false;
 
@@ -117,6 +122,39 @@ async function boot(): Promise<void> {
     reportBubble({ category: decision.category, trigger: decision.trigger, lineIndex: decision.lineIndex });
   }
 
+  function applyAgentVisual(partial: Partial<HostState>): void {
+    const nextState = agentStateFromHost(partial, agentState);
+    const label = typeof partial.agentLabel === 'string' ? partial.agentLabel.slice(0, 32) : '';
+    const count = Math.max(0, Math.min(99, Math.round(Number(partial.agentActiveCount) || 0)));
+    const summary = typeof partial.agentSummary === 'string' ? partial.agentSummary.slice(0, 80) : '';
+    const seq = typeof partial.agentSeq === 'number' ? partial.agentSeq : lastAgentSeq;
+    const prevState = agentState;
+    agentState = nextState;
+    for (const s of AGENT_STATES) {
+      const cls = agentVisualClass(s);
+      if (cls) rt.host.classList.remove(cls);
+    }
+    const cls = agentVisualClass(nextState);
+    if (cls) rt.host.classList.add(cls);
+    if (seq !== lastAgentSeq) {
+      lastAgentSeq = seq;
+      const input = { state: nextState, label, count, summary };
+      const text = agentBubbleText(input);
+      const key = agentBubbleKey(input);
+      if (text && bubbleOptions.enabled) {
+        const now = performance.now();
+        const urgent = nextState === 'waiting_approval' || nextState === 'error' || nextState === 'done';
+        const changed = nextState !== prevState || key !== lastAgentBubbleKey;
+        if (changed && (urgent || now - lastAgentBubbleAt >= 1500)) {
+          bubbleView.show(text, bubbleOptions, { variant: 'agent', durationMs: agentBubbleDurationMs(bubbleOptions.durationMs) });
+          reportBubble({ category: `agent_${nextState}`, trigger: 'agent', lineIndex: -1 });
+          lastAgentBubbleAt = now;
+          lastAgentBubbleKey = key;
+        }
+      }
+    }
+  }
+
   function triggerClick(x?: number, y?: number): void {
     const now = performance.now();
     if (now < clickCooldownUntil) return;
@@ -133,6 +171,7 @@ async function boot(): Promise<void> {
   function renderFrame(now: number): void {
     let blinkClosed = false;
     if (targetFps > 2) blinkClosed = blink.tick(now);
+    if (agentEyeClosed(agentState)) blinkClosed = true;
     const pose: Pose = computePose(now, clickStart, pack.motions.click, pack.motions);
     const frame: FrameState = { pose, blinkClosed, nowMs: now };
     try {
@@ -212,6 +251,7 @@ async function boot(): Promise<void> {
     }
     const decision = scheduler.onStateChange(performance.now(), prev, state, bubbleContext());
     if (decision) showBubble(decision);
+    applyAgentVisual(partial);
   }
 
   onState((partial) => applyState(partial));

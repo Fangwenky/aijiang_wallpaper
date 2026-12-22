@@ -1,5 +1,6 @@
 import Cocoa
 import Carbon.HIToolbox
+import ConnectorCore
 
 struct CharacterPackInfo {
   let id: String
@@ -68,6 +69,15 @@ final class StageController: NSObject, NSApplicationDelegate, NSMenuDelegate {
   var affectionStore: AffectionStore?
   var companionAccum = 0
   var dialogueOverride: Any?
+  // 迭代 3：Agent 连接器、设置窗口、配置生效值
+  var connectorHost: ConnectorHost?
+  var settingsController: SettingsWindowController?
+  var agentAggregate = AggregatedAgentState()
+  var agentSeq = 0
+  var fpsSetting = 30
+  var idleSecSetting = 60
+  var configAppliedAtRuntime = false
+  var settingsItem: NSMenuItem?
   let hotKeys = HotKeyManager()
   var signalSources: [DispatchSourceSignal] = []
   var occlusionObservers: [NSObjectProtocol] = []
@@ -100,8 +110,10 @@ final class StageController: NSObject, NSApplicationDelegate, NSMenuDelegate {
     activePack = pack
 
     configStore.ensureDirPermissions()
+    applyInitialConfigValues()
     loadDialogueOverride()
     setupAffection()
+    setupConnector()
     if options.level == "floating" {
       logEvent("warning", ["message": "--level floating 仅用于测量/对照，不是默认桌面壁纸形态；默认启动为 desktop 层级"])
       if options.verbose { print("[stage] WARNING: --level floating is measurement-only; default is desktop layer") }
@@ -146,6 +158,132 @@ final class StageController: NSObject, NSApplicationDelegate, NSMenuDelegate {
         self?.stages.values.first?.attemptRemoteNavigationForTest()
       }
     }
+    if options.openSettings || options.settingsSelfTest {
+      DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { [weak self] in self?.openSettingsAction() }
+    }
+    if options.settingsSelfTest {
+      DispatchQueue.main.asyncAfter(deadline: .now() + 1.6) { [weak self] in self?.runSettingsSelfTest() }
+    }
+  }
+
+  // MARK: - 迭代 3：配置生效值 / Agent 连接器
+
+  private func clampFPS(_ v: Int) -> Int { max(1, min(60, v)) }
+
+  private func applyInitialConfigValues() {
+    fpsSetting = options.fpsExplicit ? clampFPS(options.fps) : clampFPS(userConfig.fps ?? options.fps)
+    idleSecSetting = options.idleSecExplicit ? max(1, options.idleSec) : max(1, min(86400, userConfig.idleSec ?? options.idleSec))
+  }
+
+  private func applyConfigValuesForSettings() {
+    configAppliedAtRuntime = true
+    if let f = userConfig.fps { fpsSetting = clampFPS(f) }
+    if let i = userConfig.idleSec { idleSecSetting = max(1, min(86400, i)) }
+    if let requested = userConfig.characterPack,
+       let hit = packs.first(where: { $0.id == requested || $0.dirName == requested }) {
+      activePack = hit
+    }
+  }
+
+  private func setupConnector() {
+    let home: URL
+    if let h = options.agentHome, !h.isEmpty {
+      home = URL(fileURLWithPath: (h as NSString).expandingTildeInPath, isDirectory: true).standardizedFileURL
+    } else {
+      home = ConnectorPaths.defaultHome()
+    }
+    let host = ConnectorHost(paths: ConnectorPaths(home: home), captureSummary: userConfig.agentConnector?.captureSummary ?? false)
+    host.onLog = { [weak self] event, fields in self?.logEvent(event, fields) }
+    host.onEventAccepted = { [weak self] event, origin in
+      self?.logEvent("agent-event-received", [
+        "origin": origin,
+        "source": event.source,
+        "state": event.state.rawValue,
+        "tool": event.toolName ?? "",
+        "project": event.project,
+        "receivedAtMs": Int(Date().timeIntervalSince1970 * 1000),
+      ])
+    }
+    host.onDone = { [weak self] _ in self?.handleAgentDone() }
+    host.onChange = { [weak self] agg in self?.handleAgentAggregate(agg) }
+    connectorHost = host
+    if !host.start() {
+      logEvent("connector-start-failed", ["socket": host.paths.socketURL.path])
+    }
+    agentAggregate = host.currentAggregate()
+  }
+
+  private func handleAgentAggregate(_ agg: AggregatedAgentState) {
+    let prev = agentAggregate
+    agentAggregate = agg
+    let visualChanged = prev.state != agg.state || prev.label != agg.label || prev.activeCount != agg.activeCount || prev.sessionCount != agg.sessionCount || prev.summary != agg.summary
+    guard visualChanged else { return }
+    agentSeq += 1
+    logEvent("agent-state", [
+      "state": agg.state.rawValue,
+      "activeCount": agg.activeCount,
+      "sessionCount": agg.sessionCount,
+      "label": agg.label,
+      "hasSummary": agg.summary != nil,
+      "seq": agentSeq,
+    ])
+    let dict = currentStateDict()
+    for stage in stages.values { stage.pushState(dict) }
+    updateMenu()
+  }
+
+  private func handleAgentDone() {
+    guard let store = affectionStore else { return }
+    if let gain = store.addAgentDone() {
+      logAffectionGain(gain)
+      if gain.leveledUp { handleLevelUp(gain) }
+      updateMenu()
+      settingsController?.refreshAffection()
+    }
+  }
+
+  func updateUserConfig(_ mutate: (inout UserConfig) -> Void) {
+    var cfg = userConfig
+    mutate(&cfg)
+    userConfig = configStore.save(cfg)
+    applyConfigValuesForSettings()
+    connectorHost?.setCaptureSummary(userConfig.agentConnector?.captureSummary ?? false)
+    loadDialogueOverride()
+    if !disabled { rebuildAllWindows() }
+    updateState(force: true)
+    updateMenu()
+    logEvent("config-updated", [
+      "characterPack": activePack?.id ?? "",
+      "renderer": rendererSetting(),
+      "fps": fpsSetting,
+      "bubble": bubbleConfigDict(),
+      "captureSummary": userConfig.agentConnector?.captureSummary ?? false,
+      "dialogueOverride": userConfig.dialoguePath != nil || options.dialoguePath != nil,
+    ])
+  }
+
+  @objc func openSettingsAction() {
+    if settingsController == nil {
+      settingsController = SettingsWindowController(controller: self)
+    }
+    settingsController?.show()
+  }
+
+  func preferredWindowScreen() -> NSScreen? {
+    if let first = stageOrder.first, let stage = stages[first] { return stage.screen }
+    return NSScreen.main ?? NSScreen.screens.first
+  }
+
+  func settingsRendererSetting() -> String { rendererSetting() }
+  func settingsFPS() -> Int { fpsSetting }
+
+  /// 随 App 分发的 aijiang-agent 绝对路径（不存在时退回 PATH 命令名）。
+  func agentExecutablePath() -> String {
+    if let dir = Bundle.main.executableURL?.deletingLastPathComponent() {
+      let bundled = dir.appendingPathComponent("aijiang-agent")
+      if FileManager.default.isExecutableFile(atPath: bundled.path) { return bundled.path }
+    }
+    return "aijiang-agent"
   }
 
   private func fireSimClick() {
@@ -230,7 +368,8 @@ final class StageController: NSObject, NSApplicationDelegate, NSMenuDelegate {
   }
 
   private func rendererSetting() -> String {
-    let r = options.renderer ?? userConfig.renderer ?? "auto"
+    let configured = configAppliedAtRuntime ? userConfig.renderer : (options.renderer ?? userConfig.renderer)
+    let r = configured ?? "auto"
     let allowed: Set<String> = ["auto", "pixi", "canvas", "css"]
     return allowed.contains(r) ? r : "auto"
   }
@@ -267,7 +406,7 @@ final class StageController: NSObject, NSApplicationDelegate, NSMenuDelegate {
     guard let pack = activePack else { return }
     for screen in screens {
       let stage = StageView(controller: self, screen: screen, stageDir: stageDir, pack: pack,
-                            rendererSetting: rendererSetting(), fps: options.fps, idleSec: options.idleSec,
+                            rendererSetting: rendererSetting(), fps: fpsSetting, idleSec: idleSecSetting,
                             layout: options.layout, level: options.level, options: options,
                             bubbleConfig: bubbleConfigDict(), dialogueOverride: dialogueOverride, packDialogue: loadPackDialogue(pack))
       stages[stage.displayID] = stage
@@ -344,7 +483,7 @@ final class StageController: NSObject, NSApplicationDelegate, NSMenuDelegate {
     if paused { return ("paused", 0) }
     if locked || simulatedLock || sleeping { return ("locked", 0) }
     if !options.ignoreOcclusion && !stages.isEmpty && !stages.values.contains(where: { $0.occlusionVisible }) { return ("occluded", 0) }
-    let base = max(1, min(60, options.fps))
+    let base = fpsSetting
     let batteryActive = !options.ignoreBattery && (battery || simulatedBattery || lowPowerMode)
     let effectiveBase = batteryActive ? min(15, base) : base
     if Date() < boostUntil { return ("standby", base) }
@@ -354,7 +493,7 @@ final class StageController: NSObject, NSApplicationDelegate, NSMenuDelegate {
   }
 
   private func currentStateDict() -> [String: Any] {
-    [
+    var dict: [String: Any] = [
       "targetFps": targetFps,
       "reason": reason,
       "paused": paused,
@@ -363,7 +502,13 @@ final class StageController: NSObject, NSApplicationDelegate, NSMenuDelegate {
       "occluded": reason == "occluded",
       "battery": battery || simulatedBattery || lowPowerMode,
       "disabled": disabled,
+      "agentState": agentAggregate.state.rawValue,
+      "agentActiveCount": agentAggregate.activeCount,
+      "agentLabel": agentAggregate.label,
+      "agentSeq": agentSeq,
     ]
+    if let s = agentAggregate.summary, !s.isEmpty { dict["agentSummary"] = s }
+    return dict
   }
 
   private func updateState(force: Bool = false) {
@@ -462,7 +607,7 @@ final class StageController: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
   private func idleTick() {
     let idleSeconds = CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: CGEventType(rawValue: ~0)!)
-    let nowIdle = idleSeconds >= Double(max(1, options.idleSec))
+    let nowIdle = idleSeconds >= Double(max(1, idleSecSetting))
     if nowIdle != idle {
       idle = nowIdle
       logEvent("idle", ["idle": idle, "idleSeconds": Int(idleSeconds)])
@@ -508,6 +653,10 @@ final class StageController: NSObject, NSApplicationDelegate, NSMenuDelegate {
         "hit": stages.values.contains { $0.cursorInside },
         "renderer": stages.values.first?.rendererKind ?? "none",
         "pack": activePack?.id ?? "",
+        "agentState": agentAggregate.state.rawValue,
+        "agentActiveCount": agentAggregate.activeCount,
+        "agentSessions": agentAggregate.sessionCount,
+        "agentLabel": agentAggregate.label,
         "affectionLevel": aff?.level ?? 1,
         "affectionTotalXp": aff?.totalXP ?? 0,
         "affectionXpInLevel": aff?.xpInLevel ?? 0,
@@ -697,6 +846,10 @@ final class StageController: NSObject, NSApplicationDelegate, NSMenuDelegate {
   func cleanup() {
     guard !cleanedUp else { return }
     cleanedUp = true
+    connectorHost?.stop()
+    connectorHost = nil
+    settingsController?.closeWindow()
+    settingsController = nil
     durationTimer?.invalidate()
     simClickTimer?.invalidate()
     remoteNavTimer?.invalidate()
@@ -774,6 +927,12 @@ final class StageController: NSObject, NSApplicationDelegate, NSMenuDelegate {
     summary.isEnabled = false
     menu.addItem(summary)
 
+    let settings = NSMenuItem(title: "设置…", action: #selector(openSettingsAction), keyEquivalent: ",")
+    settings.keyEquivalentModifierMask = [.command]
+    settings.target = self
+    menu.addItem(settings)
+    settingsItem = settings
+
     // 好感度：菜单栏摘要 + 子菜单详情/重置入口
     let affSummary = NSMenuItem(title: "好感度 Lv.1 · 0/60 XP", action: nil, keyEquivalent: "")
     affSummary.isEnabled = false
@@ -844,12 +1003,9 @@ final class StageController: NSObject, NSApplicationDelegate, NSMenuDelegate {
   @objc private func selectCharacter(_ sender: NSMenuItem) {
     guard let id = sender.representedObject as? String, let pack = packs.first(where: { $0.id == id }) else { return }
     if pack.id == activePack?.id { return }
-    activePack = pack
-    userConfig.characterPack = pack.id
-    configStore.save(userConfig)
     logEvent("character-changed", ["packId": pack.id])
-    if !disabled { rebuildAllWindows() }
-    updateMenu()
+    updateUserConfig { $0.characterPack = pack.id }
+    settingsController?.refresh()
   }
 
   private func reasonLabel() -> String {
@@ -877,7 +1033,9 @@ final class StageController: NSObject, NSApplicationDelegate, NSMenuDelegate {
     affectionDetailItem?.title = "Lv.\(lvl) · 经验 \(xp)/\(need) · 累计 \(total)"
     affectionStatsItem?.title = "互动 \(clicks) 次 · 陪伴 \(companion / 60) 分钟"
     resetAffectionItem?.isEnabled = true
-    statusSummaryItem?.title = disabled ? "AI 酱壁纸 · 已停用（桌面为原壁纸）" : "AI 酱壁纸 · \(reasonLabel()) · \(targetFps) fps"
+    let agentText = agentAggregate.state.isActive ? " · Agent \(agentAggregate.label.isEmpty ? agentAggregate.state.rawValue : agentAggregate.label)" : ""
+    statusSummaryItem?.title = disabled ? "AI 酱壁纸 · 已停用（桌面为原壁纸）" : "AI 酱壁纸 · \(reasonLabel()) · \(targetFps) fps\(agentText)"
+    settingsItem?.title = "设置…"
     pauseItem?.title = paused ? "继续动画" : "暂停动画"
     pauseItem?.state = paused ? .on : .off
     pauseItem?.isEnabled = !disabled
@@ -893,6 +1051,7 @@ final class StageController: NSObject, NSApplicationDelegate, NSMenuDelegate {
       mi.isEnabled = !disabled
       sub.addItem(mi)
     }
+    settingsController?.refreshLive()
   }
 
   // MARK: - 气泡配置 / 台词覆盖 / 好感度
@@ -913,21 +1072,35 @@ final class StageController: NSObject, NSApplicationDelegate, NSMenuDelegate {
     return dict
   }
 
-  /// 独立台词包：--dialogue 指定文件，否则 ~/Library/Application Support/Aijiang/dialogue.json（可选）。
+  /// 台词覆盖优先级：--dialogue（CLI）> config.json dialoguePath（设置面板）> App Support/dialogue.json（旧版兼容）。
   private func loadDialogueOverride() {
+    dialogueOverride = nil
     let url: URL
-    if let p = options.dialoguePath { url = URL(fileURLWithPath: p) } else { url = configStore.dialogueOverrideURL }
-    guard FileManager.default.fileExists(atPath: url.path) else { return }
+    let source: String
+    if let p = options.dialoguePath, !p.isEmpty {
+      url = URL(fileURLWithPath: (p as NSString).expandingTildeInPath)
+      source = "cli"
+    } else if let p = userConfig.dialoguePath, !p.isEmpty {
+      url = URL(fileURLWithPath: (p as NSString).expandingTildeInPath)
+      source = "config-settings"
+    } else {
+      url = configStore.dialogueOverrideURL
+      source = "config-dir"
+    }
+    guard FileManager.default.fileExists(atPath: url.path) else {
+      if source != "config-dir" { logEvent("dialogue-override-cleared", ["source": source, "reason": "missing"]) }
+      return
+    }
     guard let data = try? Data(contentsOf: url), data.count <= 256 * 1024 else {
-      logEvent("dialogue-override-invalid", ["reason": "unreadable-or-too-large"])
+      logEvent("dialogue-override-invalid", ["source": source, "reason": "unreadable-or-too-large"])
       return
     }
     guard let obj = try? JSONSerialization.jsonObject(with: data), obj is [String: Any] else {
-      logEvent("dialogue-override-invalid", ["reason": "not-json-object"])
+      logEvent("dialogue-override-invalid", ["source": source, "reason": "not-json-object"])
       return
     }
     dialogueOverride = obj
-    logEvent("dialogue-override-loaded", ["source": options.dialoguePath != nil ? "cli" : "config-dir", "bytes": data.count])
+    logEvent("dialogue-override-loaded", ["source": source, "bytes": data.count])
   }
 
   /// 读取角色包内 dialogue 字段指向的台词包 JSON（严格相对路径 + 大小上限），注入渲染层。
@@ -960,6 +1133,7 @@ final class StageController: NSObject, NSApplicationDelegate, NSMenuDelegate {
     if let v = options.clickXP { rules.clickXP = clampInt(v, 0, 1000) }
     if let v = options.companionXP { rules.companionXPPerInterval = clampInt(v, 0, 1000) }
     if let v = options.companionIntervalSec { rules.companionIntervalSec = clampInt(v, 1, 86400) }
+    if let v = userConfig.agentConnector?.doneXp { rules.agentDoneXP = clampInt(v, 0, 100) }
     let dbURL: URL
     if let p = options.affectionDb { dbURL = URL(fileURLWithPath: p) } else { dbURL = configStore.affectionDBURL }
     let store = AffectionStore(dbURL: dbURL, rules: rules)
@@ -1041,19 +1215,66 @@ final class StageController: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
   }
 
-  @objc func resetAffectionAction() {
-    guard let store = affectionStore else { return }
+  /// 测试钩子：仅在 --settings-selftest 内部使用，替代 NSAlert.runModal 的确认交互（不注入系统输入）。
+  var resetConfirmOverride: ((NSAlert) -> Bool)?
+
+  func makeResetAffectionAlert() -> NSAlert {
     let alert = NSAlert()
     alert.messageText = "重置好感度？"
     alert.informativeText = "等级、经验、互动次数与陪伴时长都会清零，此操作不可撤销。"
     alert.addButton(withTitle: "重置")
     alert.addButton(withTitle: "取消")
-    if alert.runModal() == .alertFirstButtonReturn {
-      let ok = store.reset()
-      logEvent("affection-reset", ["ok": ok, "source": "menu", "menuSummary": affectionMenuSummary()])
-      for s in stages.values { s.sendHostEvent(["type": "affection-reset"]) }
-      updateMenu()
+    return alert
+  }
+
+  func performResetAffection(source: String) -> Bool {
+    guard let store = affectionStore else { return false }
+    let ok = store.reset()
+    logEvent("affection-reset", ["ok": ok, "source": source, "menuSummary": affectionMenuSummary()])
+    for s in stages.values { s.sendHostEvent(["type": "affection-reset"]) }
+    updateMenu()
+    settingsController?.refreshAffection()
+    return ok
+  }
+
+  func confirmAndResetAffection(source: String) {
+    guard affectionStore != nil else { return }
+    let alert = makeResetAffectionAlert()
+    let confirmed = resetConfirmOverride?(alert) ?? (alert.runModal() == .alertFirstButtonReturn)
+    if confirmed { _ = performResetAffection(source: source) }
+  }
+
+  @objc func resetAffectionAction() {
+    confirmAndResetAffection(source: "menu")
+  }
+
+  /// 应用内设置面板自检（--settings-selftest）：用 AppKit 控件动作/内部事件验证，不使用任何 OS 鼠标键盘注入。
+  func runSettingsSelfTest() {
+    guard let settings = settingsController else {
+      logEvent("settings-selftest", ["ok": false, "reason": "settings-not-open"])
+      return
     }
+    // 1) 菜单项 wiring（标题/动作/target/快捷键）与内部 action 分发（等价菜单点击，但不触碰 OS 输入）
+    let menu = statusItem?.menu
+    let settingsMenuOK: Bool = {
+      guard let m = menu, let item = m.items.first(where: { $0.title == "设置…" }) else { return false }
+      return item.action == #selector(openSettingsAction) && item.target === self && item.keyEquivalent == "," && item.keyEquivalentModifierMask.contains(.command) && statusItem != nil
+    }()
+    let affMenu = menu?.items.first(where: { $0.title == "好感度" })?.submenu
+    let resetItem = affMenu?.items.first(where: { $0.title == "重置好感度…" })
+    let resetWiringOK = resetItem?.action == #selector(resetAffectionAction) && resetItem?.target === self
+    logEvent("settings-selftest-menu", [
+      "trayAvailable": statusItem != nil,
+      "hasSettingsItem": settingsItem != nil,
+      "settingsItemOK": settingsMenuOK,
+      "resetItemOK": resetWiringOK,
+    ])
+    // 通过内部 action 分发模拟菜单点击「设置…」（等价菜单点击，不触碰 OS 输入）
+    if let item = settingsItem, let action = item.action {
+      _ = NSApp.sendAction(action, to: item.target, from: item)
+    }
+    logEvent("settings-selftest-menu-dispatch", ["visible": settings.window.isVisible, "level": settings.window.level.rawValue])
+    settings.runSelfTest()
   }
 
   // MARK: - 统计
@@ -1075,8 +1296,8 @@ final class StageController: NSObject, NSApplicationDelegate, NSMenuDelegate {
       "stageDir": stageDir.path,
       "packId": activePack?.id ?? "",
       "rendererRequested": rendererSetting(),
-      "fps": options.fps,
-      "idleSec": options.idleSec,
+      "fps": fpsSetting,
+      "idleSec": idleSecSetting,
       "pixiResolution": options.pixiResolution ?? 0,
       "canvasResolution": options.canvasResolution ?? 0,
       "os": ProcessInfo.processInfo.operatingSystemVersionString,
@@ -1093,6 +1314,9 @@ final class StageController: NSObject, NSApplicationDelegate, NSMenuDelegate {
       "affectionCompanionXp": options.companionXP ?? AffectionRules().companionXPPerInterval,
       "affectionCompanionIntervalSec": options.companionIntervalSec ?? AffectionRules().companionIntervalSec,
       "noVideo": options.noVideo,
+      "connectorSocket": connectorHost?.paths.socketURL.path ?? "",
+      "connectorAgentsDir": connectorHost?.paths.agentsDir.path ?? "",
+      "captureSummary": userConfig.agentConnector?.captureSummary ?? false,
     ])
   }
 

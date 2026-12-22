@@ -6,6 +6,7 @@ struct AffectionRules {
   var clickXP: Int = 2
   var companionXPPerInterval: Int = 5
   var companionIntervalSec: Int = 60
+  var agentDoneXP: Int = 10
   static let maxLevel = 99
 
   static func xpNeeded(forLevel level: Int) -> Int {
@@ -317,6 +318,14 @@ final class AffectionStore {
   func addClick() -> AffectionGain? {
     let prev = state
     return makeGain(source: "click", previous: prev, newTotal: prev.totalXP + rules.clickXP, newClicks: prev.clicks + 1, newSeconds: prev.companionSeconds)
+  }
+
+  /// Agent 任务完成：按规则增加经验（不计入点击/陪伴次数）。
+  @discardableResult
+  func addAgentDone() -> AffectionGain? {
+    guard rules.agentDoneXP > 0 else { return nil }
+    let prev = state
+    return makeGain(source: "agent-done", previous: prev, newTotal: prev.totalXP + rules.agentDoneXP, newClicks: prev.clicks, newSeconds: prev.companionSeconds)
   }
 
   /// 陪伴时长：每跨过一个 companionIntervalSec 增加 companionXPPerInterval XP（不足一个间隔只累计秒数）。

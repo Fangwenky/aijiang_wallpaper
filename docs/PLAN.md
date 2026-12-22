@@ -1,9 +1,10 @@
 # AI 酱壁纸引擎 · 项目规划
 
-> 状态：规划稿 v3（2026-12-22）。已记录用户拍板的五项决定（MIT、性能优先、桌面动态壁纸且停用/退出还原本机原壁纸、安全验收项、仅 GitHub Releases 分发），详见第 8 节。
+> 状态：规划稿 v3（2026-12-22，v0.1 MVP 已完成）。已记录用户拍板的五项决定（MIT、性能优先、桌面动态壁纸且停用/退出还原本机原壁纸、安全验收项、仅 GitHub Releases 分发），详见第 8 节。
 > M0 技术预研已完成（2026-12-22）：实测报告 [docs/research/m0-macos-window.md](research/m0-macos-window.md)，ADR 见 [docs/adr/](adr/)。M0 结论：桌面层窗口策略通过；Electron 未满足性能硬预算（CPU 9.6%、内存 365 MB，空窗口下限 305 MB），原生 Swift + WKWebView 对比原型达标（CPU 7.75%、内存 122 MB）。
 > **外壳已确认切换原生 Swift 舞台进程 + WKWebView**（2026-12-22 用户答复「接受切换原生」，[ADR-0002](adr/0002-shell-electron-vs-native-wkwebview.md) Accepted）。渲染兼容性 spike 已完成（[docs/research/wkwebview-render-spike.md](research/wkwebview-render-spike.md)）：WebGL2 + PixiJS 可用、内存达标；透明视频定为原生 `AVPlayerLayer` + HEVC with alpha（页内 `<video>` 需手势、VP9 alpha 不支持）；**WebGL 呈现链路 CPU 约 11–13%，列为 v0.1 首要优化项**。
 > **v0.1 迭代 1 已完成（2026-12-22）**：原生 Swift 舞台宿主 + WKWebView 渲染层、原创占位角色包（分层 PNG 参数动画）、性能达标（默认 CSS 合成后端待机 30fps CPU 约 5.1%、内存 ~137–175 MB；PixiJS WebGL 12.2% / Canvas2D 8.26% 超预算 → [ADR-0003](adr/0003-renderer-backend-and-render-path.md) 改默认 CSS，未放宽预算），详见 [docs/research/v0.1-iter1-stage.md](research/v0.1-iter1-stage.md)。
+> **v0.1 迭代 3 / MVP 收尾已完成（2026-12-22）**：Agent 连接器（`aijiang-agent` CLI + `ConnectorCore` 共享库 + 本机 AF_UNIX Socket `~/.aijiang/run/aijiang.sock` 0600/目录 0700 + `~/.aijiang/agents/*.json` 原子状态文件监听兜底 + Claude Code hooks 生成/预览/显式确认备份写入 + 状态→角色动作/气泡/好感度映射 + 多会话聚合 + TTL 回落；MCP 仅预留）、最小设置窗口（原生 AppKit 普通窗口 level 0，从菜单栏「设置…」打开：角色/渲染/帧率/气泡频率/台词覆盖/好感度查看与重置/连接器状态与复制 3 步接入指引/隐私与数据目录/关于；`config.json` schema v2 校验迁移；ADR-0005）、`docs/research/v0.1-mvp-acceptance.md` 逐条对照 §5 验收并完成新功能后性能复测（虚拟显示器默认桌面层；不移动系统光标/不注入系统级输入，界面交互经应用内 `--settings-selftest` 等钩子验证）。未放宽预算。
 > **v0.1 迭代 2 已完成（2026-12-22）**：气泡说话（M1 雏形：桌面层窗口内 DOM、本地原创台词包、频率/冷却、点击/夜间/空闲/电池/升级选词、可自定义覆盖）+ 基础好感度（M2 雏形：点击/陪伴 XP、等级/升级台词、SQLite + .bak 备份与损坏恢复、0700/0600 权限、菜单栏摘要与重置）+ 透明视频（原生 `AVPlayerLayer` + `AVPlayerLooper` 播放 HEVC with alpha，角色包可选层/主体，失败/缺失/--no-video 回退 PNG，默认包保持纯 PNG，新增原创演示包）。默认桌面层与所有性能/截图均在虚拟显示器真实桌面层复测达标（待机 10 分钟均值 6.80% / RSS 129.2 MB；空闲 0.26%、遮挡 0.17%、模拟锁屏稳定段 0.34%、停用 0.05%、电池策略 15fps 5.29%；视频演示 160×200@8fps 5.71% / 191.5 MB），未放宽预算，详见 [docs/research/v0.1-iter2-bubble-affection-video.md](research/v0.1-iter2-bubble-affection-video.md) 与 [ADR-0004](adr/0004-bubble-affection-video.md)。`--level floating` 仅保留为显式测量/对照，不是默认形态。
 > 目标平台：macOS（arm64，开发机 macOS 27）
 > 仓库：https://github.com/Fangwenky/aijiang_wallpaper
@@ -187,7 +188,7 @@
 │ apps/desktop (原生 Swift 舞台宿主 + WKWebView 渲染)            │
 │  ├─ StageManager   每显示器一个舞台窗口（桌面层/浮窗，AppKit）  │
 │  ├─ VideoLayer     透明视频层（AVPlayerLayer，HEVC alpha）      │
-│  ├─ SettingsWindow 设置面板（普通窗口 / WKWebView）             │
+│  ├─ SettingsWindow 设置面板（原生 AppKit 普通窗口，v0.1 MVP）   │
 │  ├─ Tray / 菜单栏图标 / 全局快捷键                              │
 │  ├─ Kernel         事件总线 · 模块宿主 · 生命周期 · 调度器       │
 │  ├─ Storage        config.json · SQLite · 角色包目录            │
@@ -214,8 +215,8 @@
 - **舞台宿主（Swift / AppKit）**：唯一拥有系统能力的进程；创建窗口、读存储、起 Unix Socket、调度模块、合成透明视频层；不直接渲染角色像素。
 - **舞台 WKWebView（Web 渲染层）**：纯 UI/渲染，只加载本地打包内容；仅通过 `window.m0` 桥接（`WKScriptMessageHandler` 白名单消息 + 受限 `evaluateJavaScript`）与宿主通信；Web 内容运行在 WebKit 的沙箱化 WebContent 进程内，无原生能力（不暴露文件/命令执行）。Electron 对照组用等价 preload 桥接（`contextIsolation: true`、`nodeIntegration: false`、`sandbox: true`）。
 - **透明视频层**：Swift 宿主的 `AVPlayerLayer`（HEVC with alpha mp4），与 WebView 分层合成，不经页内 `<video>`。
-- **设置窗口**：普通 React 应用，读写配置走宿主桥接。
-- **`aijiang-agent` CLI**：独立小二进制/脚本（或随应用分发的可执行文件），被 Agent Hook 调用，把事件发到 Unix Socket 或写入状态文件；同时提供 `mcp` 子命令作为 MCP Server。
+- **设置窗口**：v0.1 MVP 实现为原生 AppKit 普通窗口（level 0，不置顶、不常驻浮层；见 §3.7 与 ADR-0005），读写配置统一经宿主 `ConfigStore`（schema v2 校验/迁移）；原计划的 React/WKWebView 设置页推迟到 v0.2 按需演进。
+- **`aijiang-agent` CLI**：随应用分发的独立 Swift 可执行文件（`dist/Aijiang.app/Contents/MacOS/aijiang-agent`），与宿主共享 `ConnectorCore` 校验/映射/安装器逻辑；被 Agent Hook 调用，把事件发到 Unix Socket 或原子写入状态文件；`hooks claude-code` 生成/预览/确认写入 hooks；`mcp` 子命令当前仅预留（v0.2 实现 MCP Server）。
 - **不暴露公网端口**：所有连接器通信只走本机 Unix Domain Socket（权限 0600）或 `~/.aijiang/agents/` 状态文件。
 
 ### 3.4 状态机
@@ -231,6 +232,7 @@
   7. `sleep`（深夜/空闲超时）
 - 高优先级事件可打断低优先级状态；打断后按回退栈恢复。每个状态声明可用动作、表情、可触发的台词类别。
 - 状态机是纯函数内核（`packages/core`），可单测，不依赖 Electron。
+- **v0.1 已实现（迭代 3）**：Agent 连接器侧 6 状态 `thinking / running_tool / waiting_approval / done / error / idle` 经 `ConnectorCore.AgentAggregator` 聚合（优先级 `waiting_approval/error > running_tool > thinking > done > idle`，TTL 自动回落），宿主下发 `agentState/agentActiveCount/agentLabel/agentSummary/agentSeq`；渲染层以 `#stage-root.agent-*` CSS 合成层动作 + thinking 闭眼 + 小额气泡表现，不抢焦点、不新建窗口。完整角色状态机与模块系统仍为后续。
 
 ### 3.5 模块系统（配置驱动、插件式）
 
@@ -254,9 +256,10 @@
 
 ### 3.7 设置面板
 
-- 入口：菜单栏图标 →「设置」；角色右键菜单 →「设置」/「切换角色」/「暂停」。
-- 页面：角色与外观（角色包、大小、位置、渲染模式、帧率）、模块（开关 + 自动表单）、好感度（等级、互动记录、重置）、Agent 连接器（各工具接入状态、一键复制 Hook 配置、隐私选项）、隐私与数据（本地数据目录、清空、导出）、关于/更新。
-- 技术：React + TypeScript + Vite，在 WKWebView 或独立窗口渲染；与宿主通过 `window.m0` typed 桥接通信。
+- 入口：菜单栏图标 →「设置…」（⌘,）；MVP 未做角色右键菜单。
+- 页面：角色与外观（角色包、渲染后端、待机帧率上限）、气泡说话（开关与最小/最大间隔/冷却）、台词包覆盖（显示/选择 JSON/清除）、好感度（等级/经验/互动与陪伴统计、确认重置）、Agent 连接器（监听状态与权限、当前聚合、socket 路径、状态文件目录、summary 开关、一键复制 Claude Code 3 步接入指引）、隐私与数据目录（数据/连接器目录入口）、关于/版本、保存反馈。角色大小/位置、清空/导出数据、更新检查仍留待后续。
+- 技术（v0.1 MVP 已实现）：**原生 AppKit 普通窗口**（`SettingsWindowController`，level 0、`collectionBehavior=[.managed]`、不置顶、初始 620×900 且不超过屏幕可见区域、`NSScrollView` 可滚动，显式打开时居中到当前舞台屏），配置经宿主 `ConfigStore`（schema v2）校验/迁移/原子写；见 ADR-0005。原计划 React + TypeScript + Vite + `window.m0` 桥接的设置页推迟到 v0.2 按需演进（需重新做 CSP/桥接审查）。
+- 测试入口：`--open-settings`（打开窗口）与 `--settings-selftest`（应用内控件/事件自检，不注入 OS 鼠标键盘）。
 
 ---
 
@@ -324,6 +327,14 @@
 | done | 开心/比心 + 完成气泡，好感度 +N |
 | error | 慌张/担心表情 + 报错气泡 |
 
+**v0.1 实现落地（迭代 3，2026-12-22）**：
+
+- **CLI / 协议**：`aijiang-agent emit` 支持直接参数与 Claude hook stdin（只提取 `session_id/cwd/tool_name/hook_event_name` 白名单字段）；事件 schema 严格校验（`v=1`、state 枚举、source/session 白名单、project 仅 basename、ts 不晚于当前、ttl 1..3600、单条 ≤16 KB）。默认 TTL：done 8 s、idle 5 s、error 20 s、其余 120 s；`--ttl-sec` 可覆盖。
+- **本机通信**：默认 `~/.aijiang/`（0700），`run/aijiang.sock`（AF_UNIX，0600，同 uid 校验，不支持/不可用时降级状态文件），`agents/<source>-<session>.json`（0600 原子写 + 目录监听 + 500 ms TTL 扫描 + 拒绝符号链接 + 去重）；不监听任何 TCP/UDP。Host 未启动时 CLI 自动写状态文件兜底，hook 模式失败尽量 exit 0。
+- **Claude Code hooks**：`aijiang-agent hooks claude-code` 输出 7 个事件的 hooks JSON；`--target <settings.json>` 默认仅预览 diff 不写文件，加 `--confirm` 才先备份 `.bak-<ts>`（0600）再原子合并写回，保留原配置；不自动修改 `~/.claude`。设置窗口只复制 3 步接入指引到剪贴板。
+- **聚合与表现**：多会话按优先级聚合（等待确认/错误 > 执行工具/思考 > 完成/待机），标签与活跃会话数；TTL 过期或文件删除后回落 idle；done 事件加好感度（默认 +10 XP，`agent-done`）。渲染层 6 状态 CSS 合成层动作、thinking 闭眼、小额气泡（复用桌面层 DOM，不抢焦点）；视频 replace 模式人物动作限制见 ADR-0005。
+- **隐私**：`summary` 默认丢弃，仅设置面板显式开启后本机内存/下发显示（日志仍只记 `hasSummary`）；不采集 prompt/命令参数/文件内容/完整路径；断网可用。文档见 [docs/agent-connector.md](agent-connector.md)，决策见 [ADR-0005](adr/0005-agent-connector-settings.md)。
+
 ---
 
 ## 5. 里程碑与 MVP 范围
@@ -390,10 +401,19 @@
 - 未完成/推迟：Agent 连接器（CLI/Unix Socket/Hook/状态文件）、完整设置面板与首次运行引导留待迭代 3；真实锁屏/睡眠唤醒、Stage Manager、物理外接屏、GPU 隔离占用与真实电池功耗仍待人工/后续补测；高分辨率/帧率自备透明视频素材需按同口径复测。
 - 报告：[docs/research/v0.1-iter2-bubble-affection-video.md](research/v0.1-iter2-bubble-affection-video.md)；决策：[docs/adr/0004-bubble-affection-video.md](adr/0004-bubble-affection-video.md)；台词包格式：[docs/dialogue-pack-format.md](dialogue-pack-format.md)。
 
+**v0.1 迭代 3 进展（2026-12-22，已完成 · MVP 收尾）**
+
+- 完成「Agent 连接器 + 最小设置面板 + MVP 验收」：`ConnectorCore` 共享库、`aijiang-agent` CLI（emit / hooks claude-code / mcp 预留）、本机 AF_UNIX Socket（0600，目录 0700，同 uid 校验，无 TCP/UDP）、通用状态文件监听兜底（原子写/0600/去重/拒绝符号链接/TTL 清理）、Claude Code hooks 生成器与安全安装器（默认预览 diff，显式 `--confirm` 备份合并，不自动改用户 `~/.claude`）、状态→角色动作/表情/小额气泡映射、done +10 XP 好感度、多会话聚合与 TTL 回落；`summary` 默认丢弃、需设置显式开启；日志脱敏。
+- 设置窗口：原生 AppKit 普通窗口（level 0、不置顶、可滚动、居中到当前舞台屏），从菜单栏「设置…」或 `--open-settings` 打开；可改角色包/渲染后端/待机帧率、气泡开关与频率（最小/最大/冷却+应用）、台词包覆盖选择/清除、好感度查看与确认重置、连接器状态与 `summary` 开关、一键复制 Claude Code 3 步接入指引（剪贴板）、隐私说明、数据/连接器目录、关于/版本；配置 schema v2 校验迁移/0600/0700；ADR-0005。
+- 测试口径（用户硬约束，2026-12-22 起生效）：**不得移动系统光标或注入系统级鼠标/键盘事件**（禁止 `CGWarpMouseCursorPosition`、`CGEventPost`、cliclick、AppleScript 模拟点击等）；交互测试使用虚拟显示器 + 应用内测试钩子（`--simclick`、`--simulate-battery`、`--simulate-lock`、`--settings-selftest`、内部 `NSApp.sendAction`）或单测；必须真实界面操作时使用 Computer Use 受控方式。详见 §6.2。
+- 验收：逐条对照 §5 MVP 验收标准与 §7.4.1 S1–S9 实测（虚拟显示器 3200×2000@1x、默认桌面层、未使用 `--level floating`），新功能后性能复测达标（数值见验收报告与 README）；停用/正常退出/`kill -9` 后截图区域像素差 0.000、壁纸 Store md5 不变；离线 sandbox 断网运行通过；菜单栏/设置交互与重置确认经应用内自检钩子验证（未注入 OS 输入；真实文件选择面板/物理点击留待 Computer Use/人工）。
+- 报告：[docs/research/v0.1-mvp-acceptance.md](research/v0.1-mvp-acceptance.md)；连接器文档：[docs/agent-connector.md](agent-connector.md)；决策：[docs/adr/0005-agent-connector-settings.md](adr/0005-agent-connector-settings.md)。
+- 仍未完成/后续：Codex `notify` 适配器、MCP Server 实现、更多连接器适配器；真实锁屏/睡眠唤醒、Stage Manager、物理外接屏、真实电池功耗、GPU 隔离占用；NSOpenPanel 实际文件选择/物理菜单点击/真实确认弹窗可由 Computer Use 或人工补测；视频 replace 模式下视频层动作适配；设置页 React/WKWebView 演进。
+
 ### v0.2
 
 - 活动与日程模块（待机活动、番茄钟、定时提醒、空闲感知）；
-- 更多 Agent 连接器：Codex `notify` 适配器、MCP Server 模式、通用状态文件文档与示例脚本；
+- 更多 Agent 连接器：Codex `notify` 适配器、MCP Server（`aijiang-agent mcp`）实现、其他工具薄适配器与示例脚本（基础 CLI/Socket/状态文件/Claude Code hooks 已在 v0.1 完成，见 [docs/agent-connector.md](agent-connector.md)）；
 - LLM 对话增强（用户自备 OpenAI 兼容接口 + Keychain 存 Key + 人设 prompt）；
 - 桌宠互动（点击、拖拽、喂食）与「置顶浮窗陪伴模式」；
 - 多显示器支持（每屏舞台、主屏/指定屏）；
@@ -448,6 +468,12 @@ aijiang_wallpaper/
 
 - **语言与工具链**：Swift（舞台宿主，AppKit/WKWebView/AVFoundation）+ TypeScript（strict，Web 渲染层与模块）+ pnpm workspace + Vite；格式与 lint 在初始化实现时确定（建议 swift-format + ESLint + Prettier）。
 - **测试**：`packages/core` 状态机与模块逻辑用 Vitest 单测；舞台窗口与连接器用集成测试；性能用固定场景脚本测量并记录。
+- **测试环境硬约束（2026-12-22 用户要求，自迭代 3 起生效）**：
+  - **测试时不得移动用户的鼠标**：禁止使用任何会移动真实系统光标或注入系统级鼠标/键盘事件的手段，包括但不限于 `CGWarpMouseCursorPosition`、`CGEventPost`、cliclick、AppleScript/System Events 模拟点击、`osascript` 按键等。
+  - 点击/交互行为用**应用内测试钩子**（如 `--simclick`、`--simulate-battery`、`--simulate-lock`、`--open-settings`、`--settings-selftest`、进程内 `NSApp.sendAction`）或单测/逻辑测试验证，不碰 OS 光标。
+  - 需要真实界面操作（点菜单栏、点设置面板、点确认弹窗、文件选择面板）时，用宿主提供的 **Computer Use** 受控方式，或用应用内受控动作验证 wiring + 逻辑；不要在命令行脚本里挪鼠标。
+  - 界面/性能/截图测试优先使用**虚拟显示器 + 默认桌面层**（`build/tools/bin/vdisplay`，不传 `--level floating`、不在主屏弹浮窗）；结束前清理测试进程、窗口与虚拟显示器。
+  - 本轮验证记录中若在约束生效前使用过合成输入/探索脚本，必须在报告如实说明并移除脚本；最终验收证据不得依赖这些手段。
 - **提交规范**：Conventional Commits（`feat:`、`fix:`、`docs:`、`chore:`、`refactor:` 等）；默认分支 `main`；功能分支合并前自检。
 - **文档**：架构与关键取舍写 ADR 放 `docs/adr/`；调研与实测数据放 `docs/research/`；README 保持「简介 / 功能 / 当前状态 / 路线图」四段及时更新。
 - **安全边界**：舞台 WebView 只加载本地打包内容，禁止远程页面/iframe；原生侧桥接用 `WKScriptMessageHandler` 白名单 + 受限 `evaluateJavaScript`，Web 内容无原生能力（Electron 对照组用 `contextIsolation: true`、`nodeIntegration: false`、`sandbox: true`）；连接器仅本地通信；密钥只进 Keychain；日志脱敏。

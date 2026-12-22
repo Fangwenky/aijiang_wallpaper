@@ -41,6 +41,13 @@ struct LaunchOptions {
   var simClickCount = 1
   var simClickInterval: Double = 0.25
   var noVideo = false
+  // 迭代 3：配置优先级（显式 CLI 覆盖 config.json）、连接器路径与设置窗口测试入口
+  var fpsExplicit = false
+  var idleSecExplicit = false
+  var rendererExplicit = false
+  var agentHome: String?
+  var openSettings = false
+  var settingsSelfTest = false
 
   static func parse(_ argv: [String]) -> LaunchOptions {
     var o = LaunchOptions()
@@ -66,11 +73,13 @@ struct LaunchOptions {
       switch key {
       case "stage-dir": o.stageDir = takeValue(inline)
       case "character": o.character = takeValue(inline)
-      case "renderer": o.renderer = takeValue(inline)
+      case "renderer":
+        o.renderer = takeValue(inline)
+        o.rendererExplicit = true
       case "fps":
-        if let v = takeValue(inline).flatMap(Int.init) { o.fps = v }
+        if let v = takeValue(inline).flatMap(Int.init) { o.fps = v; o.fpsExplicit = true }
       case "idle-sec":
-        if let v = takeValue(inline).flatMap(Int.init) { o.idleSec = v }
+        if let v = takeValue(inline).flatMap(Int.init) { o.idleSec = v; o.idleSecExplicit = true }
       case "stats": o.statsPath = takeValue(inline)
       case "label": o.label = takeValue(inline) ?? "stage"
       case "duration":
@@ -111,6 +120,9 @@ struct LaunchOptions {
       case "simclick-interval":
         if let v = takeValue(inline).flatMap(Double.init) { o.simClickInterval = max(0.05, v) }
       case "no-video": o.noVideo = true
+      case "agent-home": o.agentHome = takeValue(inline)
+      case "open-settings": o.openSettings = true
+      case "settings-selftest": o.settingsSelfTest = true
       case "start-disabled": o.startDisabled = true
       case "simulate-battery": o.simulateBattery = true
       case "simulate-lock": o.simulateLock = true

@@ -1,0 +1,132 @@
+{"clicks":0,"clickXp":2,"companionIntervalSec":60,"companionSeconds":0,"companionXp":5,"event":"affection-opened","kind":"event","level":1,"menuSummary":"好感度 Lv.1 · 0\/60 XP（累计 0）","t":1797952149306,"totalXp":0,"xpInLevel":0,"xpNeeded":60}
+{"affectionClickXp":2,"affectionCompanionIntervalSec":60,"affectionCompanionXp":5,"bubble":{"enabled":true},"canvasResolution":0,"captureSummary":false,"connectorAgentsDir":"\/tmp\/aijiang-selftest\/agents","connectorSocket":"\/tmp\/aijiang-selftest\/run\/aijiang.sock","desktopIconLevel":-2147483603,"desktopWindowLevel":-2147483623,"displayFilter":"30","fps":30,"hitPollHz":20,"idleSec":100000,"ignoreBattery":true,"ignoreOcclusion":false,"kind":"meta","label":"stage","level":"desktop","noVideo":false,"os":"版本27.0（版号26A428）","packId":"aijiang-original-default","pid":35137,"pixiResolution":0,"rendererRequested":"css","screens":[{"frame":"{{0, 0}, {2560, 1440}}","id":4,"scale":2},{"frame":"{{2560, -560}, {3200, 2000}}","id":30,"scale":1}],"shell":"native-swift-wkwebview","simulatedBattery":false,"simulatedLock":false,"stageDir":"\/Users\/wenky\/Document\/Project\/aijiang_wallpaper\/.worktrees\/v0.1-iter3\/dist\/Aijiang.app\/Contents\/Resources\/stage","startDisabled":false,"t":1797952149307,"version":"0.1.0","windowLevel":-2147483622}
+{"event":"hotkeys","kind":"event","t":1797952149330,"toggleDisable":"Option+Cmd+D","togglePause":"Option+Cmd+P"}
+{"backingScale":1,"display":30,"event":"window-shown","frame":"{{2560, -560}, {3200, 2000}}","kind":"event","level":-2147483622,"pack":"aijiang-original-default","rendererRequested":"css","t":1797952149408}
+{"battery":false,"display":30,"event":"state","idle":false,"kind":"event","locked":false,"paused":false,"reason":"standby","t":1797952149408,"targetFps":30,"windows":1}
+{"agentsDir":"\/tmp\/aijiang-selftest\/agents","captureSummary":false,"display":30,"event":"connector-started","kind":"event","socket":"\/tmp\/aijiang-selftest\/run\/aijiang.sock","t":1797952149412}
+{"display":30,"event":"renderer-log","kind":"event","message":"renderer mounted kind=css backend={\"backend\":\"css-compositor\"} pack=aijiang-original-default viewport=3200x2000 dpr=1 layout={\"left\":2196,\"top\":1304,\"width\":472,\"height\":598,\"scale\":0.7868421052631579,\"canvasW\":600,\"canvasH\":760,\"viewportW\":3200,\"viewportH\":2000} video=none","t":1797952149652}
+{"display":30,"event":"renderer-log","kind":"event","message":"dialogue source=pack lines=21","t":1797952149652}
+{"display":30,"event":"renderer-log","kind":"event","message":"bubble configured enabled=true min=28 max=70 cooldown=6 duration=4200 clickCooldown=1.5","t":1797952149652}
+{"display":30,"dpr":1,"event":"ready","kind":"event","packId":"aijiang-original-default","rect":{"canvasH":760,"canvasW":600,"height":598,"left":2196,"scale":0.7868421052631579,"top":1304,"viewportH":2000,"viewportW":3200,"width":472},"renderer":"css","t":1797952149652,"viewport":[3200,2000]}
+{"display":30,"event":"hitmask-ready","h":598,"kind":"event","maskH":190,"maskW":150,"t":1797952149664,"w":472,"x":2196,"y":1304}
+{"battery":false,"display":30,"event":"state","idle":false,"kind":"event","locked":false,"paused":false,"reason":"standby","t":1797952149775,"targetFps":30,"windows":1}
+{"display":30,"fps":25,"frames":25,"hidden":false,"kind":"fps","occluded":false,"reason":"standby","renderer":"css","rendererReason":"standby","rendererTarget":30,"t":1797952150653,"targetFps":30,"windows":1}
+{"display":30,"event":"settings-selftest-menu","hasSettingsItem":true,"kind":"event","resetItemOK":true,"settingsItemOK":true,"t":1797952151059,"trayAvailable":true}
+{"display":30,"event":"settings-selftest-menu-dispatch","kind":"event","level":0,"t":1797952151076,"visible":true}
+{"aboutOK":true,"agentsShown":"\/tmp\/aijiang-selftest\/agents（0 个活跃状态文件）","behaviorOK":true,"connectorOK":true,"connectorStatus":"监听中（仅本机 AF_UNIX，权限 0600）· 状态文件会话 0","display":30,"event":"settings-selftest-window","height":928,"kind":"event","level":0,"levelOK":true,"ok":true,"privacyOK":true,"screenOK":true,"sectionsOK":true,"socketShown":"\/tmp\/aijiang-selftest\/run\/aijiang.sock","t":1797952151077,"visible":true,"width":620}
+{"display":30,"event":"window-destroyed","kind":"event","t":1797952151078}
+{"backingScale":1,"display":30,"event":"window-shown","frame":"{{2560, -560}, {3200, 2000}}","kind":"event","level":-2147483622,"pack":"aijiang-original-default","rendererRequested":"auto","t":1797952151112}
+{"battery":false,"display":30,"event":"state","idle":false,"kind":"event","locked":false,"paused":false,"reason":"standby","t":1797952151112,"targetFps":30,"windows":1}
+{"battery":false,"display":30,"event":"state","idle":false,"kind":"event","locked":false,"paused":false,"reason":"standby","t":1797952151112,"targetFps":30,"windows":1}
+{"bubble":{"enabled":true},"captureSummary":false,"characterPack":"aijiang-original-default","dialogueOverride":false,"display":30,"event":"config-updated","fps":30,"kind":"event","renderer":"auto","t":1797952151112}
+{"count":2,"display":30,"event":"settings-selftest-character","kind":"event","ok":true,"pack":"aijiang-original-default","selected":"AI 酱（原创占位角色）","t":1797952151116}
+{"display":30,"event":"window-destroyed","kind":"event","t":1797952151117}
+{"backingScale":1,"display":30,"event":"window-shown","frame":"{{2560, -560}, {3200, 2000}}","kind":"event","level":-2147483622,"pack":"aijiang-original-default","rendererRequested":"auto","t":1797952151140}
+{"battery":false,"display":30,"event":"state","idle":false,"kind":"event","locked":false,"paused":false,"reason":"standby","t":1797952151140,"targetFps":24,"windows":1}
+{"battery":false,"display":30,"event":"state","idle":false,"kind":"event","locked":false,"paused":false,"reason":"standby","t":1797952151140,"targetFps":24,"windows":1}
+{"bubble":{"enabled":true},"captureSummary":false,"characterPack":"aijiang-original-default","dialogueOverride":false,"display":30,"event":"config-updated","fps":24,"kind":"event","renderer":"auto","t":1797952151140}
+{"display":30,"event":"window-destroyed","kind":"event","t":1797952151141}
+{"backingScale":1,"display":30,"event":"window-shown","frame":"{{2560, -560}, {3200, 2000}}","kind":"event","level":-2147483622,"pack":"aijiang-original-default","rendererRequested":"auto","t":1797952151161}
+{"battery":false,"display":30,"event":"state","idle":false,"kind":"event","locked":false,"paused":false,"reason":"standby","t":1797952151161,"targetFps":30,"windows":1}
+{"battery":false,"display":30,"event":"state","idle":false,"kind":"event","locked":false,"paused":false,"reason":"standby","t":1797952151161,"targetFps":30,"windows":1}
+{"bubble":{"enabled":true},"captureSummary":false,"characterPack":"aijiang-original-default","dialogueOverride":false,"display":30,"event":"config-updated","fps":30,"kind":"event","renderer":"auto","t":1797952151161}
+{"display":30,"event":"settings-selftest-fps","kind":"event","ok":true,"restored":30,"set24":24,"t":1797952151161}
+{"display":30,"event":"window-destroyed","kind":"event","t":1797952151162}
+{"backingScale":1,"display":30,"event":"window-shown","frame":"{{2560, -560}, {3200, 2000}}","kind":"event","level":-2147483622,"pack":"aijiang-original-default","rendererRequested":"canvas","t":1797952151182}
+{"battery":false,"display":30,"event":"state","idle":false,"kind":"event","locked":false,"paused":false,"reason":"standby","t":1797952151182,"targetFps":30,"windows":1}
+{"battery":false,"display":30,"event":"state","idle":false,"kind":"event","locked":false,"paused":false,"reason":"standby","t":1797952151182,"targetFps":30,"windows":1}
+{"bubble":{"enabled":true},"captureSummary":false,"characterPack":"aijiang-original-default","dialogueOverride":false,"display":30,"event":"config-updated","fps":30,"kind":"event","renderer":"canvas","t":1797952151182}
+{"display":30,"event":"window-destroyed","kind":"event","t":1797952151183}
+{"backingScale":1,"display":30,"event":"window-shown","frame":"{{2560, -560}, {3200, 2000}}","kind":"event","level":-2147483622,"pack":"aijiang-original-default","rendererRequested":"css","t":1797952151206}
+{"battery":false,"display":30,"event":"state","idle":false,"kind":"event","locked":false,"paused":false,"reason":"standby","t":1797952151206,"targetFps":30,"windows":1}
+{"battery":false,"display":30,"event":"state","idle":false,"kind":"event","locked":false,"paused":false,"reason":"standby","t":1797952151206,"targetFps":30,"windows":1}
+{"bubble":{"enabled":true},"captureSummary":false,"characterPack":"aijiang-original-default","dialogueOverride":false,"display":30,"event":"config-updated","fps":30,"kind":"event","renderer":"css","t":1797952151206}
+{"display":30,"event":"settings-selftest-renderer","kind":"event","ok":true,"restored":"css","set":"canvas","t":1797952151209}
+{"display":30,"event":"window-destroyed","kind":"event","t":1797952151209}
+{"backingScale":1,"display":30,"event":"window-shown","frame":"{{2560, -560}, {3200, 2000}}","kind":"event","level":-2147483622,"pack":"aijiang-original-default","rendererRequested":"css","t":1797952151229}
+{"battery":false,"display":30,"event":"state","idle":false,"kind":"event","locked":false,"paused":false,"reason":"standby","t":1797952151229,"targetFps":30,"windows":1}
+{"battery":false,"display":30,"event":"state","idle":false,"kind":"event","locked":false,"paused":false,"reason":"standby","t":1797952151229,"targetFps":30,"windows":1}
+{"bubble":{"enabled":false},"captureSummary":false,"characterPack":"aijiang-original-default","dialogueOverride":false,"display":30,"event":"config-updated","fps":30,"kind":"event","renderer":"css","t":1797952151230}
+{"display":30,"event":"window-destroyed","kind":"event","t":1797952151230}
+{"backingScale":1,"display":30,"event":"window-shown","frame":"{{2560, -560}, {3200, 2000}}","kind":"event","level":-2147483622,"pack":"aijiang-original-default","rendererRequested":"css","t":1797952151250}
+{"battery":false,"display":30,"event":"state","idle":false,"kind":"event","locked":false,"paused":false,"reason":"standby","t":1797952151250,"targetFps":30,"windows":1}
+{"battery":false,"display":30,"event":"state","idle":false,"kind":"event","locked":false,"paused":false,"reason":"standby","t":1797952151250,"targetFps":30,"windows":1}
+{"bubble":{"enabled":true},"captureSummary":false,"characterPack":"aijiang-original-default","dialogueOverride":false,"display":30,"event":"config-updated","fps":30,"kind":"event","renderer":"css","t":1797952151250}
+{"display":30,"event":"window-destroyed","kind":"event","t":1797952151252}
+{"backingScale":1,"display":30,"event":"window-shown","frame":"{{2560, -560}, {3200, 2000}}","kind":"event","level":-2147483622,"pack":"aijiang-original-default","rendererRequested":"css","t":1797952151275}
+{"battery":false,"display":30,"event":"state","idle":false,"kind":"event","locked":false,"paused":false,"reason":"standby","t":1797952151275,"targetFps":30,"windows":1}
+{"battery":false,"display":30,"event":"state","idle":false,"kind":"event","locked":false,"paused":false,"reason":"standby","t":1797952151275,"targetFps":30,"windows":1}
+{"bubble":{"cooldownSec":5,"enabled":true,"maxIntervalSec":50,"minIntervalSec":20},"captureSummary":false,"characterPack":"aijiang-original-default","dialogueOverride":false,"display":30,"event":"config-updated","fps":30,"kind":"event","renderer":"css","t":1797952151275}
+{"display":30,"event":"window-destroyed","kind":"event","t":1797952151279}
+{"backingScale":1,"display":30,"event":"window-shown","frame":"{{2560, -560}, {3200, 2000}}","kind":"event","level":-2147483622,"pack":"aijiang-original-default","rendererRequested":"css","t":1797952151299}
+{"battery":false,"display":30,"event":"state","idle":false,"kind":"event","locked":false,"paused":false,"reason":"standby","t":1797952151299,"targetFps":30,"windows":1}
+{"battery":false,"display":30,"event":"state","idle":false,"kind":"event","locked":false,"paused":false,"reason":"standby","t":1797952151299,"targetFps":30,"windows":1}
+{"bubble":{"cooldownSec":6,"enabled":true,"maxIntervalSec":70,"minIntervalSec":28},"captureSummary":false,"characterPack":"aijiang-original-default","dialogueOverride":false,"display":30,"event":"config-updated","fps":30,"kind":"event","renderer":"css","t":1797952151299}
+{"appliedOK":true,"display":30,"event":"settings-selftest-bubble","kind":"event","offOK":true,"ok":true,"restoredOK":true,"t":1797952151302}
+{"display":30,"event":"window-destroyed","kind":"event","t":1797952151303}
+{"backingScale":1,"display":30,"event":"window-shown","frame":"{{2560, -560}, {3200, 2000}}","kind":"event","level":-2147483622,"pack":"aijiang-original-default","rendererRequested":"css","t":1797952151326}
+{"battery":false,"display":30,"event":"state","idle":false,"kind":"event","locked":false,"paused":false,"reason":"standby","t":1797952151326,"targetFps":30,"windows":1}
+{"battery":false,"display":30,"event":"state","idle":false,"kind":"event","locked":false,"paused":false,"reason":"standby","t":1797952151326,"targetFps":30,"windows":1}
+{"bubble":{"cooldownSec":6,"enabled":true,"maxIntervalSec":70,"minIntervalSec":28},"captureSummary":true,"characterPack":"aijiang-original-default","dialogueOverride":false,"display":30,"event":"config-updated","fps":30,"kind":"event","renderer":"css","t":1797952151326}
+{"display":30,"event":"window-destroyed","kind":"event","t":1797952151327}
+{"backingScale":1,"display":30,"event":"window-shown","frame":"{{2560, -560}, {3200, 2000}}","kind":"event","level":-2147483622,"pack":"aijiang-original-default","rendererRequested":"css","t":1797952151347}
+{"battery":false,"display":30,"event":"state","idle":false,"kind":"event","locked":false,"paused":false,"reason":"standby","t":1797952151347,"targetFps":30,"windows":1}
+{"battery":false,"display":30,"event":"state","idle":false,"kind":"event","locked":false,"paused":false,"reason":"standby","t":1797952151348,"targetFps":30,"windows":1}
+{"bubble":{"cooldownSec":6,"enabled":true,"maxIntervalSec":70,"minIntervalSec":28},"captureSummary":false,"characterPack":"aijiang-original-default","dialogueOverride":false,"display":30,"event":"config-updated","fps":30,"kind":"event","renderer":"css","t":1797952151348}
+{"display":30,"event":"settings-selftest-summary","kind":"event","offOK":true,"ok":true,"onOK":true,"t":1797952151348}
+{"bytes":79,"display":30,"event":"dialogue-override-loaded","kind":"event","source":"config-settings","t":1797952151349}
+{"display":30,"event":"window-destroyed","kind":"event","t":1797952151349}
+{"backingScale":1,"display":30,"event":"window-shown","frame":"{{2560, -560}, {3200, 2000}}","kind":"event","level":-2147483622,"pack":"aijiang-original-default","rendererRequested":"css","t":1797952151371}
+{"battery":false,"display":30,"event":"state","idle":false,"kind":"event","locked":false,"paused":false,"reason":"standby","t":1797952151371,"targetFps":30,"windows":1}
+{"battery":false,"display":30,"event":"state","idle":false,"kind":"event","locked":false,"paused":false,"reason":"standby","t":1797952151371,"targetFps":30,"windows":1}
+{"bubble":{"cooldownSec":6,"enabled":true,"maxIntervalSec":70,"minIntervalSec":28},"captureSummary":false,"characterPack":"aijiang-original-default","dialogueOverride":true,"display":30,"event":"config-updated","fps":30,"kind":"event","renderer":"css","t":1797952151371}
+{"display":30,"event":"window-destroyed","kind":"event","t":1797952151375}
+{"backingScale":1,"display":30,"event":"window-shown","frame":"{{2560, -560}, {3200, 2000}}","kind":"event","level":-2147483622,"pack":"aijiang-original-default","rendererRequested":"css","t":1797952151394}
+{"battery":false,"display":30,"event":"state","idle":false,"kind":"event","locked":false,"paused":false,"reason":"standby","t":1797952151395,"targetFps":30,"windows":1}
+{"battery":false,"display":30,"event":"state","idle":false,"kind":"event","locked":false,"paused":false,"reason":"standby","t":1797952151395,"targetFps":30,"windows":1}
+{"bubble":{"cooldownSec":6,"enabled":true,"maxIntervalSec":70,"minIntervalSec":28},"captureSummary":false,"characterPack":"aijiang-original-default","dialogueOverride":false,"display":30,"event":"config-updated","fps":30,"kind":"event","renderer":"css","t":1797952151395}
+{"cleared":true,"display":30,"event":"settings-selftest-dialogue","kind":"event","labelShows":true,"ok":true,"saved":true,"t":1797952151397}
+{"display":30,"event":"settings-selftest-copy","feedback":"已复制（含 Hook JSON 与 3 步）","hasGuide":true,"hasHook":true,"kind":"event","length":3195,"ok":true,"t":1797952151399}
+{"display":30,"event":"affection-reset","kind":"event","menuSummary":"好感度 Lv.1 · 0\/60 XP（累计 0）","ok":true,"source":"menu","t":1797952151413}
+{"display":30,"event":"affection-reset","kind":"event","menuSummary":"好感度 Lv.1 · 0\/60 XP（累计 0）","ok":true,"source":"settings","t":1797952151417}
+{"alertOK":true,"display":30,"event":"settings-selftest-reset","kind":"event","menuAfter":0,"menuBefore":10,"menuButtons":"重置 \/ 取消","menuMessage":"重置好感度？","ok":true,"setAfter":0,"setBefore":10,"t":1797952151418}
+{"display":30,"event":"settings-selftest-done","kind":"event","ok":true,"t":1797952151420}
+{"captureSummary":true,"display":30,"event":"connector-config","kind":"event","t":1797952151430}
+{"captureSummary":false,"display":30,"event":"connector-config","kind":"event","t":1797952151430}
+{"display":30,"event":"occlusion","kind":"event","t":1797952151430,"visible":false}
+{"battery":false,"display":30,"event":"state","idle":false,"kind":"event","locked":false,"paused":false,"reason":"occluded","t":1797952151430,"targetFps":0,"windows":1}
+{"display":30,"event":"occlusion","kind":"event","t":1797952151459,"visible":true}
+{"battery":false,"display":30,"event":"state","idle":false,"kind":"event","locked":false,"paused":false,"reason":"standby","t":1797952151460,"targetFps":30,"windows":1}
+{"battery":false,"display":30,"event":"state","idle":false,"kind":"event","locked":false,"paused":false,"reason":"standby","t":1797952151479,"targetFps":30,"windows":1}
+{"battery":false,"display":30,"event":"state","idle":false,"kind":"event","locked":false,"paused":false,"reason":"standby","t":1797952151507,"targetFps":30,"windows":1}
+{"display":30,"event":"renderer-log","kind":"event","message":"renderer mounted kind=css backend={\"backend\":\"css-compositor\"} pack=aijiang-original-default viewport=3200x2000 dpr=1 layout={\"left\":2196,\"top\":1304,\"width\":472,\"height\":598,\"scale\":0.7868421052631579,\"canvasW\":600,\"canvasH\":760,\"viewportW\":3200,\"viewportH\":2000} video=none","t":1797952151524}
+{"display":30,"event":"renderer-log","kind":"event","message":"dialogue source=pack lines=21","t":1797952151524}
+{"display":30,"event":"renderer-log","kind":"event","message":"bubble configured enabled=true min=28 max=70 cooldown=6 duration=4200 clickCooldown=1.5","t":1797952151524}
+{"display":30,"dpr":1,"event":"ready","kind":"event","packId":"aijiang-original-default","rect":{"canvasH":760,"canvasW":600,"height":598,"left":2196,"scale":0.7868421052631579,"top":1304,"viewportH":2000,"viewportW":3200,"width":472},"renderer":"css","t":1797952151524,"viewport":[3200,2000]}
+{"display":30,"event":"hitmask-ready","h":598,"kind":"event","maskH":190,"maskW":150,"t":1797952151536,"w":472,"x":2196,"y":1304}
+{"battery":false,"display":30,"event":"state","idle":false,"kind":"event","locked":false,"paused":false,"reason":"standby","t":1797952151536,"targetFps":30,"windows":1}
+{"battery":false,"display":30,"event":"state","idle":false,"kind":"event","locked":false,"paused":false,"reason":"standby","t":1797952151544,"targetFps":30,"windows":1}
+{"battery":false,"display":30,"event":"state","idle":false,"kind":"event","locked":false,"paused":false,"reason":"standby","t":1797952151572,"targetFps":30,"windows":1}
+{"battery":false,"display":30,"event":"state","idle":false,"kind":"event","locked":false,"paused":false,"reason":"standby","t":1797952151597,"targetFps":30,"windows":1}
+{"battery":false,"display":30,"event":"state","idle":false,"kind":"event","locked":false,"paused":false,"reason":"standby","t":1797952151616,"targetFps":30,"windows":1}
+{"battery":false,"display":30,"event":"state","idle":false,"kind":"event","locked":false,"paused":false,"reason":"standby","t":1797952151642,"targetFps":30,"windows":1}
+{"battery":false,"display":30,"event":"state","idle":false,"kind":"event","locked":false,"paused":false,"reason":"standby","t":1797952151665,"targetFps":30,"windows":1}
+{"battery":false,"display":30,"event":"state","idle":false,"kind":"event","locked":false,"paused":false,"reason":"standby","t":1797952151693,"targetFps":30,"windows":1}
+{"battery":false,"display":30,"event":"state","idle":false,"kind":"event","locked":false,"paused":false,"reason":"standby","t":1797952151714,"targetFps":30,"windows":1}
+{"battery":false,"display":30,"event":"state","idle":false,"kind":"event","locked":false,"paused":false,"reason":"standby","t":1797952151738,"targetFps":30,"windows":1}
+{"battery":false,"display":30,"event":"state","idle":false,"kind":"event","locked":false,"paused":false,"reason":"standby","t":1797952151762,"targetFps":30,"windows":1}
+{"display":30,"fps":31,"frames":31,"hidden":false,"kind":"fps","occluded":false,"reason":"standby","renderer":"css","rendererReason":"standby","rendererTarget":30,"t":1797952152527,"targetFps":30,"windows":1}
+{"display":30,"fps":30,"frames":61,"hidden":false,"kind":"fps","occluded":false,"reason":"standby","renderer":"css","rendererReason":"standby","rendererTarget":30,"t":1797952153528,"targetFps":30,"windows":1}
+{"affectionClicks":0,"affectionCompanionSeconds":0,"affectionLevel":1,"affectionTotalXp":0,"affectionXpInLevel":0,"affectionXpNeeded":60,"agentActiveCount":0,"agentLabel":"","agentSessions":0,"agentState":"idle","battery":false,"disabled":false,"hit":false,"idle":false,"kind":"sample","label":"stage","locked":false,"occludedWindows":0,"pack":"aijiang-original-default","paused":false,"reason":"standby","renderer":"css","t":1797952154309,"targetFps":30,"visibleWindows":1,"windows":1}
+{"display":30,"fps":30,"frames":91,"hidden":false,"kind":"fps","occluded":false,"reason":"standby","renderer":"css","rendererReason":"standby","rendererTarget":30,"t":1797952154529,"targetFps":30,"windows":1}
+{"display":30,"fps":30,"frames":121,"hidden":false,"kind":"fps","occluded":false,"reason":"standby","renderer":"css","rendererReason":"standby","rendererTarget":30,"t":1797952155529,"targetFps":30,"windows":1}
+{"display":30,"fps":30,"frames":151,"hidden":false,"kind":"fps","occluded":false,"reason":"standby","renderer":"css","rendererReason":"standby","rendererTarget":30,"t":1797952156532,"targetFps":30,"windows":1}
+{"display":30,"fps":30,"frames":181,"hidden":false,"kind":"fps","occluded":false,"reason":"standby","renderer":"css","rendererReason":"standby","rendererTarget":30,"t":1797952157531,"targetFps":30,"windows":1}
+{"display":30,"fps":30,"frames":211,"hidden":false,"kind":"fps","occluded":false,"reason":"standby","renderer":"css","rendererReason":"standby","rendererTarget":30,"t":1797952158536,"targetFps":30,"windows":1}
+{"affectionClicks":0,"affectionCompanionSeconds":0,"affectionLevel":1,"affectionTotalXp":0,"affectionXpInLevel":0,"affectionXpNeeded":60,"agentActiveCount":0,"agentLabel":"","agentSessions":0,"agentState":"idle","battery":false,"disabled":false,"hit":false,"idle":false,"kind":"sample","label":"stage","locked":false,"occludedWindows":0,"pack":"aijiang-original-default","paused":false,"reason":"standby","renderer":"css","t":1797952159309,"targetFps":30,"visibleWindows":1,"windows":1}
+{"display":30,"event":"duration-reached","kind":"event","seconds":10,"t":1797952159409}
+{"display":30,"event":"quit","graceful":true,"kind":"event","t":1797952159410}
+{"clicks":0,"companionSeconds":9,"display":30,"event":"affection-xp","gained":0,"kind":"event","level":1,"leveledUp":false,"menuSummary":"好感度 Lv.1 · 0\/60 XP（累计 0）","source":"companion","t":1797952159436,"totalXp":0,"xpInLevel":0,"xpNeeded":60}
+{"display":30,"event":"affection-closed","kind":"event","level":1,"t":1797952159438,"totalXp":0}
+{"display":30,"event":"window-destroyed","kind":"event","t":1797952159438}
+{"event":"cleanup-done","kind":"event","t":1797952159441,"windowsRemaining":0}

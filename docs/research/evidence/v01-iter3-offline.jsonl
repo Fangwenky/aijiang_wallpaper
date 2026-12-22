@@ -1,0 +1,23 @@
+{"clicks":0,"clickXp":2,"companionIntervalSec":60,"companionSeconds":0,"companionXp":5,"event":"affection-opened","kind":"event","level":1,"menuSummary":"好感度 Lv.1 · 0\/60 XP（累计 0）","t":1797951106115,"totalXp":0,"xpInLevel":0,"xpNeeded":60}
+{"affectionClickXp":2,"affectionCompanionIntervalSec":60,"affectionCompanionXp":5,"bubble":{"enabled":true},"canvasResolution":0,"captureSummary":true,"connectorAgentsDir":"\/tmp\/aijiang-offline\/agents","connectorSocket":"\/tmp\/aijiang-offline\/run\/aijiang.sock","desktopIconLevel":-2147483603,"desktopWindowLevel":-2147483623,"displayFilter":"30","fps":30,"hitPollHz":20,"idleSec":100000,"ignoreBattery":true,"ignoreOcclusion":false,"kind":"meta","label":"stage","level":"desktop","noVideo":false,"os":"版本27.0（版号26A428）","packId":"aijiang-original-default","pid":34190,"pixiResolution":0,"rendererRequested":"css","screens":[{"frame":"{{0, 0}, {2560, 1440}}","id":4,"scale":2},{"frame":"{{2560, -560}, {3200, 2000}}","id":30,"scale":1}],"shell":"native-swift-wkwebview","simulatedBattery":false,"simulatedLock":false,"stageDir":"\/Users\/wenky\/Document\/Project\/aijiang_wallpaper\/.worktrees\/v0.1-iter3\/dist\/Aijiang.app\/Contents\/Resources\/stage","startDisabled":false,"t":1797951106116,"version":"0.1.0","windowLevel":-2147483622}
+{"event":"hotkeys","kind":"event","t":1797951106148,"toggleDisable":"Option+Cmd+D","togglePause":"Option+Cmd+P"}
+{"backingScale":1,"display":30,"event":"window-shown","frame":"{{2560, -560}, {3200, 2000}}","kind":"event","level":-2147483622,"pack":"aijiang-original-default","rendererRequested":"css","t":1797951106214}
+{"battery":false,"display":30,"event":"state","idle":false,"kind":"event","locked":false,"paused":false,"reason":"standby","t":1797951106215,"targetFps":30,"windows":1}
+{"display":30,"event":"connector-socket-rejected","kind":"event","reason":"bind-failed:1","t":1797951106218}
+{"display":30,"event":"connector-listen-failed","kind":"event","socket":"\/tmp\/aijiang-offline\/run\/aijiang.sock","t":1797951106218}
+{"agentsDir":"\/tmp\/aijiang-offline\/agents","captureSummary":true,"display":30,"event":"connector-started","kind":"event","socket":"\/tmp\/aijiang-offline\/run\/aijiang.sock","t":1797951106218}
+{"display":30,"event":"renderer-log","kind":"event","message":"renderer mounted kind=css backend={\"backend\":\"css-compositor\"} pack=aijiang-original-default viewport=3200x2000 dpr=1 layout={\"left\":2196,\"top\":1304,\"width\":472,\"height\":598,\"scale\":0.7868421052631579,\"canvasW\":600,\"canvasH\":760,\"viewportW\":3200,\"viewportH\":2000} video=none","t":1797951106432}
+{"display":30,"event":"renderer-log","kind":"event","message":"dialogue source=pack lines=21","t":1797951106433}
+{"display":30,"event":"renderer-log","kind":"event","message":"bubble configured enabled=true min=28 max=70 cooldown=6 duration=4200 clickCooldown=1.5","t":1797951106433}
+{"display":30,"dpr":1,"event":"ready","kind":"event","packId":"aijiang-original-default","rect":{"canvasH":760,"canvasW":600,"height":598,"left":2196,"scale":0.7868421052631579,"top":1304,"viewportH":2000,"viewportW":3200,"width":472},"renderer":"css","t":1797951106433,"viewport":[3200,2000]}
+{"display":30,"event":"hitmask-ready","h":598,"kind":"event","maskH":190,"maskW":150,"t":1797951106444,"w":472,"x":2196,"y":1304}
+{"battery":false,"display":30,"event":"state","idle":false,"kind":"event","locked":false,"paused":false,"reason":"standby","t":1797951106582,"targetFps":30,"windows":1}
+{"display":30,"fps":31,"frames":31,"hidden":false,"kind":"fps","occluded":false,"reason":"standby","renderer":"css","rendererReason":"standby","rendererTarget":30,"t":1797951107434,"targetFps":30,"windows":1}
+{"display":30,"fps":30,"frames":61,"hidden":false,"kind":"fps","occluded":false,"reason":"standby","renderer":"css","rendererReason":"standby","rendererTarget":30,"t":1797951108433,"targetFps":30,"windows":1}
+{"display":30,"fps":30,"frames":91,"hidden":false,"kind":"fps","occluded":false,"reason":"standby","renderer":"css","rendererReason":"standby","rendererTarget":30,"t":1797951109434,"targetFps":30,"windows":1}
+{"display":30,"event":"duration-reached","kind":"event","seconds":4,"t":1797951110215}
+{"display":30,"event":"quit","graceful":true,"kind":"event","t":1797951110216}
+{"clicks":0,"companionSeconds":4,"display":30,"event":"affection-xp","gained":0,"kind":"event","level":1,"leveledUp":false,"menuSummary":"好感度 Lv.1 · 0\/60 XP（累计 0）","source":"companion","t":1797951110222,"totalXp":0,"xpInLevel":0,"xpNeeded":60}
+{"display":30,"event":"affection-closed","kind":"event","level":1,"t":1797951110224,"totalXp":0}
+{"display":30,"event":"window-destroyed","kind":"event","t":1797951110224}
+{"event":"cleanup-done","kind":"event","t":1797951110231,"windowsRemaining":0}

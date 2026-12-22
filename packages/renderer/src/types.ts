@@ -111,6 +111,12 @@ export interface HostState {
   occluded: boolean;
   battery: boolean;
   disabled: boolean;
+  /** Agent 连接器聚合状态（宿主 ConnectorHost → 角色映射） */
+  agentState?: string;
+  agentActiveCount?: number;
+  agentLabel?: string;
+  agentSummary?: string;
+  agentSeq?: number;
 }
 
 export interface ReadyInfo {

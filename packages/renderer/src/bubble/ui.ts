@@ -51,21 +51,23 @@ export class BubbleView {
     }
   }
 
-  show(text: string, options: BubbleOptions): void {
+  show(text: string, options: BubbleOptions, opts?: { variant?: 'agent'; durationMs?: number }): void {
     if (this.hideTimer) {
       window.clearTimeout(this.hideTimer);
       this.hideTimer = 0;
     }
     this.el.textContent = text;
+    this.el.classList.toggle('agent', opts?.variant === 'agent');
     this.el.classList.add('show');
     this.visible = true;
     this.position();
     // 强制一次布局后再定位（文本变化会改变宽高）
     this.position();
+    const duration = Math.max(600, Math.round(opts?.durationMs ?? options.durationMs));
     this.hideTimer = window.setTimeout(() => {
       this.hideTimer = 0;
       this.hide();
-    }, options.durationMs);
+    }, duration);
   }
 
   hide(): void {
