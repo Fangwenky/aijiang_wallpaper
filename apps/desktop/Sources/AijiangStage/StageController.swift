@@ -4,9 +4,14 @@ import ConnectorCore
 
 /// 舞台总控：每显示器窗口生命周期、状态机（待机/空闲/遮挡/锁屏/电池/暂停/停用）、
 /// 光标命中穿透、菜单栏与全局快捷键、显示器变化去抖、退出/停用清理。
+struct RejectedLocalPack {
+  let dir: String
+  let reason: String
+}
+
 final class StageController: NSObject, NSApplicationDelegate, NSMenuDelegate {
   let options: LaunchOptions
-  let configStore = ConfigStore()
+  let configStore: ConfigStore
   var userConfig: UserConfig
   let stats: StatsLogger
   let wallpaperMode: String
@@ -22,6 +27,8 @@ final class StageController: NSObject, NSApplicationDelegate, NSMenuDelegate {
   var localPackCache: CharacterPackCache?
   var packCacheDirs: [String: URL] = [:]
   var packCachePrepared = Set<String>()
+  var rejectedLocalPacks: [RejectedLocalPack] = []
+  var agentLastUpdateAt: Date?
 
   var stages: [CGDirectDisplayID: StageView] = [:]
   var stageOrder: [CGDirectDisplayID] = []
@@ -61,6 +68,7 @@ final class StageController: NSObject, NSApplicationDelegate, NSMenuDelegate {
   // 菜单栏 / 快捷键 / 通知
   var statusItem: NSStatusItem?
   var statusSummaryItem: NSMenuItem?
+  var statusDetailItem: NSMenuItem?
   var affectionSummaryItem: NSMenuItem?
   var affectionDetailItem: NSMenuItem?
   var affectionStatsItem: NSMenuItem?
@@ -74,6 +82,7 @@ final class StageController: NSObject, NSApplicationDelegate, NSMenuDelegate {
   // 迭代 3：Agent 连接器、设置窗口、配置生效值
   var connectorHost: ConnectorHost?
   var settingsController: SettingsWindowController?
+  var onboardingController: OnboardingWindowController?
   var agentAggregate = AggregatedAgentState()
   var agentSeq = 0
   var fpsSetting = 30
@@ -90,7 +99,15 @@ final class StageController: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
   init(options: LaunchOptions) {
     self.options = options
-    let loaded = configStore.load()
+    let store: ConfigStore
+    if let dir = options.configDir, !dir.isEmpty {
+      let url = URL(fileURLWithPath: (dir as NSString).expandingTildeInPath, isDirectory: true).standardizedFileURL
+      store = ConfigStore(dir: url)
+    } else {
+      store = ConfigStore()
+    }
+    self.configStore = store
+    let loaded = store.load()
     self.userConfig = loaded
     self.wallpaperMode = options.wallpaperMode == "overlay" ? "overlay" : "self-drawn"
     let requestedTheme = options.wallpaperTheme ?? loaded.wallpaperTheme
@@ -188,6 +205,26 @@ final class StageController: NSObject, NSApplicationDelegate, NSMenuDelegate {
         self?.runWallpaperSelfTest()
       }
     }
+    // 迭代 6：首次启动引导（可跳过、写入 ui-state.json、可在设置里重看）
+    if options.showOnboarding || options.onboardingSelfTest {
+      DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { [weak self] in self?.showOnboarding(force: true) }
+    } else if !options.noOnboarding && !options.settingsSelfTest && !options.wallpaperSelfTest && !options.menuSelfTest && !options.openSettings {
+      let store = UIStateStore(configStore: configStore)
+      if store.needsOnboarding {
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { [weak self] in
+          self?.showOnboarding(force: false)
+        }
+      }
+    }
+    if options.onboardingSelfTest {
+      DispatchQueue.main.asyncAfter(deadline: .now() + 1.6) { [weak self] in self?.runOnboardingSelfTest() }
+    }
+    if options.menuSelfTest {
+      DispatchQueue.main.asyncAfter(deadline: .now() + 1.8) { [weak self] in self?.runMenuSelfTest() }
+    }
+    if options.showMenu {
+      DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { [weak self] in self?.popupMenuForScreenshot() }
+    }
   }
 
   // MARK: - 迭代 3：配置生效值 / Agent 连接器
@@ -243,6 +280,7 @@ final class StageController: NSObject, NSApplicationDelegate, NSMenuDelegate {
     let visualChanged = prev.state != agg.state || prev.label != agg.label || prev.activeCount != agg.activeCount || prev.sessionCount != agg.sessionCount || prev.summary != agg.summary
     guard visualChanged else { return }
     agentSeq += 1
+    agentLastUpdateAt = Date()
     logEvent("agent-state", [
       "state": agg.state.rawValue,
       "activeCount": agg.activeCount,
@@ -436,13 +474,64 @@ final class StageController: NSObject, NSApplicationDelegate, NSMenuDelegate {
   private func discoverPacks() {
     let builtin = discoverBuiltinPacks()
     charactersDir = resolveCharactersDir()
+    rejectedLocalPacks.removeAll()
     let local = LocalCharacterPackScanner.scan(root: charactersDir!, log: { [weak self] event, fields in
+      self?.captureRejected(event: event, fields: fields)
       self?.logEvent(event, fields)
     })
     localPackCache = CharacterPackCache(root: resolveCharactersCacheDir(), maxEdge: options.packCacheEdge)
     packs = CharacterPackCatalog.merge(builtin: builtin, local: local, log: { [weak self] event, fields in
+      self?.captureRejected(event: event, fields: fields)
       self?.logEvent(event, fields)
     })
+  }
+
+  private func captureRejected(event: String, fields: [String: Any]) {
+    guard event == "character-pack-rejected" || event == "character-pack-skipped" else { return }
+    guard let dir = fields["dir"] as? String else { return }
+    let reason = (fields["reason"] as? String) ?? ""
+    if !rejectedLocalPacks.contains(where: { $0.dir == dir && $0.reason == reason }) {
+      rejectedLocalPacks.append(RejectedLocalPack(dir: dir, reason: reason))
+    }
+  }
+
+  /// 重新扫描本地角色包（免重启）；保留当前角色（若仍存在），否则回退默认角色。
+  func rescanCharacterPacks() {
+    let builtin = discoverBuiltinPacks()
+    if charactersDir == nil { charactersDir = resolveCharactersDir() }
+    rejectedLocalPacks.removeAll()
+    let local = LocalCharacterPackScanner.scan(root: charactersDir!, log: { [weak self] event, fields in
+      self?.captureRejected(event: event, fields: fields)
+      self?.logEvent(event, fields)
+    })
+    packCachePrepared.removeAll()
+    let prevID = activePack?.id
+    packs = CharacterPackCatalog.merge(builtin: builtin, local: local, log: { [weak self] event, fields in
+      self?.captureRejected(event: event, fields: fields)
+      self?.logEvent(event, fields)
+    })
+    if let prevID = prevID, let hit = packs.first(where: { $0.id == prevID }) {
+      activePack = hit
+    } else if let def = packs.first(where: { $0.id == "aijiang-original-default" }) ?? packs.first {
+      activePack = def
+      updateUserConfig { $0.characterPack = def.id }
+    }
+    logEvent("characters-rescanned", [
+      "charsDir": charactersDir?.path ?? "",
+      "accepted": packs.count,
+      "local": packs.filter { $0.source == "local" }.count,
+      "rejected": rejectedLocalPacks.count,
+      "active": activePack?.id ?? "",
+    ])
+    updateMenu()
+  }
+
+  /// 准备并返回用户本地角色包目录（目录 0700，不自动打开 Finder）。
+  func prepareCharactersDirectory() -> URL? {
+    let dir = charactersDir ?? resolveCharactersDir()
+    charactersDir = dir
+    let ok = LocalCharacterPackScanner.ensureDirectory(dir, log: { [weak self] event, fields in self?.logEvent(event, fields) })
+    return ok ? dir : nil
   }
 
   /// 角色包原始目录（本地包位于用户应用数据目录，内置包位于 stageDir/characters）。
@@ -982,6 +1071,8 @@ final class StageController: NSObject, NSApplicationDelegate, NSMenuDelegate {
     connectorHost = nil
     settingsController?.closeWindow()
     settingsController = nil
+    onboardingController?.close(skipped: false)
+    onboardingController = nil
     durationTimer?.invalidate()
     wallpaperSelftestTimer?.invalidate()
     wallpaperSelftestTimer = nil
@@ -1057,24 +1148,52 @@ final class StageController: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
     let menu = NSMenu()
     menu.autoenablesItems = false
-    let summary = NSMenuItem(title: "AI 酱壁纸 0.1.0", action: nil, keyEquivalent: "")
+
+    // 顶部两行：当前状态摘要（禁用项）
+    let summary = NSMenuItem(title: "AI 酱壁纸 · 正在运行", action: nil, keyEquivalent: "")
     summary.isEnabled = false
     menu.addItem(summary)
+    let summaryLine = NSMenuItem(title: "", action: nil, keyEquivalent: "")
+    summaryLine.isEnabled = false
+    menu.addItem(summaryLine)
+    menu.addItem(.separator())
 
     let settings = NSMenuItem(title: "设置…", action: #selector(openSettingsAction), keyEquivalent: ",")
     settings.keyEquivalentModifierMask = [.command]
     settings.target = self
     menu.addItem(settings)
     settingsItem = settings
+    menu.addItem(.separator())
 
-    // 好感度：菜单栏摘要 + 子菜单详情/重置入口
-    let affSummary = NSMenuItem(title: "好感度 Lv.1 · 0/60 XP", action: nil, keyEquivalent: "")
-    affSummary.isEnabled = false
-    menu.addItem(affSummary)
+    let pause = NSMenuItem(title: "暂停动画", action: #selector(togglePause), keyEquivalent: "p")
+    pause.keyEquivalentModifierMask = [.option, .command]
+    pause.target = self
+    menu.addItem(pause)
+
+    let disable = NSMenuItem(title: "停用壁纸（恢复原壁纸）", action: #selector(toggleDisabledAction), keyEquivalent: "d")
+    disable.keyEquivalentModifierMask = [.option, .command]
+    disable.target = self
+    menu.addItem(disable)
+    menu.addItem(.separator())
+
+    let themeItem = NSMenuItem(title: "壁纸主题", action: nil, keyEquivalent: "")
+    let themeSub = NSMenu()
+    themeSub.autoenablesItems = false
+    themeItem.submenu = themeSub
+    menu.addItem(themeItem)
+
+    let charItem = NSMenuItem(title: "角色", action: nil, keyEquivalent: "")
+    let sub = NSMenu()
+    sub.autoenablesItems = false
+    charItem.submenu = sub
+    menu.addItem(charItem)
+
     let affItem = NSMenuItem(title: "好感度", action: nil, keyEquivalent: "")
     let affSub = NSMenu()
     affSub.autoenablesItems = false
-    let affDetail = NSMenuItem(title: "Lv.1 · 经验 0/60", action: nil, keyEquivalent: "")
+    let affSummary = NSMenuItem(title: "好感度 Lv.1 · 0/60 XP", action: nil, keyEquivalent: "")
+    affSummary.isEnabled = false
+    let affDetail = NSMenuItem(title: "Lv.1 · 0/60 XP", action: nil, keyEquivalent: "")
     affDetail.isEnabled = false
     let affStats = NSMenuItem(title: "互动 0 次 · 陪伴 0 分钟", action: nil, keyEquivalent: "")
     affStats.isEnabled = false
@@ -1088,30 +1207,6 @@ final class StageController: NSObject, NSApplicationDelegate, NSMenuDelegate {
     menu.addItem(affItem)
     menu.addItem(.separator())
 
-    let pause = NSMenuItem(title: "暂停动画", action: #selector(togglePause), keyEquivalent: "p")
-    pause.keyEquivalentModifierMask = [.option, .command]
-    pause.target = self
-    menu.addItem(pause)
-
-    let disable = NSMenuItem(title: "停用角色（恢复本机原壁纸）", action: #selector(toggleDisabledAction), keyEquivalent: "d")
-    disable.keyEquivalentModifierMask = [.option, .command]
-    disable.target = self
-    menu.addItem(disable)
-
-    menu.addItem(.separator())
-    let charItem = NSMenuItem(title: "角色", action: nil, keyEquivalent: "")
-    let sub = NSMenu()
-    sub.autoenablesItems = false
-    charItem.submenu = sub
-    menu.addItem(charItem)
-
-    let themeItem = NSMenuItem(title: "壁纸主题", action: nil, keyEquivalent: "")
-    let themeSub = NSMenu()
-    themeSub.autoenablesItems = false
-    themeItem.submenu = themeSub
-    menu.addItem(themeItem)
-    menu.addItem(.separator())
-
     let quit = NSMenuItem(title: "退出 AI 酱", action: #selector(quitAction), keyEquivalent: "q")
     quit.keyEquivalentModifierMask = [.command]
     quit.target = self
@@ -1120,6 +1215,7 @@ final class StageController: NSObject, NSApplicationDelegate, NSMenuDelegate {
     item.menu = menu
     statusItem = item
     statusSummaryItem = summary
+    statusDetailItem = summaryLine
     affectionSummaryItem = affSummary
     affectionDetailItem = affDetail
     affectionStatsItem = affStats
@@ -1129,6 +1225,13 @@ final class StageController: NSObject, NSApplicationDelegate, NSMenuDelegate {
     characterMenu = sub
     themeMenu = themeSub
     updateMenu()
+  }
+
+  private func menuTitle(_ text: String, size: CGFloat, weight: NSFont.Weight, color: NSColor) -> NSAttributedString {
+    NSAttributedString(string: text, attributes: [
+      .font: NSFont.systemFont(ofSize: size, weight: weight),
+      .foregroundColor: color,
+    ])
   }
 
   private func setupHotKeys() {
@@ -1170,30 +1273,55 @@ final class StageController: NSObject, NSApplicationDelegate, NSMenuDelegate {
     let total = aff?.totalXP ?? 0
     let clicks = aff?.clicks ?? 0
     let companion = aff?.companionSeconds ?? 0
+    let shortName = activePack.map { CharacterPresentation.shortName(packID: $0.id, name: $0.name) } ?? "小酱"
+    let stateText = disabled ? "已停用" : (paused ? "已暂停" : "正在运行")
+
+    // 顶部两行状态摘要（人话，不显示版本号）
+    let line1 = "AI 酱壁纸 · \(stateText)"
+    statusSummaryItem?.title = line1
+    statusSummaryItem?.attributedTitle = menuTitle(line1, size: 13, weight: .semibold, color: .labelColor)
+    let agentText = agentAggregate.state.isActive ? " · Agent \(agentAggregate.label.isEmpty ? AgentPresentation.humanState(agentAggregate.state) : agentAggregate.label)" : ""
+    let line2: String
+    if disabled {
+      line2 = "桌面已恢复原壁纸 · 好感度 Lv.\(lvl)\(agentText)"
+    } else {
+      line2 = "\(activeTheme.name) · \(shortName) · 好感度 Lv.\(lvl)\(agentText)"
+    }
+    statusDetailItem?.title = line2
+    statusDetailItem?.attributedTitle = menuTitle(line2, size: 11.5, weight: .regular, color: .secondaryLabelColor)
+
     affectionSummaryItem?.title = "好感度 Lv.\(lvl) · \(xp)/\(need) XP（累计 \(total)）"
-    affectionDetailItem?.title = "Lv.\(lvl) · 经验 \(xp)/\(need) · 累计 \(total)"
+    affectionDetailItem?.title = "Lv.\(lvl) · \(xp)/\(need) XP · 还差 \(max(0, need - xp)) XP 升级"
     affectionStatsItem?.title = "互动 \(clicks) 次 · 陪伴 \(companion / 60) 分钟"
     resetAffectionItem?.isEnabled = true
-    let agentText = agentAggregate.state.isActive ? " · Agent \(agentAggregate.label.isEmpty ? agentAggregate.state.rawValue : agentAggregate.label)" : ""
-    statusSummaryItem?.title = disabled ? "AI 酱壁纸 · 已停用（桌面为原壁纸）" : "AI 酱壁纸 · \(activeTheme.name) · \(reasonLabel()) · \(targetFps) fps\(agentText)"
     settingsItem?.title = "设置…"
     pauseItem?.title = paused ? "继续动画" : "暂停动画"
     pauseItem?.state = paused ? .on : .off
     pauseItem?.isEnabled = !disabled
-    disableItem?.title = disabled ? "启用角色" : "停用角色（恢复本机原壁纸）"
+    disableItem?.title = disabled ? "启用壁纸" : "停用壁纸（恢复原壁纸）"
     disableItem?.state = disabled ? .on : .off
-    guard let sub = characterMenu else { return }
-    sub.removeAllItems()
-    var lastSource: String?
-    for pack in packs {
-      if let last = lastSource, last != pack.source { sub.addItem(.separator()) }
-      lastSource = pack.source
-      let mi = NSMenuItem(title: pack.name, action: #selector(selectCharacter(_:)), keyEquivalent: "")
-      mi.target = self
-      mi.representedObject = pack.id
-      mi.state = pack.id == activePack?.id ? .on : .off
-      mi.isEnabled = !disabled
-      sub.addItem(mi)
+    if let sub = characterMenu {
+      sub.removeAllItems()
+      var lastSource: String?
+      for pack in packs {
+        if let last = lastSource, last != pack.source { sub.addItem(.separator()) }
+        lastSource = pack.source
+        let short = CharacterPresentation.shortName(packID: pack.id, name: pack.name)
+        let mi = NSMenuItem(title: short, action: #selector(selectCharacter(_:)), keyEquivalent: "")
+        mi.target = self
+        mi.representedObject = pack.id
+        mi.state = pack.id == activePack?.id ? .on : .off
+        mi.isEnabled = !disabled
+        mi.toolTip = "\(pack.name)（\(pack.source == "local" ? "本地" : "内置")）"
+        sub.addItem(mi)
+      }
+      sub.addItem(.separator())
+      let openFolder = NSMenuItem(title: "打开角色文件夹…", action: #selector(openCharactersFolderAction), keyEquivalent: "")
+      openFolder.target = self
+      sub.addItem(openFolder)
+      let rescan = NSMenuItem(title: "重新扫描角色", action: #selector(rescanCharactersAction), keyEquivalent: "")
+      rescan.target = self
+      sub.addItem(rescan)
     }
     if let ts = themeMenu {
       ts.removeAllItems()
@@ -1207,6 +1335,115 @@ final class StageController: NSObject, NSApplicationDelegate, NSMenuDelegate {
       }
     }
     settingsController?.refreshLive()
+  }
+
+  @objc private func openCharactersFolderAction() {
+    guard let dir = prepareCharactersDirectory() else { return }
+    NSWorkspace.shared.open(dir)
+  }
+
+  @objc private func rescanCharactersAction() {
+    rescanCharacterPacks()
+    settingsController?.refresh()
+  }
+
+  // MARK: - 首次引导 / 菜单自检
+
+  func showOnboarding(force: Bool) {
+    let store = UIStateStore(configStore: configStore)
+    if !force && !store.needsOnboarding { return }
+    if onboardingController == nil {
+      onboardingController = OnboardingWindowController(controller: self)
+    }
+    let step = (options.showOnboarding || options.onboardingSelfTest) ? options.onboardingStep : 0
+    onboardingController?.show(startStep: step)
+    logEvent("onboarding-shown", [
+      "force": force,
+      "step": step,
+      "needsOnboarding": store.needsOnboarding,
+      "level": Int(onboardingController?.window.level.rawValue ?? -1),
+      "width": Int(onboardingController?.window.frame.width ?? 0),
+      "height": Int(onboardingController?.window.frame.height ?? 0),
+    ])
+  }
+
+  func finishOnboarding(skipped: Bool) {
+    let store = UIStateStore(configStore: configStore)
+    let ok = store.markOnboardingCompleted(skipped: skipped)
+    let st = store.load()
+    logEvent("onboarding-completed", [
+      "ok": ok,
+      "skipped": skipped,
+      "onboardingVersion": st.onboardingVersion ?? 0,
+      "file": store.fileURL.path,
+      "completedAt": st.completedAt ?? "",
+    ])
+    onboardingController?.close(skipped: skipped)
+    onboardingController = nil
+    settingsController?.refresh()
+  }
+
+  func runOnboardingSelfTest() {
+    guard let ob = onboardingController else {
+      logEvent("onboarding-selftest", ["ok": false, "reason": "onboarding-not-open"])
+      return
+    }
+    ob.runSelfTest()
+  }
+
+  func runMenuSelfTest() {
+    let summaryTitle = statusSummaryItem?.title ?? ""
+    let detailTitle = statusDetailItem?.title ?? ""
+    let shortName = activePack.map { CharacterPresentation.shortName(packID: $0.id, name: $0.name) } ?? ""
+    let summaryOK = summaryTitle == "AI 酱壁纸 · 正在运行" && detailTitle.contains(activeTheme.name) && detailTitle.contains(shortName) && detailTitle.contains("好感度 Lv.")
+    let settingsOK = settingsItem?.keyEquivalent == "," && (settingsItem?.keyEquivalentModifierMask.contains(.command) ?? false) && settingsItem?.action == #selector(openSettingsAction)
+    let pauseInitialOK = pauseItem?.title == "暂停动画" && pauseItem?.state == .off
+    let disableInitialOK = disableItem?.title == "停用壁纸（恢复原壁纸）" && disableItem?.state == .off
+    let pauseHotkeyOK = pauseItem?.keyEquivalent == "p" && (pauseItem?.keyEquivalentModifierMask.contains(.option) ?? false) && (pauseItem?.keyEquivalentModifierMask.contains(.command) ?? false)
+    let disableHotkeyOK = disableItem?.keyEquivalent == "d" && (disableItem?.keyEquivalentModifierMask.contains(.option) ?? false) && (disableItem?.keyEquivalentModifierMask.contains(.command) ?? false)
+    let themeMenuOK = (themeMenu?.items.count ?? 0) == WallpaperTheme.all.count && themeMenu?.items.contains(where: { $0.state == .on && ($0.representedObject as? String) == activeTheme.id }) == true
+    let charMenuOK = characterMenu?.items.contains(where: { ($0.representedObject as? String) == activePack?.id && $0.state == .on }) == true && characterMenu?.items.contains(where: { $0.title == "打开角色文件夹…" && $0.action != nil }) == true
+    let orderOK = (statusItem?.menu?.items.firstIndex(where: { $0.title == "设置…" }) ?? 99) < (statusItem?.menu?.items.firstIndex(where: { $0.title == "暂停动画" }) ?? -1)
+    togglePause()
+    let pausedOK = pauseItem?.title == "继续动画" && pauseItem?.state == .on && (statusSummaryItem?.title ?? "").contains("已暂停") && (statusItem?.menu?.items.first(where: { $0.title == "暂停动画" || $0.title == "继续动画" })?.title == "继续动画")
+    togglePause()
+    let resumedOK = pauseItem?.title == "暂停动画" && pauseItem?.state == .off && (statusSummaryItem?.title ?? "").contains("正在运行")
+    toggleDisabled()
+    let disabledOK = disableItem?.title == "启用壁纸" && disableItem?.state == .on && (statusSummaryItem?.title ?? "").contains("已停用") && stages.isEmpty && (statusDetailItem?.title ?? "").contains("桌面已恢复原壁纸")
+    toggleDisabled()
+    let enabledOK = disableItem?.title == "停用壁纸（恢复原壁纸）" && disableItem?.state == .off && !stages.isEmpty && (statusSummaryItem?.title ?? "").contains("正在运行")
+    let ok = summaryOK && settingsOK && pauseInitialOK && disableInitialOK && pauseHotkeyOK && disableHotkeyOK && themeMenuOK && charMenuOK && orderOK && pausedOK && resumedOK && disabledOK && enabledOK
+    logEvent("menu-selftest", [
+      "ok": ok,
+      "summary": summaryTitle, "detail": detailTitle,
+      "summaryOK": summaryOK, "settingsOK": settingsOK, "orderOK": orderOK,
+      "pauseInitialOK": pauseInitialOK, "disableInitialOK": disableInitialOK,
+      "pauseHotkeyOK": pauseHotkeyOK, "disableHotkeyOK": disableHotkeyOK,
+      "themeMenuOK": themeMenuOK, "charMenuOK": charMenuOK,
+      "pausedOK": pausedOK, "resumedOK": resumedOK, "disabledOK": disabledOK, "enabledOK": enabledOK,
+      "items": statusItem?.menu?.items.map { $0.title } ?? [],
+    ])
+  }
+
+  /// 菜单展开截图钩子：仅当虚拟显示器是当前主屏时才弹出菜单（避免在主屏弹窗）。
+  func popupMenuForScreenshot() {
+    guard let item = statusItem, let menu = item.menu, let button = item.button else { return }
+    let preferred = preferredWindowScreen()
+    let mainScreen = NSScreen.main
+    guard let p = preferred, let m = mainScreen, p == m else {
+      logEvent("menu-shot-skipped", [
+        "reason": "target-display-not-main",
+        "preferred": preferred?.frame.debugDescription ?? "",
+        "main": mainScreen?.frame.debugDescription ?? "",
+      ])
+      return
+    }
+    logEvent("menu-shown", ["items": menu.items.map { $0.title }])
+    let timer = Timer(timeInterval: 2.2, repeats: false) { _ in
+      menu.cancelTracking()
+    }
+    RunLoop.main.add(timer, forMode: .common)
+    menu.popUp(positioning: nil, at: NSPoint(x: 0, y: button.bounds.height + 4), in: button)
   }
 
   // MARK: - 气泡配置 / 台词覆盖 / 好感度
@@ -1418,11 +1655,26 @@ final class StageController: NSObject, NSApplicationDelegate, NSMenuDelegate {
     let affMenu = menu?.items.first(where: { $0.title == "好感度" })?.submenu
     let resetItem = affMenu?.items.first(where: { $0.title == "重置好感度…" })
     let resetWiringOK = resetItem?.action == #selector(resetAffectionAction) && resetItem?.target === self
+    let summaryOK = (statusSummaryItem?.title ?? "").hasPrefix("AI 酱壁纸 · ")
+    let detailOK = (statusDetailItem?.title ?? "").contains("好感度 Lv.")
+    let pauseHotkeyOK = pauseItem?.keyEquivalent == "p" && (pauseItem?.keyEquivalentModifierMask.contains(.option) ?? false) && (pauseItem?.keyEquivalentModifierMask.contains(.command) ?? false)
+    let disableHotkeyOK = disableItem?.keyEquivalent == "d" && (disableItem?.keyEquivalentModifierMask.contains(.option) ?? false) && (disableItem?.keyEquivalentModifierMask.contains(.command) ?? false)
+    let themeItemOK = menu?.items.contains(where: { $0.title == "壁纸主题" && $0.submenu != nil }) == true
+    let charItemOK = menu?.items.contains(where: { $0.title == "角色" && $0.submenu != nil }) == true
     logEvent("settings-selftest-menu", [
       "trayAvailable": statusItem != nil,
       "hasSettingsItem": settingsItem != nil,
       "settingsItemOK": settingsMenuOK,
       "resetItemOK": resetWiringOK,
+      "summaryOK": summaryOK,
+      "detailOK": detailOK,
+      "pauseHotkeyOK": pauseHotkeyOK,
+      "disableHotkeyOK": disableHotkeyOK,
+      "themeItemOK": themeItemOK,
+      "charItemOK": charItemOK,
+      "summary": statusSummaryItem?.title ?? "",
+      "detail": statusDetailItem?.title ?? "",
+      "ok": settingsMenuOK && resetWiringOK && summaryOK && detailOK && pauseHotkeyOK && disableHotkeyOK && themeItemOK && charItemOK,
     ])
     // 通过内部 action 分发模拟菜单点击「设置…」（等价菜单点击，不触碰 OS 输入）
     if let item = settingsItem, let action = item.action {

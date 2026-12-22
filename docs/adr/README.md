@@ -6,5 +6,9 @@
 | [0002](0002-shell-electron-vs-native-wkwebview.md) | 舞台外壳选型：Electron vs 原生 Swift 舞台进程 + WKWebView | Accepted（2026-12-22 已确认切换原生；渲染 spike 已完成） |
 | [0003](0003-renderer-backend-and-render-path.md) | 舞台渲染后端与渲染路径：默认 CSS 合成后端，PixiJS/Canvas2D 可选；原生命中掩码与本地只读 scheme | Accepted（2026-12-22，基于 v0.1 迭代 1 实测） |
 | [0004](0004-bubble-affection-video.md) | 气泡附着桌面层 DOM、台词包宿主注入、SQLite 好感度、原生 AVPlayerLayer 透明视频与性能口径 | Accepted（2026-12-22，基于 v0.1 迭代 2 实测） |
+| [0005](0005-agent-connector-settings.md) | Agent 连接器（AF_UNIX Socket + 状态文件兜底 + Claude Code hooks）与原生 AppKit 设置面板 | Accepted（2026-12-22，v0.1 迭代 3） |
+| [0006](0006-self-drawn-wallpaper-default.md) | 默认壁纸形态改为自绘壁纸层（整屏 Core Animation 主题背景 + WKWebView 同窗合成） | Accepted（2026-12-22，v0.1 迭代 4；取代 ADR-0001 决策 1/3） |
+| [0007](0007-local-character-packs.md) | 用户本地角色包目录、严格校验、合并优先级与显示规则 | Accepted（2026-12-22，v0.1 迭代 5） |
+| [0008](0008-settings-swiftui-night-glass.md) | 设置窗口/首次引导改为 SwiftUI 夜航玻璃风格；菜单栏重组、统一反馈与 UI 偏好独立存储 | Accepted（2026-12-23，v0.1 迭代 6） |
 
 格式：背景 → 决策 → 依据（实测）→ 后果 → 备选。

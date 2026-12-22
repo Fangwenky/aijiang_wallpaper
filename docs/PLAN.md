@@ -1,6 +1,6 @@
 # AI 酱壁纸引擎 · 项目规划
 
-> 状态：规划稿 v5（2026-12-22，v0.1 迭代 5 完成：支持用户在应用数据目录使用本地角色包并在设置/菜单可选；默认壁纸形态保持自绘壁纸层动态壁纸，[ADR-0006](adr/0006-self-drawn-wallpaper-default.md) / 本地角色包 [ADR-0007](adr/0007-local-character-packs.md)）。已记录用户拍板的决定（MIT、性能优先、桌面动态壁纸且停用/退出/崩溃还原本机原壁纸、安全验收项、仅 GitHub Releases 分发；2026-12-22 迭代 4 起默认形态为**自绘壁纸层动态壁纸**，旧「透明叠加」降为内部对照），详见第 8 节。
+> 状态：规划稿 v6（2026-12-23，v0.1 迭代 6 完成：按 [PRD 体验审视](product/prd-review.md) 与 [UI/UX 改版规范](design/ui-redesign.md) 重做设置窗口（SwiftUI 夜航玻璃 5 页）、首次引导（5 步）、菜单栏信息架构与统一反馈，应用版本 0.2.0-dev，[ADR-0008](adr/0008-settings-swiftui-night-glass.md)）。此前 v0.1 迭代 5 完成用户本地角色包 [ADR-0007](adr/0007-local-character-packs.md)；默认壁纸形态保持自绘壁纸层动态壁纸 [ADR-0006](adr/0006-self-drawn-wallpaper-default.md)。已记录用户拍板的决定（MIT、性能优先、桌面动态壁纸且停用/退出/崩溃还原本机原壁纸、安全验收项、仅 GitHub Releases 分发；2026-12-22 迭代 4 起默认形态为**自绘壁纸层动态壁纸**，旧「透明叠加」降为内部对照），详见第 8 节。
 > M0 技术预研已完成（2026-12-22）：实测报告 [docs/research/m0-macos-window.md](research/m0-macos-window.md)，ADR 见 [docs/adr/](adr/)。M0 结论：桌面层窗口策略通过；Electron 未满足性能硬预算（CPU 9.6%、内存 365 MB，空窗口下限 305 MB），原生 Swift + WKWebView 对比原型达标（CPU 7.75%、内存 122 MB）。
 > **外壳已确认切换原生 Swift 舞台进程 + WKWebView**（2026-12-22 用户答复「接受切换原生」，[ADR-0002](adr/0002-shell-electron-vs-native-wkwebview.md) Accepted）。渲染兼容性 spike 已完成（[docs/research/wkwebview-render-spike.md](research/wkwebview-render-spike.md)）：WebGL2 + PixiJS 可用、内存达标；透明视频定为原生 `AVPlayerLayer` + HEVC with alpha（页内 `<video>` 需手势、VP9 alpha 不支持）；**WebGL 呈现链路 CPU 约 11–13%，列为 v0.1 首要优化项**。
 > **v0.1 迭代 1 已完成（2026-12-22）**：原生 Swift 舞台宿主 + WKWebView 渲染层、原创占位角色包（分层 PNG 参数动画）、性能达标（默认 CSS 合成后端待机 30fps CPU 约 5.1%、内存 ~137–175 MB；PixiJS WebGL 12.2% / Canvas2D 8.26% 超预算 → [ADR-0003](adr/0003-renderer-backend-and-render-path.md) 改默认 CSS，未放宽预算），详见 [docs/research/v0.1-iter1-stage.md](research/v0.1-iter1-stage.md)。
@@ -434,6 +434,22 @@
 - 报告：[docs/research/v0.1-iter5-local-character-packs.md](research/v0.1-iter5-local-character-packs.md)；决策：[docs/adr/0007-local-character-packs.md](adr/0007-local-character-packs.md)。
 - 遗留：本地包透明视频层未用真实素材实测；10 分钟长测/真机主屏功耗未复测；设置面板暂无「重新扫描/导入」按钮（放包后重启生效）；缓存目录清理策略与按包手工布局微调留待后续。
 
+**v0.1 迭代 6 进展（2026-12-23，已完成 · 产品表达层 / 夜航玻璃）**
+
+- 完成「设置窗口 + 首次启动引导 + 菜单栏信息架构 + 统一反馈与可访问性」（[ADR-0008](adr/0008-settings-swiftui-night-glass.md)），应用版本升至 `0.2.0-dev`（StageInfo / Info.plist / 根 package.json）；**不动渲染层**（`packages/renderer` 无 diff，气泡/HUD/升级卡等渲染层改版留待后续）。
+- 设置窗口：SwiftUI 内嵌原 `NSWindow`（`NSHostingController` + `sizingOptions = []`；本机 CLT 缺 SwiftUIMacros，禁用 `@State`，状态放 `ObservableObject` 视图模型/hoverModel/AppKit 脉冲视图）；920×620 / 最小 820×560、普通 level 0、不置顶、标题「AI 酱 · 设置」；深色玻璃背景 + 设计 token（`DS`）+ 主题联动强调色（极光青/樱粉）；侧栏 5 页：
+  - 外观：16:10 实时预览、2 列主题卡（程序绘制缩略图 + 选中描边/勾选）、角色卡网格（多图层合成缩略图、内置/本地徽标、短名）、无本地包空态卡、被拒绝包中文原因折叠、高级折叠（渲染方式/待机流畅度/空闲暂停）。
+  - 陪伴：气泡开关/频率分段（少/适中/多）/显示时长滑杆/自定义折叠（即时校验）、台词来源文件名 + 选择/恢复默认/内联错误、好感度等级环/进度条/统计/重置确认。
+  - Agent 联动：人话状态卡（脉冲点 + 最近更新 + 降级 Banner）、5 状态图例、Claude Code 三步接入 + 命令框 + 复制命令、summary 开关、连接器详情折叠。
+  - 隐私与数据：三句结论卡、数据位置（打开目录）、完整说明折叠；关于：程序绘制图标、`StageInfo.version`、项目地址/许可证/素材说明、重新查看引导。
+- 首次引导：`OnboardingWindowController` 880×560 普通 level 0 窗口（可关闭不可缩放、居中、不置顶），5 步（欢迎/主题/角色与无本地包空态/Agent 提示/快捷键与停用还原），左侧复用实时预览、右上跳过、底部步骤点；完成或跳过写独立 `ui-state.json`（0700/0600，`onboardingVersion=1`，`config.json` schema v3 不变），二次启动不自动出现，设置/参数可重看。
+- 菜单栏重组：顶部两行摘要（运行中/已暂停/已停用；停用时「桌面已恢复原壁纸」；主题 · 角色短名 · 好感度 Lv.N[ · Agent]）；设置… ⌘, / 暂停动画·继续动画（⌥⌘P、带勾）/ 停用壁纸（恢复原壁纸）·启用壁纸（⌥⌘D、带勾）/ 壁纸主题 ▸ / 角色 ▸（内置本地分隔、短名、打开角色文件夹…、重新扫描角色）/ 好感度 ▸（详情/统计/重置好感度…）/ 退出 AI 酱 ⌘Q。
+- 统一反馈/可访问性/性能：窗口底部 Toast（高 34、2.4s 自动消失、同屏一条）；主题切换 300ms 交叉淡入（预览与壁纸背景）；切页/关闭停止预览动画；Reduce Motion（去位移/循环脉冲）、Reduce Transparency（玻璃底降级纯色）；无新增置顶窗口/常驻定时器。图片缩略图 `CharacterThumbnailLoader` 按 z 轴合成全部静态图层（修复内置占位角色只取顶层的问题）。
+- 验证（虚拟显示器 displayID 37，3200×2000@1x；不移动真实光标/不注入 OS 键鼠/不在主屏弹窗）：`--settings-selftest`（含 redesign/主题/角色/本地角色/渲染/帧率/气泡/台词/复制/重置/Toast 全部 ok，窗口 920×620 最小 820×560 level 0 断言通过）、`--onboarding-selftest`（完成/重开/跳过、0600/0700、version 1）、`--menu-selftest`（顺序/摘要/勾选/热键/子菜单）、`--wallpaper-selftest` 回归全 ok；截图（设置 5 页、空态、樱色强调色、引导 5 步与本地角色版、加高窗口长内容视图）存 `build/review-shots-ui/`（不进 git）；Swift 单测 **45 项 / 7 套件**（新增 `UIStateStoreTests` 5 + `SettingsLogicTests` 6），渲染层 typecheck + 31 项通过。未改渲染层，本轮未复测性能（设置预览停止已自检）。
+- 证据限制：虚拟显示器非 `NSScreen.main`，`--show-menu` 安全阀记 `menu-shot-skipped`，菜单栏弹出截图需真机主屏人工复核；折叠以下内容以临时加高窗口核对（调试钩子已移除）。
+- 报告：[docs/research/v0.1-iter6-ui-redesign.md](research/v0.1-iter6-ui-redesign.md)；决策：[docs/adr/0008-settings-swiftui-night-glass.md](adr/0008-settings-swiftui-night-glass.md)。
+- 遗留：渲染层气泡/HUD 设计未做；真机主屏菜单弹出目视复核、真实 Finder 打开与滚动/悬停手感留待人工；设置仅深色（P2 浅色适配）。
+
 ### v0.2
 
 - 活动与日程模块（待机活动、番茄钟、定时提醒、空闲感知）；
@@ -441,7 +457,7 @@
 - LLM 对话增强（用户自备 OpenAI 兼容接口 + Keychain 存 Key + 人设 prompt）；
 - 桌宠互动（点击、拖拽、喂食）与「置顶浮窗陪伴模式」；
 - 多显示器支持（每屏舞台、主屏/指定屏）；
-- 角色包导入/导出与角色包管理器雏形（v0.1 迭代 5 已完成本地角色包目录加载/校验/设置与菜单选择/大图预缩放缓存，[ADR-0007](adr/0007-local-character-packs.md)；导入导出 UI、重新扫描按钮与拖拽安装留待 v0.2）。
+- 角色包导入/导出与角色包管理器雏形（v0.1 迭代 5 已完成本地角色包目录加载/校验/设置与菜单选择/大图预缩放缓存，[ADR-0007](adr/0007-local-character-packs.md)；v0.1 迭代 6 已补「打开角色文件夹」「重新扫描角色」与空态/被拒绝包说明；导入导出 UI 与拖拽安装留待 v0.2）。
 
 ### v1.0
 
@@ -486,7 +502,7 @@ aijiang_wallpaper/
 └─ .gitignore
 ```
 
-> 当前仓库处于 v0.1 迭代 2 完成阶段：在迭代 1 基础上，`apps/desktop/` 新增 `Affection.swift`、`StageVideo.swift` 与 Swift Testing 单测 `Tests/AijiangStageTests/`；`packages/renderer/` 新增 `src/bubble/{dialogue,scheduler,ui}.ts` 与 `tests/bubble.test.ts`；`resources/characters/` 新增默认包 `dialogue.json` 与原创透明视频演示包 `aijiang-original-video-demo/`；`scripts/` 新增视频素材生成脚本 `generate-video-demo.swift/.sh`，`perf/measure.py` 纳入 `VTDecoderXPCService`；`docs/` 新增 `dialogue-pack-format.md`、`adr/0004-bubble-affection-video.md` 与 `research/v0.1-iter2-bubble-affection-video.md`。`packages/core/`、`apps/agent-cli/`、`packages/connector-protocol/`、`packages/modules/`、`packages/shared/` 等目录在后续迭代创建，不提前占位。**v0.1 迭代 4（2026-12-22）**：`apps/desktop/` 新增 `WallpaperTheme.swift`、`WallpaperBackgroundView.swift`、`WallpaperPreviewView.swift` 与单测 `WallpaperThemeTests.swift`，修改 `StageWindow/StageView/StageController/SettingsWindowController/ConfigStore/Options` 支持自绘壁纸层与主题；`docs/` 新增 `adr/0006-self-drawn-wallpaper-default.md` 与 `research/v0.1-iter4-self-drawn-wallpaper.md`。**v0.1 迭代 5（2026-12-22）**：`apps/desktop/` 新增 `LocalCharacterPacks.swift` 与单测 `LocalCharacterPacksTests.swift`，修改 `StageController/StageSchemeHandler/StageView/HitMaskBuilder/WallpaperPreviewView/SettingsWindowController/ConfigStore/Options` 支持本地角色包扫描/校验/只读映射/预缩放缓存/权限；`packages/renderer/` 修改 `layout.ts` 与 `tests/layout.test.ts`；`docs/` 新增 `adr/0007-local-character-packs.md`、`research/v0.1-iter5-local-character-packs.md` 及 `research/evidence/v01-iter5-*` 截图/性能证据。
+> 当前仓库处于 v0.1 迭代 2 完成阶段：在迭代 1 基础上，`apps/desktop/` 新增 `Affection.swift`、`StageVideo.swift` 与 Swift Testing 单测 `Tests/AijiangStageTests/`；`packages/renderer/` 新增 `src/bubble/{dialogue,scheduler,ui}.ts` 与 `tests/bubble.test.ts`；`resources/characters/` 新增默认包 `dialogue.json` 与原创透明视频演示包 `aijiang-original-video-demo/`；`scripts/` 新增视频素材生成脚本 `generate-video-demo.swift/.sh`，`perf/measure.py` 纳入 `VTDecoderXPCService`；`docs/` 新增 `dialogue-pack-format.md`、`adr/0004-bubble-affection-video.md` 与 `research/v0.1-iter2-bubble-affection-video.md`。`packages/core/`、`apps/agent-cli/`、`packages/connector-protocol/`、`packages/modules/`、`packages/shared/` 等目录在后续迭代创建，不提前占位。**v0.1 迭代 4（2026-12-22）**：`apps/desktop/` 新增 `WallpaperTheme.swift`、`WallpaperBackgroundView.swift`、`WallpaperPreviewView.swift` 与单测 `WallpaperThemeTests.swift`，修改 `StageWindow/StageView/StageController/SettingsWindowController/ConfigStore/Options` 支持自绘壁纸层与主题；`docs/` 新增 `adr/0006-self-drawn-wallpaper-default.md` 与 `research/v0.1-iter4-self-drawn-wallpaper.md`。**v0.1 迭代 5（2026-12-22）**：`apps/desktop/` 新增 `LocalCharacterPacks.swift` 与单测 `LocalCharacterPacksTests.swift`，修改 `StageController/StageSchemeHandler/StageView/HitMaskBuilder/WallpaperPreviewView/SettingsWindowController/ConfigStore/Options` 支持本地角色包扫描/校验/只读映射/预缩放缓存/权限；`packages/renderer/` 修改 `layout.ts` 与 `tests/layout.test.ts`；`docs/` 新增 `adr/0007-local-character-packs.md`、`research/v0.1-iter5-local-character-packs.md` 及 `research/evidence/v01-iter5-*` 截图/性能证据。**v0.1 迭代 6（2026-12-23，产品表达层）**：`apps/desktop/` 新增 `UIStateStore.swift`、`SettingsLogic.swift`、`DesignSystem.swift`、`CharacterThumbnailLoader.swift`、`SettingsViewModel.swift`、`SettingsRootView.swift`、`SettingsComponents.swift`、`SettingsPages.swift`、`OnboardingWindowController.swift`、`OnboardingView.swift` 与单测 `UIStateAndSettingsTests.swift`，重写 `SettingsWindowController.swift`，修改 `StageController/StageView/WallpaperPreviewView/Options/StageInfo`（菜单重组、引导调度、主题 300ms 交叉淡入、版本 0.2.0-dev）；`docs/` 新增 `adr/0008-settings-swiftui-night-glass.md` 与 `research/v0.1-iter6-ui-redesign.md`；渲染层无改动（截图存本地 `build/review-shots-ui/`，不进 git）。
 
 ### 6.2 开发约定
 

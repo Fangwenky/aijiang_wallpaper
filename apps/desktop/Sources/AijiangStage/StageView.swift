@@ -187,15 +187,28 @@ final class StageView: NSObject, WKScriptMessageHandler, WKNavigationDelegate, W
     guard wallpaperMode != "overlay" else { return }
     window.isOpaque = true
     window.backgroundColor = newTheme.baseNSColor
-    backgroundView?.destroy()
-    backgroundView = nil
+    let old = backgroundView
     let bg = WallpaperBackgroundView(frame: window.contentView?.bounds ?? screen.frame, theme: newTheme)
     bg.autoresizingMask = [.width, .height]
+    bg.alphaValue = 0
     if let content = window.contentView {
-      content.addSubview(bg, positioned: .below, relativeTo: nil)
+      content.addSubview(bg, positioned: .below, relativeTo: webView)
     }
     backgroundView = bg
     applyWallpaperPlayback(reason: backgroundReason, targetFps: backgroundFps)
+    let frozen = backgroundReason != "standby" || backgroundFps <= 0
+    if old == nil || frozen || NSWorkspace.shared.accessibilityDisplayShouldReduceMotion {
+      old?.destroy()
+      bg.alphaValue = 1
+    } else {
+      NSAnimationContext.runAnimationGroup({ ctx in
+        ctx.duration = 0.3
+        ctx.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
+        bg.animator().alphaValue = 1
+      }, completionHandler: {
+        old?.destroy()
+      })
+    }
   }
 
   /// 按可见性/功耗状态驱动背景动画：standby（>0fps）正常流动；battery 冻结为静态帧（只保留角色 15fps 局部活动）；

@@ -1,5 +1,6 @@
 import Cocoa
 import ImageIO
+import QuartzCore
 
 /// 设置窗口内的壁纸预览：实时动画主题背景 + 当前角色包分层 PNG 缩略合成。
 /// 大图走缩略解码（≤512px）避免把 4096 级原图整张解码进内存；本地角色包优先使用预缩放缓存。
@@ -14,10 +15,10 @@ final class WallpaperPreviewView: NSView {
   override init(frame frameRect: NSRect) {
     super.init(frame: frameRect)
     wantsLayer = true
-    layer?.cornerRadius = 10
+    layer?.cornerRadius = 20
     layer?.masksToBounds = true
     layer?.borderWidth = 1
-    layer?.borderColor = NSColor(calibratedWhite: 0, alpha: 0.14).cgColor
+    layer?.borderColor = NSColor(calibratedWhite: 1, alpha: 0.08).cgColor
   }
 
   required init?(coder: NSCoder) { fatalError("init(coder:) not implemented") }
@@ -32,11 +33,24 @@ final class WallpaperPreviewView: NSView {
     let packChanged = (pack?.id ?? "") != characterPackID || themeChanged
     themeID = theme.id
     if themeChanged {
-      background?.destroy()
+      let old = background
       let bg = WallpaperBackgroundView(frame: bounds, theme: theme)
       bg.autoresizingMask = [.width, .height]
       addSubview(bg)
       background = bg
+      if let old = old, !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion {
+        bg.alphaValue = 0
+        NSAnimationContext.runAnimationGroup({ ctx in
+          ctx.duration = 0.3
+          ctx.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
+          bg.animator().alphaValue = 1
+        }, completionHandler: {
+          old.destroy()
+        })
+      } else {
+        old?.destroy()
+        bg.alphaValue = 1
+      }
     }
     if packChanged {
       characterPackID = pack?.id ?? ""

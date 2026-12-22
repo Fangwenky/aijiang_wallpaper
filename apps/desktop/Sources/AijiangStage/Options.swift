@@ -56,6 +56,15 @@ struct LaunchOptions {
   var charactersDir: String?
   var charactersCacheDir: String?
   var packCacheEdge: Int = 1600
+  // 迭代 6：UI 改版（首次引导/设置页/菜单）测试钩子与独立配置目录
+  var configDir: String?
+  var noOnboarding = false
+  var showOnboarding = false
+  var onboardingSelfTest = false
+  var onboardingStep: Int = 0
+  var settingsPage: String?
+  var menuSelfTest = false
+  var showMenu = false
 
   static func parse(_ argv: [String]) -> LaunchOptions {
     var o = LaunchOptions()
@@ -131,6 +140,16 @@ struct LaunchOptions {
       case "agent-home": o.agentHome = takeValue(inline)
       case "open-settings": o.openSettings = true
       case "settings-selftest": o.settingsSelfTest = true
+      case "settings-selftest-redesign": o.settingsSelfTest = true
+      case "settings-page": o.settingsPage = takeValue(inline)
+      case "config-dir": o.configDir = takeValue(inline)
+      case "no-onboarding": o.noOnboarding = true
+      case "show-onboarding": o.showOnboarding = true
+      case "onboarding-selftest": o.onboardingSelfTest = true
+      case "onboarding-step":
+        if let v = takeValue(inline).flatMap(Int.init) { o.onboardingStep = max(0, min(4, v)) }
+      case "menu-selftest": o.menuSelfTest = true
+      case "show-menu": o.showMenu = true
       case "wallpaper-mode": o.wallpaperMode = (takeValue(inline) ?? "self-drawn").lowercased()
       case "wallpaper-theme": o.wallpaperTheme = takeValue(inline)
       case "wallpaper-selftest": o.wallpaperSelfTest = true

@@ -1,7 +1,7 @@
 {
   "name": "aijiang-wallpaper",
   "private": true,
-  "version": "0.1.0",
+  "version": "0.2.0-dev",
   "description": "AI 酱壁纸引擎 · monorepo（renderer / desktop stage）",
   "license": "MIT",
   "packageManager": "pnpm@12.21.0",
