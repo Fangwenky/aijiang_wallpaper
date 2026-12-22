@@ -18,3 +18,11 @@ release/
 *.aijiang-pack/
 resources/characters/*/
 !resources/characters/.gitkeep
+
+# M0 原型本地运行产物（stats/日志/截图/编译出的辅助工具）
+prototypes/**/artifacts/
+prototypes/**/docs_evidence_tmp/
+prototypes/**/tools/bin/
+# 编译出的原生对比原型二进制
+prototypes/**/m0-native
+

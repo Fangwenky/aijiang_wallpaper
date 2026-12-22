@@ -1,0 +1,21 @@
+{
+  "name": "aijiang-m0-electron",
+  "version": "0.0.0",
+  "private": true,
+  "description": "AI 酱壁纸引擎 M0 技术预研原型：macOS 桌面层透明窗口 / 置顶浮窗 / 自绘壁纸层",
+  "main": "dist/main.js",
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "setup": "node node_modules/electron/install.js",
+    "start": "npm run build && electron .",
+    "start:desktop": "npm run build && electron . --mode=desktop --stats=./artifacts/stats-desktop.jsonl",
+    "start:floating": "npm run build && electron . --mode=floating --stats=./artifacts/stats-floating.jsonl",
+    "start:wallpaper": "npm run build && electron . --mode=wallpaper --stats=./artifacts/stats-wallpaper.jsonl",
+    "smoke": "npm run build && node scripts/smoke.mjs"
+  },
+  "devDependencies": {
+    "electron": "45.8.2",
+    "typescript": "7.1.2",
+    "@types/node": "^24.0.0"
+  }
+}

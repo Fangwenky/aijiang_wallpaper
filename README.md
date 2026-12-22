@@ -2,8 +2,10 @@
 
 把主流大模型的拟人化「AI 娘」放到电脑桌面上，做成活的动态壁纸：她会在桌面上活动、偶尔说说话、和你培养好感度，还能在你用本机 Agent 工具干活时，直接在壁纸上展示工作状态。
 
-> **当前状态：M0 技术预研（In Progress）**
-> 已记录用户拍板的五项决定（MIT、性能优先、桌面动态壁纸且停用/退出还原本机原壁纸、安全验收项、仅 GitHub Releases 分发）。M0 原型在 `prototypes/m0-electron/`，实测报告见 [docs/research/m0-macos-window.md](docs/research/m0-macos-window.md)，窗口策略与外壳选型见 [docs/adr/](docs/adr/)。功能实现尚未开始，规划见 [docs/PLAN.md](docs/PLAN.md)。
+> **当前状态：M0 技术预研已完成（2026-12-22），待确认外壳选型**
+> 已记录用户拍板的五项决定（MIT、性能优先、桌面动态壁纸且停用/退出还原本机原壁纸、安全验收项、仅 GitHub Releases 分发）。
+> M0 实测（macOS 27 arm64）：桌面层透明窗口策略通过——角色位于系统壁纸之上、桌面图标之下，停用/退出/崩溃后桌面与基线逐像素一致且系统壁纸设置未变。性能：Electron 45 待机 30fps CPU 9.60%、内存 365 MB（空窗口下限 305 MB），**未满足** 8% / 300 MB 硬预算；同渲染页的原生 Swift + WKWebView 原型 CPU 7.75%、内存 122 MB，**满足**预算 → [ADR-0002](docs/adr/0002-shell-electron-vs-native-wkwebview.md) 推荐切换外壳（Proposed，待确认）。
+> 原型在 `prototypes/m0-electron/` 与 `prototypes/m0-native-wkwebview/`；实测报告见 [docs/research/m0-macos-window.md](docs/research/m0-macos-window.md)，决策见 [docs/adr/](docs/adr/)，规划见 [docs/PLAN.md](docs/PLAN.md)。功能实现尚未开始。
 
 ## 这是什么
 
@@ -34,14 +36,14 @@
 
 | 阶段 | 目标 |
 | --- | --- |
-| M0 技术预研 | 验证 macOS 桌面层窗口、交互命中、多显示器与全屏/Stage Manager 行为、性能基线、停用/退出/崩溃后原壁纸恢复，并据实测锁定窗口策略与外壳 |
+| M0 技术预研 ✅ | 已完成：桌面层窗口/穿透命中/多显示器/全屏/Mission Control 实测通过；原壁纸恢复（停用/退出/崩溃）逐像素验证通过；性能未达标的 Electron 与达标原生 WKWebView 原型已对比 → 窗口策略 ADR-0001 已定，外壳切换 ADR-0002 待确认；Stage Manager、真实锁屏/睡眠唤醒待人工补测 |
 | v0.1 MVP | macOS 单角色：角色舞台 + 本地气泡 + 基础好感度 + Claude Code Hook / 通用 CLI 状态展示 + 设置面板与菜单栏（含暂停/停用开关） |
 | v0.2 | 活动与日程、更多 Agent 连接器、LLM 对话、桌宠互动、置顶浮窗陪伴模式、多显示器 |
 | v1.0 | GitHub Releases + DMG 签名公证分发、角色包管理、模块 SDK、可选 Live2D 适配器、多角色 |
 
 ## 技术路线（初步结论，以 M0 实测为准）
 
-- **客户端外壳**：Electron + TypeScript（渲染一致性优先）；性能为硬约束，若 M0 实测明显不达标则按报告切换 Tauri 2 或原生舞台进程 + Web 渲染（见 ADR）
+- **客户端外壳**：M0 实测 Electron 未满足性能硬预算（CPU 9.6%、内存 365 MB，空窗口下限 305 MB）；同渲染页的原生 Swift 舞台进程 + WKWebView 达标（CPU 7.75%、内存 122 MB）。**推荐切换为原生 Swift 舞台进程 + WKWebView 渲染（[ADR-0002](docs/adr/0002-shell-electron-vs-native-wkwebview.md)，待确认）**；Web 渲染层（TS/PixiJS/角色包）保留，Electron 原型作对照与回退
 - **角色渲染**：PixiJS + 自研开放角色包格式（分层 PNG / 序列帧 / WebM 透明视频），Live2D / Spine 作为不内置的可选适配器（v1.0，按建议执行，用户未单独答复优先级）
 - **Agent 接入**：本地 CLI + Unix Socket（0600）+ MCP Server + 各工具 Hook/Notify 适配器；不开放网络端口
 - **平台顺序**：macOS（arm64）优先，Windows 在 v1.0 之后评估
@@ -51,7 +53,9 @@
 
 - [项目规划（docs/PLAN.md）](docs/PLAN.md)：产品定位、平台可行性、技术选型与架构、模块清单、里程碑、目录结构、风险与合规、已定事项
 - [M0 技术预研报告（docs/research/m0-macos-window.md）](docs/research/m0-macos-window.md)：macOS 27 上的窗口层级、穿透/命中、多显示器、全屏/Stage Manager、睡眠唤醒与性能实测
-- [架构决策记录（docs/adr/）](docs/adr/)：窗口策略与外壳选型等 ADR
+- [架构决策记录（docs/adr/）](docs/adr/)：[ADR-0001 窗口策略](docs/adr/0001-macos-window-strategy.md)、[ADR-0002 外壳选型](docs/adr/0002-shell-electron-vs-native-wkwebview.md)
+- [M0 实测数据汇总（JSON）](docs/research/evidence/m0-metrics-summary.json) 与 [证据截图](docs/research/evidence/)
+- 原型：[Electron 原型说明](prototypes/m0-electron/README.md)、[原生 WKWebView 对比原型说明](prototypes/m0-native-wkwebview/README.md)
 
 ## 素材与合规声明
 

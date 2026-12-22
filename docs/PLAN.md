@@ -1,6 +1,7 @@
 # AI 酱壁纸引擎 · 项目规划
 
 > 状态：规划稿 v2（2026-12-22）。已记录用户拍板的五项决定（MIT、性能优先、桌面动态壁纸且停用/退出还原本机原壁纸、安全验收项、仅 GitHub Releases 分发），详见第 8 节。
+> M0 技术预研已完成（2026-12-22）：实测报告 [docs/research/m0-macos-window.md](research/m0-macos-window.md)，ADR 见 [docs/adr/](adr/)。M0 结论：桌面层窗口策略通过；Electron 未满足性能硬预算（CPU 9.6%、内存 365 MB，空窗口下限 305 MB），原生 Swift + WKWebView 对比原型达标（CPU 7.75%、内存 122 MB）→ ADR-0002 推荐切换外壳（Proposed，待用户确认）。
 > 目标平台：macOS（arm64，开发机 macOS 27）
 > 仓库：https://github.com/Fangwenky/aijiang_wallpaper
 
@@ -155,7 +156,9 @@
 | 包体与内存 | 较大（Chromium 运行时） | 更小 |
 | 生态与排错 | 最成熟，桌面宠物/透明悬浮窗案例多 | 较新，桌面宠物案例也有但少 |
 
-**结论：MVP 选 Electron + TypeScript，但外壳选择以 M0 实测数据为条件**（用户已确认性能为硬约束）。核心理由是「动态角色渲染 + 透明窗口 + 快速迭代」比包体大小更重要；内存/耗电先通过渲染策略与可见性降频控制。M0 必须在 macOS 27 上实测 Electron 透明桌面层窗口的 CPU/GPU/内存/耗电，与 2.2 的硬性预算逐项对比：达标则锁定 Electron；明显不达标则 M0 报告必须附带 Tauri 2 或「原生 Swift 舞台进程 + Web 渲染」的对比原型数据与切换建议，并记录 ADR（见 `docs/adr/`）。
+**M0 实测结论（2026-12-22）：Electron 45 未满足性能硬预算**（30fps 待机 CPU 9.60% > 8%、内存 365 MB > 300 MB；空透明窗口下限即 305 MB），同渲染页的原生 Swift + WKWebView 原型达标（CPU 7.75%、内存 122 MB、29.9fps）。**ADR-0002 推荐切换舞台外壳为原生 Swift 舞台进程 + WKWebView 渲染（Proposed，待用户确认）**；若用户选择保留 Electron，需显式放宽内存预算。详见 `docs/adr/0002-shell-electron-vs-native-wkwebview.md` 与 `docs/research/m0-macos-window.md`。
+
+**原规划结论：MVP 选 Electron + TypeScript，但外壳选择以 M0 实测数据为条件**（用户已确认性能为硬约束）。核心理由是「动态角色渲染 + 透明窗口 + 快速迭代」比包体大小更重要；内存/耗电先通过渲染策略与可见性降频控制。M0 必须在 macOS 27 上实测 Electron 透明桌面层窗口的 CPU/GPU/内存/耗电，与 2.2 的硬性预算逐项对比：达标则锁定 Electron；明显不达标则 M0 报告必须附带 Tauri 2 或「原生 Swift 舞台进程 + Web 渲染」的对比原型数据与切换建议，并记录 ADR（见 `docs/adr/`）。
 
 ### 3.2 角色渲染与动画格式
 
@@ -328,6 +331,13 @@
   8. **原壁纸恢复**：停用、正常退出、崩溃（`kill -9`）后桌面仍为本机原壁纸，系统壁纸设置与壁纸文件未被修改。
 - 退出条件：选定默认窗口策略并记录 ADR；性能基线满足预算，或给出 Tauri 2 / 原生舞台进程 + Web 渲染的对比原型数据与切换建议；原壁纸恢复全部路径验证通过。
 
+**M0 结果（2026-12-22，macOS 27 arm64，详见 `docs/research/m0-macos-window.md`）**
+
+- 窗口策略（ADR-0001，Accepted）：桌面层透明窗口可行（Electron `type:'desktop'` 层级 -2147483624，在系统壁纸之上、Finder 桌面图标 -2147483603 之下）；图标与普通窗口在角色之上；全屏应用中桌面层不可见且自动暂停；置顶浮窗（层级 3）可在全屏应用之上显示；多显示器（虚拟屏 3200×2000@1x）建窗/移除正常；Mission Control 保持显示；Stage Manager、真实锁屏/睡眠唤醒、显示桌面未实测（列入剩余项）。
+- 原壁纸恢复：停用、正常退出、`kill -9` 后截图与基线逐像素一致，壁纸 Store 文件 md5 未变；残留窗口 0、进程 0。
+- 性能（外部 cputime / RSS 口径）：Electron 30fps CPU 9.60%、内存 365 MB（空窗口 305 MB）；空闲 1fps 0.98%、模拟锁屏 0.38%、全屏遮挡 0.06%；原生 Swift+WKWebView 30fps CPU 7.75%、内存 122 MB → **推荐切换外壳（ADR-0002，待用户确认）**。
+- 剩余待人工补测：真实锁屏/合盖睡眠唤醒、Stage Manager、显示桌面、真实鼠标点击、物理外接屏、GPU 隔离占用与电池功耗；WKWebView 的 WebGL/透明视频/Live2D 兼容性 spike。
+
 ### v0.1 MVP（M0 之后，预计 3–4 个迭代）
 
 **目标：macOS 上开箱可用、能感知 Claude Code 工作状态、有一个可养成角色的最小闭环。**
@@ -383,8 +393,11 @@ aijiang_wallpaper/
 │  ├─ PLAN.md                 # 本规划文档
 │  ├─ adr/                    # 架构决策记录（M0 窗口策略、外壳选型等）
 │  └─ research/               # M0 测试矩阵与调研报告
+├─ prototypes/                # M0 预研原型（不属于产品代码）
+│  ├─ m0-electron/            # Electron 桌面层/浮窗/自绘壁纸原型 + 测量工具
+│  └─ m0-native-wkwebview/    # 原生 Swift + WKWebView 对比原型
 ├─ apps/
-│  ├─ desktop/                # Electron 主进程、preload、设置面板、舞台页
+│  ├─ desktop/                # 桌面外壳（Electron 或原生 Swift 舞台进程，待 ADR-0002 确认）
 │  └─ agent-cli/              # aijiang-agent：emit / mcp / 状态文件工具
 ├─ packages/
 │  ├─ core/                   # 内核：事件总线、状态机、调度、模块契约
@@ -400,7 +413,7 @@ aijiang_wallpaper/
 └─ .gitignore
 ```
 
-> 当前仓库处于 M0 技术预研阶段：除 `README.md`、`docs/PLAN.md`、`LICENSE` 与 `.gitignore` 外，已加入 M0 原型 `prototypes/m0-electron/` 与调研/ADR 文档；正式实现目录在 M0 结论落地后按需创建，避免空目录占位。
+> 当前仓库处于 M0 完成、待外壳确认阶段：仓库包含 `README.md`、`docs/PLAN.md`、`LICENSE`、`.gitignore`、M0 原型 `prototypes/m0-electron/` 与 `prototypes/m0-native-wkwebview/`、`docs/research/`（报告与证据）与 `docs/adr/`；正式实现目录待 ADR-0002 确认后按需创建，避免空目录占位。
 
 ### 6.2 开发约定
 

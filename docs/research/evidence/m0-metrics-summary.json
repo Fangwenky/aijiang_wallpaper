@@ -1,0 +1,314 @@
+{
+  "electron_floating_30fps_120s": {
+    "samples": 25,
+    "appMetricCpuMean": 0.641,
+    "memMeanMB": 364.9,
+    "memMinMB": 357.2,
+    "memMaxMB": 369.7,
+    "fpsMean": 28.3,
+    "fpsMin": 27,
+    "fpsMax": 29,
+    "targetFps": [
+      30
+    ],
+    "perProcessMemLast": [
+      [
+        "Browser",
+        147.2
+      ],
+      [
+        "GPU",
+        70.5
+      ],
+      [
+        "Utility",
+        42.4
+      ],
+      [
+        "Tab",
+        108
+      ]
+    ],
+    "extCpuMean": 9.6,
+    "extCpuMax": 10.49,
+    "extRssMeanMB": 365.0,
+    "perProcessCpuLast": [
+      [
+        "Electron",
+        0.66,
+        134.9
+      ],
+      [
+        "Electron Helper",
+        5.24,
+        68.2
+      ],
+      [
+        "Electron Helper",
+        0.0,
+        40.6
+      ],
+      [
+        "Electron Helper (Renderer)",
+        4.59,
+        105.3
+      ]
+    ]
+  },
+  "electron_floating_30fps_nohit_60s": {
+    "samples": 13,
+    "appMetricCpuMean": 0.572,
+    "memMeanMB": 351.7,
+    "memMinMB": 344.2,
+    "memMaxMB": 381.1,
+    "fpsMean": 28.2,
+    "fpsMin": 27,
+    "fpsMax": 29,
+    "targetFps": [
+      30
+    ],
+    "perProcessMemLast": [
+      [
+        "Browser",
+        149.6
+      ],
+      [
+        "GPU",
+        70.4
+      ],
+      [
+        "Utility",
+        42.3
+      ],
+      [
+        "Tab",
+        91.8
+      ]
+    ],
+    "extCpuMean": 8.55,
+    "extCpuMax": 8.91,
+    "extRssMeanMB": 348.2,
+    "perProcessCpuLast": [
+      [
+        "Electron",
+        0.2,
+        149.6
+      ],
+      [
+        "Electron Helper",
+        4.75,
+        70.4
+      ],
+      [
+        "Electron Helper",
+        0.0,
+        42.3
+      ],
+      [
+        "Electron Helper (Renderer)",
+        3.56,
+        91.8
+      ]
+    ]
+  },
+  "electron_floating_battery_sim_15fps_40s": {
+    "samples": 9,
+    "appMetricCpuMean": 0.503,
+    "memMeanMB": 354.7,
+    "memMinMB": 351.2,
+    "memMaxMB": 358.4,
+    "fpsMean": 14.6,
+    "fpsMin": 14,
+    "fpsMax": 15,
+    "targetFps": [
+      15
+    ],
+    "perProcessMemLast": [
+      [
+        "Browser",
+        146.1
+      ],
+      [
+        "GPU",
+        69.2
+      ],
+      [
+        "Utility",
+        41.5
+      ],
+      [
+        "Tab",
+        97.5
+      ]
+    ],
+    "extCpuMean": 7.59,
+    "extCpuMax": 7.88,
+    "extRssMeanMB": 355.1,
+    "perProcessCpuLast": [
+      [
+        "Electron",
+        0.66,
+        146.8
+      ],
+      [
+        "Electron Helper",
+        3.61,
+        69.2
+      ],
+      [
+        "Electron Helper",
+        0.0,
+        41.6
+      ],
+      [
+        "Electron Helper (Renderer)",
+        3.28,
+        98.0
+      ]
+    ]
+  },
+  "native_wkwebview_floating_30fps_90s": {
+    "samples": 28,
+    "fpsMean": 29.9,
+    "fpsMin": 0,
+    "fpsMax": 31,
+    "windowVisible": [
+      true
+    ],
+    "windowFrame": [
+      "{{0, 0}, {1512, 982}}"
+    ],
+    "extCpuMean": 7.75,
+    "extCpuMax": 8.2,
+    "extRssMeanMB": 122.3,
+    "extRssMinMB": 120.9,
+    "extRssMaxMB": 124.2,
+    "perProcessLast": [
+      [
+        "m0-native",
+        1.96,
+        60.0
+      ],
+      [
+        "com.apple.WebKit.GPU",
+        3.27,
+        22.7
+      ],
+      [
+        "com.apple.WebKit.WebContent",
+        2.29,
+        26.9
+      ],
+      [
+        "com.apple.WebKit.Networking",
+        0.0,
+        12.4
+      ]
+    ]
+  },
+  "electron_states_idle_lock": {
+    "idleSec": 12,
+    "idleTargetFps": 1,
+    "idleFpsSamples": [
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      0,
+      1,
+      1,
+      1,
+      1,
+      1
+    ],
+    "idleExtCpuMean": 0.98,
+    "lockedExtCpuMean": 0.38,
+    "afterUnlockExtCpuMean": 1.02,
+    "lockedTargetFps": 0,
+    "memMeanMB": 346.4
+  },
+  "electron_desktop_occluded_by_fullscreen": {
+    "occludedSamples": 4,
+    "occludedFps": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "occludedAppMetricCpuMean": 0.06,
+    "occludedMemMeanMB": 336.6
+  },
+  "electron_desktop_visible_short_sample": {
+    "source": "stats-desktop-small.jsonl (30fps visible desktop layer before user apps covered desktop)",
+    "appMetricCpuMean": 0.65,
+    "memMB": 393.3,
+    "fps": 30
+  },
+  "electron_empty_transparent_window": {
+    "note": "manual ps sample, tools/minimal-app.js, 15s after launch",
+    "rssTotalMB": 305.3,
+    "breakdownMB": {
+      "browser": 135.3,
+      "gpu": 60.6,
+      "utility": 40.8,
+      "renderer": 68.6
+    }
+  },
+  "restore_pixel_diff": {
+    "region": "screenshot px x=1920 y=220 w=600 h=1500 (area containing character at default layout)",
+    "baselineStability": {
+      "meanAbsDiff": 0.0,
+      "changedFrac": 0.0
+    },
+    "characterEnabled": {
+      "meanAbsDiff": 38.781,
+      "changedFrac": 0.4643,
+      "maxDiff": 251
+    },
+    "afterNormalQuit": {
+      "meanAbsDiff": 0.0,
+      "changedFrac": 0.0,
+      "maxDiff": 0
+    },
+    "afterDisable": {
+      "meanAbsDiff": 0.0,
+      "changedFrac": 0.0,
+      "maxDiff": 0
+    },
+    "afterReenable": {
+      "meanAbsDiff": 38.452,
+      "changedFrac": 0.4632,
+      "maxDiff": 251
+    },
+    "afterKill9": {
+      "meanAbsDiff": 0.0,
+      "changedFrac": 0.0,
+      "maxDiff": 0
+    },
+    "windowsLeft": {
+      "quit": 0,
+      "disable": 0,
+      "kill9": 0
+    },
+    "processesLeft": {
+      "quit": 0,
+      "disable": 0,
+      "kill9": 0
+    },
+    "wallpaperStoreIndexPlistMd5BeforeAndAfter": "35af534bdf21ea2bd40ed4800ed77dc3"
+  },
+  "window_layers_cgwindowlist": {
+    "system": {
+      "Display Backstop": -2147483626,
+      "Wallpaper Offscreen Window": -2147483625,
+      "WindowManager Wallpaper / Electron desktop window": -2147483624,
+      "Finder desktop (icons)": -2147483603,
+      "Window Server underbelly": -2147483602,
+      "Menubar": 24,
+      "Dock": 20,
+      "floating Electron window (floating level)": 3
+    }
+  }
+}
