@@ -13,5 +13,6 @@
 | [0009](0009-wallpaper-visual-night-glass.md) | 壁纸渲染层视觉升级：深色玻璃气泡、Agent 状态 HUD、升级卡与点击反馈、主题强调色联动（含性能数据与降级路径） | Accepted（2026-12-23，v0.1 迭代 7） |
 | [0010](0010-schedule-activities.md) | 活动与日程：待机活动、番茄钟、定时提醒、空闲休息与系统通知（配置 schema v4、设置「日程」页、渲染层容器动画与性能数据） | Accepted（2026-12-23，v0.2 迭代 8） |
 | [0011](0011-codex-notify-mcp-server.md) | Codex notify 适配器与 stdio MCP Server（白名单载荷解析、配置生成预览/确认/冲突保护、JSON-RPC 2.0 工具、共享事件分发、通用状态文件与设置 Agent 联动页） | Accepted（2026-12-23，v0.2 迭代 9） |
+| [0012](0012-llm-chat-enhancement.md) | 可选 LLM 对话增强（OpenAI 兼容端点、Keychain 存 Key、宿主代发请求与本地回退、单飞/冷却/退避/限流、config schema v5、设置「陪伴」页 AI 对话卡片） | Accepted（2026-12-23，v0.2 迭代 10） |
 
 格式：背景 → 决策 → 依据（实测）→ 后果 → 备选。
