@@ -83,7 +83,7 @@ $AG hooks claude-code            # 查看可复制的 hooks JSON
 3. 设置窗口「角色与外观 → 角色包」下拉或菜单栏「AI」图标 →「角色」子菜单中即可选到本地角色（内置角色在前、本地角色在后，中间有分隔线）；选择会持久化到 `config.json` 的 `characterPack`。默认仍是原创占位角色 `aijiang-original-default`。
 4. 本地包需通过严格校验：字段范围（canvas 64–4096、anchor 0–1、layers/motions 等与渲染层 `validateCharacterPack` 一致）、素材只能是包内相对路径的 PNG/WebP（拒绝绝对路径、`..`、URL、符号链接）、图片真实类型为 PNG/WebP、尺寸 ≤8192 且宽高比与 canvas 误差 ≤3%；同名时本地覆盖内置，但内置默认 id `aijiang-original-default` 受保护不可覆盖。
 5. 大图（长边 >1600px）会在启动/切换时自动预缩放到 `~/Library/Application Support/Aijiang/cache/characters/<pack-id>/`（不修改原包；指纹变化自动重建）；也可用 `--characters-dir <dir>`、`--pack-cache-edge <px>` 调整。
-6. **版权提醒**：仓库只内置项目原创角色包（CC0-1.0）；第三方/同人角色包仅供你本地使用，版权归原作者/官方所有，请勿提交进仓库或公开分发。当前仓库与本机数据目录中已安装的审核素材情况见 [迭代 5 报告](docs/research/v0.1-iter5-local-character-packs.md)。
+6. **版权提醒**：仓库只内置项目原创角色包（CC0-1.0）；第三方/同人角色包仅供你本地使用，版权归原作者/官方所有，请勿提交进仓库或公开分发。当前仓库与本机数据目录中已安装的审核素材情况见 [迭代 5 报告](docs/research/v0.1-iter5-local-character-packs.md)；角色形象来源、作者、许可与署名见 [角色形象来源与许可](docs/character-sources.md)。
 
 ## 这是什么
 
@@ -148,7 +148,7 @@ $AG hooks claude-code            # 查看可复制的 hooks JSON
 ## 素材与合规声明
 
 - 本项目**不内置任何受版权保护的模型形象、同人素材、字体或音频**；仓库内置角色包只有项目原创占位角色与原创视频演示包，M0 原型中的占位角色也是程序绘制的原创简单形象。用户审核选定的同人/第三方角色包**只存放在本机** `~/Library/Application Support/Aijiang/characters/`，不进公开仓库、不随安装包分发（版权归原作者/官方所有）。
-- 角色包素材由用户自备，或使用明确可授权的资源；角色包与引擎本体分离分发。`docs/research/evidence/v01-iter5-*.jpg` 为本地验收截图证据（非素材原文件），其中角色形象版权仍归原作者所有。
+- 角色包素材由用户自备，或使用明确可授权的资源；角色包与引擎本体分离分发。`docs/research/evidence/v01-iter5-*.jpg` 为本地验收截图证据（非素材原文件），其中角色形象版权仍归原作者所有。当前本机已安装的干净角色包（11 个）的来源仓库、作者、许可与署名逐项记录在 [docs/character-sources.md](docs/character-sources.md)（纯文字，不含图片、不随仓库分发）。
 - 涉及第三方模型品牌、Live2D / Spine 等技术与素材授权时，遵守相应许可协议，详见规划文档「风险与合规」章节。
 - 应用不修改系统壁纸设置、不替换或写入壁纸文件；停用、退出或崩溃后桌面恢复为本机原壁纸。壁纸动态背景主题（极光星夜 / 樱色晨曦）由程序原创绘制，不含任何第三方图片/视频素材。
 - 默认无遥测、无网络请求、最小采集；所有用户数据仅本地存储。
