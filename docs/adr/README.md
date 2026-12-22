@@ -11,5 +11,6 @@
 | [0007](0007-local-character-packs.md) | 用户本地角色包目录、严格校验、合并优先级与显示规则 | Accepted（2026-12-22，v0.1 迭代 5） |
 | [0008](0008-settings-swiftui-night-glass.md) | 设置窗口/首次引导改为 SwiftUI 夜航玻璃风格；菜单栏重组、统一反馈与 UI 偏好独立存储 | Accepted（2026-12-23，v0.1 迭代 6） |
 | [0009](0009-wallpaper-visual-night-glass.md) | 壁纸渲染层视觉升级：深色玻璃气泡、Agent 状态 HUD、升级卡与点击反馈、主题强调色联动（含性能数据与降级路径） | Accepted（2026-12-23，v0.1 迭代 7） |
+| [0010](0010-schedule-activities.md) | 活动与日程：待机活动、番茄钟、定时提醒、空闲休息与系统通知（配置 schema v4、设置「日程」页、渲染层容器动画与性能数据） | Accepted（2026-12-23，v0.2 迭代 8） |
 
 格式：背景 → 决策 → 依据（实测）→ 后果 → 备选。
