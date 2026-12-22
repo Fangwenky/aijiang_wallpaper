@@ -17,10 +17,12 @@ struct AgentConnectorUserConfig: Codable, Equatable {
 }
 
 struct UserConfig: Codable, Equatable {
-  static let currentVersion = 2
+  static let currentVersion = 3
 
   var configVersion: Int?
   var characterPack: String?
+  /// 自绘壁纸主题 id（schema v3；缺省使用默认主题 aurora-night）
+  var wallpaperTheme: String?
   var renderer: String?
   var fps: Int?
   var idleSec: Int?
@@ -33,7 +35,7 @@ struct UserConfig: Codable, Equatable {
 }
 
 /// 用户配置：~/Library/Application Support/Aijiang/config.json（无密钥、无遥测字段）。
-/// 所有读写都经过 ConfigStore 校验/迁移（schemaVersion 2），目录 0700、文件 0600、原子写。
+/// 所有读写都经过 ConfigStore 校验/迁移（schemaVersion 3），目录 0700、文件 0600、原子写。
 final class ConfigStore {
   static let currentVersion = UserConfig.currentVersion
   let dir: URL
@@ -73,6 +75,10 @@ final class ConfigStore {
     if let pack = c.characterPack {
       let t = pack.trimmingCharacters(in: .whitespacesAndNewlines)
       c.characterPack = (!t.isEmpty && t.count <= 128) ? t : nil
+    }
+    if let theme = c.wallpaperTheme {
+      let t = theme.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+      c.wallpaperTheme = WallpaperTheme.isValid(t) ? t : nil
     }
     if let r = c.renderer {
       let allowed: Set<String> = ["auto", "css", "pixi", "canvas"]

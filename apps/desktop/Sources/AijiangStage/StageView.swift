@@ -63,8 +63,13 @@ final class StageView: NSObject, WKScriptMessageHandler, WKNavigationDelegate, W
   private var videoLayer: StageVideoLayer?
   private var videoLastActive: Bool?
   private var videoStatusReported = false
+  let wallpaperMode: String
+  private(set) var theme: WallpaperTheme
+  private var backgroundView: WallpaperBackgroundView?
+  private var backgroundReason = "standby"
+  private var backgroundFps = 30
 
-  init(controller: StageController, screen: NSScreen, stageDir: URL, pack: CharacterPackInfo, rendererSetting: String, fps: Int, idleSec: Int, layout: String, level: String, options: LaunchOptions, bubbleConfig: [String: Any], dialogueOverride: Any?, packDialogue: Any?) {
+  init(controller: StageController, screen: NSScreen, stageDir: URL, pack: CharacterPackInfo, rendererSetting: String, fps: Int, idleSec: Int, layout: String, level: String, options: LaunchOptions, bubbleConfig: [String: Any], dialogueOverride: Any?, packDialogue: Any?, theme: WallpaperTheme, wallpaperMode: String) {
     self.controller = controller
     self.screen = screen
     self.displayID = (screen.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber)?.uint32Value ?? 0
@@ -72,7 +77,11 @@ final class StageView: NSObject, WKScriptMessageHandler, WKNavigationDelegate, W
     self.indexURL = stageDir.appendingPathComponent("renderer", isDirectory: true).appendingPathComponent("index.html")
     self.pageURL = URL(string: "\(StageSchemeHandler.scheme)://\(StageSchemeHandler.host)/renderer/index.html")!
     self.schemeHandler = StageSchemeHandler(stageDir: stageDir)
-    self.window = StageWindow(frame: screen.frame, floating: level == "floating")
+    self.wallpaperMode = wallpaperMode
+    self.theme = theme
+    self.window = StageWindow(frame: screen.frame, floating: level == "floating",
+                              opaque: wallpaperMode != "overlay",
+                              opaqueBackground: theme.baseNSColor)
     self.packID = pack.id
     self.verbose = options.verbose
 
@@ -143,9 +152,16 @@ final class StageView: NSObject, WKScriptMessageHandler, WKNavigationDelegate, W
     webView.uiDelegate = self
     webView.allowsBackForwardNavigationGestures = false
     webView.allowsLinkPreview = false
-    // 透明背景：WKWebView 在 macOS 上需要关闭 drawsBackground（与 M0/spike 验证一致）
+    // WKWebView 保持透明（角色/气泡/点击爱心透明合成）：
+    // 自绘壁纸模式下它叠在原生动态背景之上，整窗不透明；对照 overlay 模式下整窗透明。
     webView.setValue(false, forKey: "drawsBackground")
     webView.underPageBackgroundColor = .clear
+    if wallpaperMode != "overlay" {
+      let bg = WallpaperBackgroundView(frame: window.contentView?.bounds ?? screen.frame, theme: theme)
+      bg.autoresizingMask = [.width, .height]
+      window.contentView?.addSubview(bg, positioned: .below, relativeTo: nil)
+      backgroundView = bg
+    }
     window.contentView?.addSubview(webView)
     setupVideoLayer(pack: pack, options: options)
 
@@ -160,6 +176,49 @@ final class StageView: NSObject, WKScriptMessageHandler, WKNavigationDelegate, W
     } else {
       controller.logEvent("error", ["message": "renderer index.html missing", "path": indexURL.path])
     }
+  }
+
+  // MARK: - 自绘壁纸背景（原生 Core Animation 主题层）
+
+  /// 主题切换：原地替换背景层（不重建 WebView/窗口，角色状态与连接器状态不中断）。
+  func applyTheme(_ newTheme: WallpaperTheme) {
+    theme = newTheme
+    guard wallpaperMode != "overlay" else { return }
+    window.isOpaque = true
+    window.backgroundColor = newTheme.baseNSColor
+    backgroundView?.destroy()
+    backgroundView = nil
+    let bg = WallpaperBackgroundView(frame: window.contentView?.bounds ?? screen.frame, theme: newTheme)
+    bg.autoresizingMask = [.width, .height]
+    if let content = window.contentView {
+      content.addSubview(bg, positioned: .below, relativeTo: nil)
+    }
+    backgroundView = bg
+    applyWallpaperPlayback(reason: backgroundReason, targetFps: backgroundFps)
+  }
+
+  /// 按可见性/功耗状态驱动背景动画：standby（>0fps）正常流动；battery 冻结为静态帧（只保留角色 15fps 局部活动）；
+  /// idle/locked/occluded/paused 冻结为静态首帧，与渲染层 0fps 一致。
+  func applyWallpaperPlayback(reason: String, targetFps: Int) {
+    backgroundReason = reason
+    backgroundFps = targetFps
+    let speed: Double
+    if reason == "standby" && targetFps > 0 {
+      speed = 1.0
+    } else {
+      speed = 0.0
+    }
+    backgroundView?.setPlaybackSpeed(speed)
+  }
+
+  var backgroundThemeID: String? { backgroundView?.theme.id }
+  var backgroundSpeed: Double { backgroundView?.playbackSpeed ?? 0 }
+  var hasBackground: Bool { backgroundView != nil }
+  var backgroundAnimatedLayerCount: Int { backgroundView?.animatedLayerCount ?? 0 }
+
+  /// 应用内命中查询（不做任何 OS 输入注入）：按宿主 alpha 掩码判断给定 CSS 点是否命中角色。
+  func hitAt(cssX: Double, cssY: Double) -> Bool {
+    hitMask?.hit(cssX: cssX, cssY: cssY) ?? false
   }
 
   // MARK: - 原生透明视频层（AVPlayerLayer + HEVC with alpha）
@@ -246,6 +305,9 @@ final class StageView: NSObject, WKScriptMessageHandler, WKNavigationDelegate, W
   }
 
   func pushState(_ state: [String: Any]) {
+    let r = (state["reason"] as? String) ?? "unknown"
+    let f = (state["targetFps"] as? NSNumber)?.intValue ?? 0
+    applyWallpaperPlayback(reason: r, targetFps: f)
     guard ready else { return }
     updateVideoPlayback(from: state)
     guard let data = try? JSONSerialization.data(withJSONObject: state, options: [.sortedKeys]),
@@ -300,6 +362,8 @@ final class StageView: NSObject, WKScriptMessageHandler, WKNavigationDelegate, W
   }
 
   func destroy() {
+    backgroundView?.destroy()
+    backgroundView = nil
     videoLayer?.destroy()
     videoLayer = nil
     videoLastActive = false

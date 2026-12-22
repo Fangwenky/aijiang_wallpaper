@@ -1,6 +1,6 @@
 # ADR-0001：macOS 舞台窗口策略
 
-- 状态：Accepted（2026-12-22，基于 M0 实测）
+- 状态：Accepted（2026-12-22，基于 M0 实测）；**部分被 [ADR-0006](0006-self-drawn-wallpaper-default.md) 取代（2026-12-22 迭代 4，用户反馈驱动）**：默认壁纸形态由「桌面层透明窗口」改为「自绘壁纸层（整屏不透明动态画面）」；窗口层级/原壁纸保障/生命周期等其余约束继续有效。以下保留原始决策记录。
 - 相关：`docs/research/m0-macos-window.md`、`docs/PLAN.md` §2.2 / §8
 - 影响范围：舞台窗口平台适配层、停用/退出/崩溃清理逻辑、v0.2 浮窗模式
 
@@ -10,7 +10,7 @@
 
 ## 决策
 
-1. **默认模式：桌面层透明窗口（路径 A）**，每显示器一个窗口，铺满该屏、无边框、透明、无阴影、不抢焦点：
+1. **默认模式：桌面层透明窗口（路径 A）**（⚠️ 2026-12-22 被 ADR-0006 取代：默认改为不透明自绘壁纸层，透明叠加仅保留为内部对照 `--wallpaper-mode overlay`；窗口层级与无边框/不抢焦点等属性沿用），每显示器一个窗口，铺满该屏、无边框、透明、无阴影、不抢焦点：
    - 原生层：`NSWindow.level = kCGDesktopWindowLevel`（`-2147483623`）或其下一级 `-2147483624`，必须满足「高于系统壁纸窗口（-2147483625/-2147483624），低于 Finder 桌面图标窗口（-2147483603）」；
    - Electron 实现：`new BrowserWindow({ type: 'desktop', transparent: true, frame: false, hasShadow: false, focusable: false, skipTaskbar: true })`，实测层级 `-2147483624`；
    - `collectionBehavior` / `setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: false, skipTransformProcessType: true })`：加入所有 Space，但不浮于全屏应用之上；
@@ -20,7 +20,7 @@
    - 绝不调用系统壁纸设置 API、不写任何壁纸文件、不修改 `com.apple.wallpaper`/`com.apple.desktop`；
    - 「暂停/停用」= 销毁舞台窗口（不是隐藏/置空画面），由托盘菜单与全局快捷键提供；
    - 退出时销毁全部舞台窗口并注销快捷键；崩溃路径依赖两种机制：进程退出后系统回收其窗口，且不透明覆盖层不存在；
-   - 不采用「自绘壁纸层接管桌面」（路径 B）作为默认或回退，它只能作为非默认的独立实验模式。
+   - ~~不采用「自绘壁纸层接管桌面」（路径 B）作为默认或回退，它只能作为非默认的独立实验模式。~~（⚠️ 已被 ADR-0006 取代：自绘壁纸层成为默认；原壁纸保障以「不触碰系统壁纸/文件 + 窗口销毁即恢复」继续成立）
 4. **置顶浮窗（路径 B/C 中的 P2）**：保留为 v0.2 可选「陪伴模式」：`type: 'panel'`、`setAlwaysOnTop(true, 'floating')`（层级 3）、`setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true })`、accessory、`focusable: false`。
 5. **平台适配层必须固化以下实测坑**：
    - Electron：**不能调用 `setAlwaysOnTop(false)`**（会把 desktop 层级重置为 0）；显示后显式 `setBounds(screen.bounds)`（否则偶发 (3,2,1506,978) 内缩）；
@@ -47,7 +47,7 @@
 
 | 备选 | 结论 | 理由 |
 | --- | --- | --- |
-| 路径 B 自绘壁纸层为默认 | 放弃（仅保留 P3 可行性） | 违反「不启动即本机原壁纸」底线，复杂度高 |
+| 路径 B 自绘壁纸层为默认 | 原放弃；**2026-12-22 被 ADR-0006 取代为默认** | 用户反馈要求整张壁纸本身是动态画面；原壁纸保障通过不触碰系统壁纸 + 窗口销毁恢复实测继续成立 |
 | 置顶浮窗为默认 | 放弃（v0.2 可选） | 遮挡工作窗口，不符合「壁纸」定位 |
 | WidgetKit 桌面小组件 | 放弃 | 无法实时高帧动画与交互 |
 | 全屏应用上仍显示角色（visibleOnFullScreen） | 不用于桌面模式 | 会打扰全屏工作，且桌面层加该行为不可靠 |

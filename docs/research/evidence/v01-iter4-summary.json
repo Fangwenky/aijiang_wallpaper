@@ -1,0 +1,403 @@
+{
+  "iteration": "v0.1-iter4",
+  "date": "2026-12-22",
+  "worktree": ".worktrees/iter4-self-drawn-wallpaper (branch feat/iter4-self-drawn-wallpaper, base 5c59724)",
+  "env": {
+    "os": "macOS 27.0 (26A428) arm64",
+    "cpu": "Apple M5 Pro",
+    "display": "virtual display displayID=32, 3200x2000@1x (vdisplay 1600 1000 7200)",
+    "wallpaperMode": "self-drawn (opaque full-screen desktop-layer window, level -2147483622; aurora-night default)",
+    "power": "AC Power (battery policy via --simulate-battery)",
+    "testInputPolicy": "no OS mouse/keyboard injection or cursor warp; virtual display + in-app hooks/CLI/signals/screencapture only"
+  },
+  "perf": {
+    "overlay_baseline30": {
+      "durationSec": 30.0,
+      "sampledSec": 30.1,
+      "samples": 10,
+      "cpuMean": 6.88,
+      "cpuMax": 7.57,
+      "cpuMin": 6.44,
+      "rssMeanMB": 118.9,
+      "rssMaxMB": 172.6,
+      "rssMinMB": 53.5,
+      "fpsCount": 30,
+      "fpsMean": 30.1,
+      "fpsMin": 30,
+      "fpsMax": 31,
+      "reasons": [
+        "standby"
+      ],
+      "statesSeen": [
+        [
+          "standby",
+          30
+        ]
+      ]
+    },
+    "aurora40": {
+      "durationSec": 40.0,
+      "sampledSec": 40.0,
+      "samples": 14,
+      "cpuMean": 6.85,
+      "cpuMax": 7.89,
+      "cpuMin": 4.67,
+      "rssMeanMB": 57.4,
+      "rssMaxMB": 100.7,
+      "rssMinMB": 45.6,
+      "fpsCount": 40,
+      "fpsMean": 30.1,
+      "fpsMin": 29,
+      "fpsMax": 31,
+      "reasons": [
+        "standby"
+      ],
+      "statesSeen": [
+        [
+          "standby",
+          30
+        ]
+      ]
+    },
+    "sakura40": {
+      "durationSec": 40.0,
+      "sampledSec": 40.0,
+      "samples": 14,
+      "cpuMean": 6.84,
+      "cpuMax": 8.54,
+      "cpuMin": 3.47,
+      "rssMeanMB": 67.2,
+      "rssMaxMB": 112.4,
+      "rssMinMB": 50.2,
+      "fpsCount": 40,
+      "fpsMean": 30.0,
+      "fpsMin": 28,
+      "fpsMax": 31,
+      "reasons": [
+        "standby"
+      ],
+      "statesSeen": [
+        [
+          "standby",
+          30
+        ]
+      ]
+    },
+    "standby60": {
+      "durationSec": 60.0,
+      "sampledSec": 60.0,
+      "samples": 20,
+      "cpuMean": 6.78,
+      "cpuMax": 8.22,
+      "cpuMin": 3.62,
+      "rssMeanMB": 62.1,
+      "rssMaxMB": 120.4,
+      "rssMinMB": 42.8,
+      "fpsCount": 60,
+      "fpsMean": 30.1,
+      "fpsMin": 28,
+      "fpsMax": 31,
+      "reasons": [
+        "standby"
+      ],
+      "statesSeen": [
+        [
+          "standby",
+          30
+        ]
+      ]
+    },
+    "standby600": {
+      "durationSec": 600.0,
+      "sampledSec": 600.0,
+      "samples": 119,
+      "cpuMean": 6.63,
+      "cpuMax": 8.51,
+      "cpuMin": 4.75,
+      "rssMeanMB": 57.4,
+      "rssMaxMB": 113.9,
+      "rssMinMB": 40.8,
+      "fpsCount": 598,
+      "fpsMean": 30.0,
+      "fpsMin": 21,
+      "fpsMax": 31,
+      "reasons": [
+        "standby"
+      ],
+      "statesSeen": [
+        [
+          "standby",
+          30
+        ]
+      ]
+    },
+    "idle20": {
+      "durationSec": 20.0,
+      "sampledSec": 20.0,
+      "samples": 10,
+      "cpuMean": 0.61,
+      "cpuMax": 1.22,
+      "cpuMin": 0.0,
+      "rssMeanMB": 102.3,
+      "rssMaxMB": 182.7,
+      "rssMinMB": 51.3,
+      "fpsCount": 20,
+      "fpsMean": 0,
+      "fpsMin": 0,
+      "fpsMax": 0,
+      "reasons": [
+        "idle"
+      ],
+      "statesSeen": [
+        [
+          "idle",
+          0
+        ]
+      ]
+    },
+    "occluded36": {
+      "durationSec": 36.0,
+      "sampledSec": 36.1,
+      "samples": 12,
+      "cpuMean": 0.3,
+      "cpuMax": 0.66,
+      "cpuMin": 0.0,
+      "rssMeanMB": 180.4,
+      "rssMaxMB": 198.8,
+      "rssMinMB": 150.7,
+      "fpsCount": 18,
+      "fpsMean": 0,
+      "fpsMin": 0,
+      "fpsMax": 0,
+      "reasons": [
+        "occluded"
+      ],
+      "statesSeen": [
+        [
+          "occluded",
+          0
+        ]
+      ]
+    },
+    "lock24": {
+      "durationSec": 24.0,
+      "sampledSec": 24.0,
+      "samples": 8,
+      "cpuMean": 0.42,
+      "cpuMax": 0.66,
+      "cpuMin": 0.0,
+      "rssMeanMB": 49.7,
+      "rssMaxMB": 103.4,
+      "rssMinMB": 37.0,
+      "fpsCount": 24,
+      "fpsMean": 0,
+      "fpsMin": 0,
+      "fpsMax": 0,
+      "reasons": [
+        "locked"
+      ],
+      "statesSeen": [
+        [
+          "locked",
+          0
+        ]
+      ]
+    },
+    "disabled12": {
+      "durationSec": 12.0,
+      "sampledSec": 12.0,
+      "samples": 6,
+      "cpuMean": 0.16,
+      "cpuMax": 0.49,
+      "cpuMin": 0.0,
+      "rssMeanMB": 36.2,
+      "rssMaxMB": 50.5,
+      "rssMinMB": 16.4,
+      "fpsCount": 0,
+      "fpsMean": null,
+      "fpsMin": null,
+      "fpsMax": null,
+      "reasons": [],
+      "statesSeen": [
+        [
+          "disabled",
+          0
+        ]
+      ]
+    },
+    "battery40": {
+      "durationSec": 40.0,
+      "sampledSec": 40.0,
+      "samples": 14,
+      "cpuMean": 6.19,
+      "cpuMax": 7.19,
+      "cpuMin": 4.65,
+      "rssMeanMB": 171.3,
+      "rssMaxMB": 201.0,
+      "rssMinMB": 133.9,
+      "fpsCount": 40,
+      "fpsMean": 15.1,
+      "fpsMin": 15,
+      "fpsMax": 16,
+      "reasons": [
+        "battery"
+      ],
+      "statesSeen": [
+        [
+          "battery",
+          15
+        ]
+      ]
+    }
+  },
+  "windowServerExtra_ad_hoc_virtual_display": {
+    "note": "ps sampling of WindowServer CPU on the virtual display, outside the app-process budget; virtual display compositing differs from real GPU scanout; disclosed in ADR-0006 and report §7.3",
+    "idleNoWallpaper": "~27-34%",
+    "overlayStandby30": "~38.25%",
+    "selfDrawnStandby30": "~48.4-48.75%",
+    "selfDrawnSakura30": "~50.4%",
+    "selfDrawnBattery15_backgroundFrozen": "~49.4%",
+    "locked0": "~21.5%",
+    "disabled": "~23%"
+  },
+  "visual_imgdiff": {
+    "aurora_motion_3s": "background 150,150,1500x900 meanAbsDiff 9.150 changedFrac 0.7693",
+    "sakura_motion_3s": "background 150,150,1500x900 meanAbsDiff 2.918 changedFrac 0.1405",
+    "running_baseline_3s": "background 150,150,1500x900 meanAbsDiff 9.073 changedFrac 0.7483",
+    "lock_frozen_3s": "full screen region meanAbsDiff 0.000 changedFrac 0.0000 (incl. character area)",
+    "resume_after_unlock_3s": "background meanAbsDiff 4.583 changedFrac 0.3040",
+    "battery_bg_3s": "background meanAbsDiff 0.000 changedFrac 0.0000",
+    "battery_character_3s": "character region meanAbsDiff 5.797 changedFrac 0.0931",
+    "normalWindowAbove": "level-0 testwin fully covers wallpaper (window-above.png)"
+  },
+  "selftest": {
+    "wallpaper": {
+      "wallpaper-selftest": {
+        "backgroundAnimatedLayers": 66,
+        "backgroundSpeed": 1,
+        "backgroundThemeId": "aurora-night",
+        "bboxCornerHit": false,
+        "behaviorOK": true,
+        "blankHit": false,
+        "characterHit": true,
+        "display": 32,
+        "event": "wallpaper-selftest",
+        "finderIconLevel": -2147483603,
+        "frameOK": true,
+        "frozenSpeed": 0,
+        "hasBackground": true,
+        "hasHitMask": true,
+        "ignoresMouseBlank": true,
+        "levelOrderOK": true,
+        "mode": "self-drawn",
+        "noShadow": true,
+        "notKey": true,
+        "observedOwnLayer": -2147483622,
+        "ok": true,
+        "opaque": true,
+        "resumedSpeed": 1,
+        "screenFrame": "{{2560, -560}, {3200, 2000}}",
+        "themeId": "aurora-night",
+        "wallpaperLevel": -2147483623,
+        "windowCount": 1,
+        "windowFrame": "{{2560, -560}, {3200, 2000}}",
+        "windowLevel": -2147483622
+      },
+      "wallpaper-selftest-freeze": {
+        "display": 32,
+        "event": "wallpaper-selftest-freeze",
+        "frozenSpeed": 0,
+        "ok": true,
+        "reason": "standby",
+        "resumedSpeed": 1,
+        "targetFps": 30
+      }
+    },
+    "settings_wallpaper": {
+      "settings-selftest-wallpaper": {
+        "display": 32,
+        "event": "settings-selftest-wallpaper",
+        "formTextOK": true,
+        "mode": "self-drawn",
+        "modeOK": true,
+        "ok": true,
+        "previewAnimating": true,
+        "previewLayers": 8,
+        "previewOK": true,
+        "previewPackId": "aijiang-original-default",
+        "previewThemeId": "aurora-night",
+        "restoredTheme": "aurora-night",
+        "stageOpaqueOK": true,
+        "startTheme": "aurora-night",
+        "switchedPreview": true,
+        "switchedStage": true,
+        "switchedTheme": "sakura-dawn",
+        "themeCount": 2,
+        "themeOK": true
+      }
+    },
+    "settings_other_checks": [
+      {
+        "event": "settings-selftest-menu",
+        "ok": null
+      },
+      {
+        "event": "settings-selftest-menu-dispatch",
+        "ok": null
+      },
+      {
+        "event": "settings-selftest-window",
+        "ok": true
+      },
+      {
+        "event": "settings-selftest-character",
+        "ok": true
+      },
+      {
+        "event": "settings-selftest-fps",
+        "ok": true
+      },
+      {
+        "event": "settings-selftest-renderer",
+        "ok": true
+      },
+      {
+        "event": "settings-selftest-bubble",
+        "ok": true
+      },
+      {
+        "event": "settings-selftest-summary",
+        "ok": true
+      },
+      {
+        "event": "settings-selftest-dialogue",
+        "ok": true
+      },
+      {
+        "event": "settings-selftest-copy",
+        "ok": true
+      },
+      {
+        "event": "settings-selftest-reset",
+        "ok": true
+      },
+      {
+        "event": "settings-selftest-done",
+        "ok": true
+      }
+    ]
+  },
+  "restore": "see v01-iter4-restore-metrics.json (baseline vs disabled/exit/kill9 meanAbsDiff 0.000; wallpaper Store md5 unchanged; 0 windows/processes after exit/kill9)",
+  "evidence_files": {
+    "aurora": "v01-iter4-wallpaper-aurora.jpg / v01-iter4-wallpaper-aurora-b.jpg",
+    "sakura": "v01-iter4-wallpaper-sakura.jpg",
+    "settings": "v01-iter4-settings.jpg",
+    "window_above": "v01-iter4-window-above.jpg",
+    "lock_frozen": "v01-iter4-lock-frozen.jpg",
+    "battery_frozen_bg": "v01-iter4-battery-frozen-bg.jpg",
+    "restore": "v01-iter4-restore-{baseline,running,disabled,after-exit,after-kill9}.jpg",
+    "window_list": "v01-iter4-winlist.json",
+    "selftest_logs": "v01-iter4-wallpaper-selftest.jsonl, v01-iter4-settings-selftest.jsonl",
+    "limitation": "Desktop icons are drawn only on the main display; virtual display has none, so no icon-overlay screenshot; covered by winlist layer order + app self-test + M0 P3 evidence (08-wallpaper-mode-p3.jpg)."
+  }
+}

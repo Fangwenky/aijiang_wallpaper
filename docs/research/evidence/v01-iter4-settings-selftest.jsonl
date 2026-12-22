@@ -1,0 +1,131 @@
+{"clicks":0,"clickXp":2,"companionIntervalSec":60,"companionSeconds":0,"companionXp":5,"event":"affection-opened","kind":"event","level":1,"menuSummary":"好感度 Lv.1 · 0\/60 XP（累计 0）","t":1797953254439,"totalXp":0,"xpInLevel":0,"xpNeeded":60}
+{"event":"wallpaper-config","kind":"event","mode":"self-drawn","t":1797953254440,"themeId":"aurora-night","themeName":"极光星夜","windowOpaque":true}
+{"affectionClickXp":2,"affectionCompanionIntervalSec":60,"affectionCompanionXp":5,"backgroundImplementation":"core-animation-native","backgroundThemes":["aurora-night","sakura-dawn"],"bubble":{"enabled":true},"canvasResolution":0,"captureSummary":false,"connectorAgentsDir":"\/tmp\/aijiang-perf-agent\/agents","connectorSocket":"\/tmp\/aijiang-perf-agent\/run\/aijiang.sock","desktopIconLevel":-2147483603,"desktopWindowLevel":-2147483623,"displayFilter":"32","fps":30,"hitPollHz":20,"idleSec":100000,"ignoreBattery":true,"ignoreOcclusion":false,"kind":"meta","label":"stage","level":"desktop","noVideo":false,"os":"版本27.0（版号26A428）","packId":"aijiang-original-default","pid":38892,"pixiResolution":0,"rendererRequested":"css","screens":[{"frame":"{{0, 0}, {2560, 1440}}","id":4,"scale":2},{"frame":"{{2560, -560}, {3200, 2000}}","id":32,"scale":1}],"shell":"native-swift-wkwebview","simulatedBattery":false,"simulatedLock":false,"stageDir":"\/Users\/wenky\/Document\/Project\/aijiang_wallpaper\/.worktrees\/iter4-self-drawn-wallpaper\/dist\/Aijiang.app\/Contents\/Resources\/stage","startDisabled":false,"t":1797953254441,"version":"0.1.0","wallpaperMode":"self-drawn","wallpaperTheme":"aurora-night","windowLevel":-2147483622,"windowOpaque":true}
+{"event":"hotkeys","kind":"event","t":1797953254496,"toggleDisable":"Option+Cmd+D","togglePause":"Option+Cmd+P"}
+{"backgroundView":true,"backingScale":1,"display":32,"event":"window-shown","frame":"{{2560, -560}, {3200, 2000}}","kind":"event","level":-2147483622,"pack":"aijiang-original-default","rendererRequested":"css","t":1797953254630,"wallpaperMode":"self-drawn","wallpaperTheme":"aurora-night","windowOpaque":true}
+{"battery":false,"display":32,"event":"state","idle":false,"kind":"event","locked":false,"paused":false,"reason":"standby","t":1797953254630,"targetFps":30,"windows":1}
+{"agentsDir":"\/tmp\/aijiang-perf-agent\/agents","captureSummary":false,"display":32,"event":"connector-started","kind":"event","socket":"\/tmp\/aijiang-perf-agent\/run\/aijiang.sock","t":1797953254636}
+{"display":32,"event":"renderer-log","kind":"event","message":"renderer mounted kind=css backend={\"backend\":\"css-compositor\"} pack=aijiang-original-default viewport=3200x2000 dpr=1 layout={\"left\":2196,\"top\":1304,\"width\":472,\"height\":598,\"scale\":0.7868421052631579,\"canvasW\":600,\"canvasH\":760,\"viewportW\":3200,\"viewportH\":2000} video=none","t":1797953254960}
+{"display":32,"event":"renderer-log","kind":"event","message":"dialogue source=pack lines=21","t":1797953254961}
+{"display":32,"event":"renderer-log","kind":"event","message":"bubble configured enabled=true min=28 max=70 cooldown=6 duration=4200 clickCooldown=1.5","t":1797953254961}
+{"backgroundAnimatedLayers":66,"display":32,"dpr":1,"event":"ready","hasBackground":true,"kind":"event","packId":"aijiang-original-default","rect":{"canvasH":760,"canvasW":600,"height":598,"left":2196,"scale":0.7868421052631579,"top":1304,"viewportH":2000,"viewportW":3200,"width":472},"renderer":"css","t":1797953254961,"viewport":[3200,2000],"wallpaperMode":"self-drawn","wallpaperTheme":"aurora-night","windowOpaque":true}
+{"display":32,"event":"hitmask-ready","h":598,"kind":"event","maskH":190,"maskW":150,"t":1797953254974,"w":472,"x":2196,"y":1304}
+{"battery":false,"display":32,"event":"state","idle":false,"kind":"event","locked":false,"paused":false,"reason":"standby","t":1797953255016,"targetFps":30,"windows":1}
+{"display":32,"fps":20,"frames":20,"hidden":false,"kind":"fps","occluded":false,"reason":"standby","renderer":"css","rendererReason":"standby","rendererTarget":30,"t":1797953255962,"targetFps":30,"windows":1}
+{"display":32,"event":"settings-selftest-menu","hasSettingsItem":true,"kind":"event","resetItemOK":true,"settingsItemOK":true,"t":1797953256309,"trayAvailable":true}
+{"display":32,"event":"settings-selftest-menu-dispatch","kind":"event","level":0,"t":1797953256328,"visible":true}
+{"aboutOK":true,"agentsShown":"\/tmp\/aijiang-perf-agent\/agents（0 个活跃状态文件）","behaviorOK":true,"connectorOK":true,"connectorStatus":"监听中（仅本机 AF_UNIX，权限 0600）· 状态文件会话 0","display":32,"event":"settings-selftest-window","height":928,"kind":"event","level":0,"levelOK":true,"ok":true,"privacyOK":true,"screenOK":true,"sectionsOK":true,"socketShown":"\/tmp\/aijiang-perf-agent\/run\/aijiang.sock","t":1797953256330,"visible":true,"width":620}
+{"display":32,"event":"window-destroyed","kind":"event","t":1797953256331}
+{"backgroundView":true,"backingScale":1,"display":32,"event":"window-shown","frame":"{{2560, -560}, {3200, 2000}}","kind":"event","level":-2147483622,"pack":"aijiang-original-default","rendererRequested":"auto","t":1797953256368,"wallpaperMode":"self-drawn","wallpaperTheme":"aurora-night","windowOpaque":true}
+{"battery":false,"display":32,"event":"state","idle":false,"kind":"event","locked":false,"paused":false,"reason":"standby","t":1797953256368,"targetFps":30,"windows":1}
+{"battery":false,"display":32,"event":"state","idle":false,"kind":"event","locked":false,"paused":false,"reason":"standby","t":1797953256369,"targetFps":30,"windows":1}
+{"bubble":{"enabled":true},"captureSummary":false,"characterPack":"aijiang-original-default","dialogueOverride":false,"display":32,"event":"config-updated","fps":30,"kind":"event","renderer":"auto","t":1797953256369}
+{"count":2,"display":32,"event":"settings-selftest-character","kind":"event","ok":true,"pack":"aijiang-original-default","selected":"AI 酱（原创占位角色）","t":1797953256373}
+{"backgroundViews":1,"display":32,"event":"wallpaper-theme-changed","kind":"event","t":1797953256375,"themeId":"sakura-dawn","themeName":"樱色晨曦","windows":1}
+{"backgroundViews":1,"display":32,"event":"wallpaper-theme-changed","kind":"event","t":1797953256382,"themeId":"aurora-night","themeName":"极光星夜","windows":1}
+{"display":32,"event":"settings-selftest-wallpaper","formTextOK":true,"kind":"event","mode":"self-drawn","modeOK":true,"ok":true,"previewAnimating":true,"previewLayers":8,"previewOK":true,"previewPackId":"aijiang-original-default","previewThemeId":"aurora-night","restoredTheme":"aurora-night","stageOpaqueOK":true,"startTheme":"aurora-night","switchedPreview":true,"switchedStage":true,"switchedTheme":"sakura-dawn","t":1797953256387,"themeCount":2,"themeOK":true}
+{"display":32,"event":"window-destroyed","kind":"event","t":1797953256388}
+{"backgroundView":true,"backingScale":1,"display":32,"event":"window-shown","frame":"{{2560, -560}, {3200, 2000}}","kind":"event","level":-2147483622,"pack":"aijiang-original-default","rendererRequested":"auto","t":1797953256410,"wallpaperMode":"self-drawn","wallpaperTheme":"aurora-night","windowOpaque":true}
+{"battery":false,"display":32,"event":"state","idle":false,"kind":"event","locked":false,"paused":false,"reason":"standby","t":1797953256410,"targetFps":24,"windows":1}
+{"battery":false,"display":32,"event":"state","idle":false,"kind":"event","locked":false,"paused":false,"reason":"standby","t":1797953256410,"targetFps":24,"windows":1}
+{"bubble":{"enabled":true},"captureSummary":false,"characterPack":"aijiang-original-default","dialogueOverride":false,"display":32,"event":"config-updated","fps":24,"kind":"event","renderer":"auto","t":1797953256410}
+{"display":32,"event":"window-destroyed","kind":"event","t":1797953256411}
+{"backgroundView":true,"backingScale":1,"display":32,"event":"window-shown","frame":"{{2560, -560}, {3200, 2000}}","kind":"event","level":-2147483622,"pack":"aijiang-original-default","rendererRequested":"auto","t":1797953256430,"wallpaperMode":"self-drawn","wallpaperTheme":"aurora-night","windowOpaque":true}
+{"battery":false,"display":32,"event":"state","idle":false,"kind":"event","locked":false,"paused":false,"reason":"standby","t":1797953256431,"targetFps":30,"windows":1}
+{"battery":false,"display":32,"event":"state","idle":false,"kind":"event","locked":false,"paused":false,"reason":"standby","t":1797953256431,"targetFps":30,"windows":1}
+{"bubble":{"enabled":true},"captureSummary":false,"characterPack":"aijiang-original-default","dialogueOverride":false,"display":32,"event":"config-updated","fps":30,"kind":"event","renderer":"auto","t":1797953256431}
+{"display":32,"event":"settings-selftest-fps","kind":"event","ok":true,"restored":30,"set24":24,"t":1797953256431}
+{"display":32,"event":"window-destroyed","kind":"event","t":1797953256432}
+{"backgroundView":true,"backingScale":1,"display":32,"event":"window-shown","frame":"{{2560, -560}, {3200, 2000}}","kind":"event","level":-2147483622,"pack":"aijiang-original-default","rendererRequested":"canvas","t":1797953256458,"wallpaperMode":"self-drawn","wallpaperTheme":"aurora-night","windowOpaque":true}
+{"battery":false,"display":32,"event":"state","idle":false,"kind":"event","locked":false,"paused":false,"reason":"standby","t":1797953256459,"targetFps":30,"windows":1}
+{"battery":false,"display":32,"event":"state","idle":false,"kind":"event","locked":false,"paused":false,"reason":"standby","t":1797953256459,"targetFps":30,"windows":1}
+{"bubble":{"enabled":true},"captureSummary":false,"characterPack":"aijiang-original-default","dialogueOverride":false,"display":32,"event":"config-updated","fps":30,"kind":"event","renderer":"canvas","t":1797953256459}
+{"display":32,"event":"window-destroyed","kind":"event","t":1797953256460}
+{"backgroundView":true,"backingScale":1,"display":32,"event":"window-shown","frame":"{{2560, -560}, {3200, 2000}}","kind":"event","level":-2147483622,"pack":"aijiang-original-default","rendererRequested":"css","t":1797953256479,"wallpaperMode":"self-drawn","wallpaperTheme":"aurora-night","windowOpaque":true}
+{"battery":false,"display":32,"event":"state","idle":false,"kind":"event","locked":false,"paused":false,"reason":"standby","t":1797953256479,"targetFps":30,"windows":1}
+{"battery":false,"display":32,"event":"state","idle":false,"kind":"event","locked":false,"paused":false,"reason":"standby","t":1797953256480,"targetFps":30,"windows":1}
+{"bubble":{"enabled":true},"captureSummary":false,"characterPack":"aijiang-original-default","dialogueOverride":false,"display":32,"event":"config-updated","fps":30,"kind":"event","renderer":"css","t":1797953256480}
+{"display":32,"event":"settings-selftest-renderer","kind":"event","ok":true,"restored":"css","set":"canvas","t":1797953256483}
+{"display":32,"event":"window-destroyed","kind":"event","t":1797953256483}
+{"backgroundView":true,"backingScale":1,"display":32,"event":"window-shown","frame":"{{2560, -560}, {3200, 2000}}","kind":"event","level":-2147483622,"pack":"aijiang-original-default","rendererRequested":"css","t":1797953256508,"wallpaperMode":"self-drawn","wallpaperTheme":"aurora-night","windowOpaque":true}
+{"battery":false,"display":32,"event":"state","idle":false,"kind":"event","locked":false,"paused":false,"reason":"standby","t":1797953256508,"targetFps":30,"windows":1}
+{"battery":false,"display":32,"event":"state","idle":false,"kind":"event","locked":false,"paused":false,"reason":"standby","t":1797953256508,"targetFps":30,"windows":1}
+{"bubble":{"enabled":false},"captureSummary":false,"characterPack":"aijiang-original-default","dialogueOverride":false,"display":32,"event":"config-updated","fps":30,"kind":"event","renderer":"css","t":1797953256509}
+{"display":32,"event":"window-destroyed","kind":"event","t":1797953256509}
+{"backgroundView":true,"backingScale":1,"display":32,"event":"window-shown","frame":"{{2560, -560}, {3200, 2000}}","kind":"event","level":-2147483622,"pack":"aijiang-original-default","rendererRequested":"css","t":1797953256530,"wallpaperMode":"self-drawn","wallpaperTheme":"aurora-night","windowOpaque":true}
+{"battery":false,"display":32,"event":"state","idle":false,"kind":"event","locked":false,"paused":false,"reason":"standby","t":1797953256530,"targetFps":30,"windows":1}
+{"battery":false,"display":32,"event":"state","idle":false,"kind":"event","locked":false,"paused":false,"reason":"standby","t":1797953256530,"targetFps":30,"windows":1}
+{"bubble":{"enabled":true},"captureSummary":false,"characterPack":"aijiang-original-default","dialogueOverride":false,"display":32,"event":"config-updated","fps":30,"kind":"event","renderer":"css","t":1797953256530}
+{"display":32,"event":"window-destroyed","kind":"event","t":1797953256532}
+{"backgroundView":true,"backingScale":1,"display":32,"event":"window-shown","frame":"{{2560, -560}, {3200, 2000}}","kind":"event","level":-2147483622,"pack":"aijiang-original-default","rendererRequested":"css","t":1797953256558,"wallpaperMode":"self-drawn","wallpaperTheme":"aurora-night","windowOpaque":true}
+{"battery":false,"display":32,"event":"state","idle":false,"kind":"event","locked":false,"paused":false,"reason":"standby","t":1797953256559,"targetFps":30,"windows":1}
+{"battery":false,"display":32,"event":"state","idle":false,"kind":"event","locked":false,"paused":false,"reason":"standby","t":1797953256559,"targetFps":30,"windows":1}
+{"bubble":{"cooldownSec":5,"enabled":true,"maxIntervalSec":50,"minIntervalSec":20},"captureSummary":false,"characterPack":"aijiang-original-default","dialogueOverride":false,"display":32,"event":"config-updated","fps":30,"kind":"event","renderer":"css","t":1797953256559}
+{"display":32,"event":"window-destroyed","kind":"event","t":1797953256564}
+{"backgroundView":true,"backingScale":1,"display":32,"event":"window-shown","frame":"{{2560, -560}, {3200, 2000}}","kind":"event","level":-2147483622,"pack":"aijiang-original-default","rendererRequested":"css","t":1797953256588,"wallpaperMode":"self-drawn","wallpaperTheme":"aurora-night","windowOpaque":true}
+{"battery":false,"display":32,"event":"state","idle":false,"kind":"event","locked":false,"paused":false,"reason":"standby","t":1797953256589,"targetFps":30,"windows":1}
+{"battery":false,"display":32,"event":"state","idle":false,"kind":"event","locked":false,"paused":false,"reason":"standby","t":1797953256589,"targetFps":30,"windows":1}
+{"bubble":{"cooldownSec":6,"enabled":true,"maxIntervalSec":70,"minIntervalSec":28},"captureSummary":false,"characterPack":"aijiang-original-default","dialogueOverride":false,"display":32,"event":"config-updated","fps":30,"kind":"event","renderer":"css","t":1797953256589}
+{"appliedOK":true,"display":32,"event":"settings-selftest-bubble","kind":"event","offOK":true,"ok":true,"restoredOK":true,"t":1797953256592}
+{"display":32,"event":"window-destroyed","kind":"event","t":1797953256593}
+{"backgroundView":true,"backingScale":1,"display":32,"event":"window-shown","frame":"{{2560, -560}, {3200, 2000}}","kind":"event","level":-2147483622,"pack":"aijiang-original-default","rendererRequested":"css","t":1797953256613,"wallpaperMode":"self-drawn","wallpaperTheme":"aurora-night","windowOpaque":true}
+{"battery":false,"display":32,"event":"state","idle":false,"kind":"event","locked":false,"paused":false,"reason":"standby","t":1797953256613,"targetFps":30,"windows":1}
+{"battery":false,"display":32,"event":"state","idle":false,"kind":"event","locked":false,"paused":false,"reason":"standby","t":1797953256613,"targetFps":30,"windows":1}
+{"bubble":{"cooldownSec":6,"enabled":true,"maxIntervalSec":70,"minIntervalSec":28},"captureSummary":true,"characterPack":"aijiang-original-default","dialogueOverride":false,"display":32,"event":"config-updated","fps":30,"kind":"event","renderer":"css","t":1797953256613}
+{"display":32,"event":"window-destroyed","kind":"event","t":1797953256614}
+{"backgroundView":true,"backingScale":1,"display":32,"event":"window-shown","frame":"{{2560, -560}, {3200, 2000}}","kind":"event","level":-2147483622,"pack":"aijiang-original-default","rendererRequested":"css","t":1797953256643,"wallpaperMode":"self-drawn","wallpaperTheme":"aurora-night","windowOpaque":true}
+{"battery":false,"display":32,"event":"state","idle":false,"kind":"event","locked":false,"paused":false,"reason":"standby","t":1797953256643,"targetFps":30,"windows":1}
+{"battery":false,"display":32,"event":"state","idle":false,"kind":"event","locked":false,"paused":false,"reason":"standby","t":1797953256643,"targetFps":30,"windows":1}
+{"bubble":{"cooldownSec":6,"enabled":true,"maxIntervalSec":70,"minIntervalSec":28},"captureSummary":false,"characterPack":"aijiang-original-default","dialogueOverride":false,"display":32,"event":"config-updated","fps":30,"kind":"event","renderer":"css","t":1797953256644}
+{"display":32,"event":"settings-selftest-summary","kind":"event","offOK":true,"ok":true,"onOK":true,"t":1797953256644}
+{"bytes":79,"display":32,"event":"dialogue-override-loaded","kind":"event","source":"config-settings","t":1797953256645}
+{"display":32,"event":"window-destroyed","kind":"event","t":1797953256645}
+{"backgroundView":true,"backingScale":1,"display":32,"event":"window-shown","frame":"{{2560, -560}, {3200, 2000}}","kind":"event","level":-2147483622,"pack":"aijiang-original-default","rendererRequested":"css","t":1797953256666,"wallpaperMode":"self-drawn","wallpaperTheme":"aurora-night","windowOpaque":true}
+{"battery":false,"display":32,"event":"state","idle":false,"kind":"event","locked":false,"paused":false,"reason":"standby","t":1797953256666,"targetFps":30,"windows":1}
+{"battery":false,"display":32,"event":"state","idle":false,"kind":"event","locked":false,"paused":false,"reason":"standby","t":1797953256666,"targetFps":30,"windows":1}
+{"bubble":{"cooldownSec":6,"enabled":true,"maxIntervalSec":70,"minIntervalSec":28},"captureSummary":false,"characterPack":"aijiang-original-default","dialogueOverride":true,"display":32,"event":"config-updated","fps":30,"kind":"event","renderer":"css","t":1797953256666}
+{"display":32,"event":"window-destroyed","kind":"event","t":1797953256670}
+{"backgroundView":true,"backingScale":1,"display":32,"event":"window-shown","frame":"{{2560, -560}, {3200, 2000}}","kind":"event","level":-2147483622,"pack":"aijiang-original-default","rendererRequested":"css","t":1797953256692,"wallpaperMode":"self-drawn","wallpaperTheme":"aurora-night","windowOpaque":true}
+{"battery":false,"display":32,"event":"state","idle":false,"kind":"event","locked":false,"paused":false,"reason":"standby","t":1797953256692,"targetFps":30,"windows":1}
+{"battery":false,"display":32,"event":"state","idle":false,"kind":"event","locked":false,"paused":false,"reason":"standby","t":1797953256692,"targetFps":30,"windows":1}
+{"bubble":{"cooldownSec":6,"enabled":true,"maxIntervalSec":70,"minIntervalSec":28},"captureSummary":false,"characterPack":"aijiang-original-default","dialogueOverride":false,"display":32,"event":"config-updated","fps":30,"kind":"event","renderer":"css","t":1797953256692}
+{"cleared":true,"display":32,"event":"settings-selftest-dialogue","kind":"event","labelShows":true,"ok":true,"saved":true,"t":1797953256696}
+{"display":32,"event":"settings-selftest-copy","feedback":"已复制（含 Hook JSON 与 3 步）","hasGuide":true,"hasHook":true,"kind":"event","length":3339,"ok":true,"t":1797953256701}
+{"display":32,"event":"affection-reset","kind":"event","menuSummary":"好感度 Lv.1 · 0\/60 XP（累计 0）","ok":true,"source":"menu","t":1797953256723}
+{"display":32,"event":"affection-reset","kind":"event","menuSummary":"好感度 Lv.1 · 0\/60 XP（累计 0）","ok":true,"source":"settings","t":1797953256728}
+{"alertOK":true,"display":32,"event":"settings-selftest-reset","kind":"event","menuAfter":0,"menuBefore":10,"menuButtons":"重置 \/ 取消","menuMessage":"重置好感度？","ok":true,"setAfter":0,"setBefore":10,"t":1797953256728}
+{"display":32,"event":"settings-selftest-done","kind":"event","ok":true,"t":1797953256731}
+{"captureSummary":true,"display":32,"event":"connector-config","kind":"event","t":1797953256760}
+{"captureSummary":false,"display":32,"event":"connector-config","kind":"event","t":1797953256761}
+{"battery":false,"display":32,"event":"state","idle":false,"kind":"event","locked":false,"paused":false,"reason":"occluded","t":1797953256761,"targetFps":0,"windows":1}
+{"display":32,"event":"occlusion","kind":"event","t":1797953256800,"visible":true}
+{"battery":false,"display":32,"event":"state","idle":false,"kind":"event","locked":false,"paused":false,"reason":"standby","t":1797953256800,"targetFps":30,"windows":1}
+{"battery":false,"display":32,"event":"state","idle":false,"kind":"event","locked":false,"paused":false,"reason":"standby","t":1797953256802,"targetFps":30,"windows":1}
+{"battery":false,"display":32,"event":"state","idle":false,"kind":"event","locked":false,"paused":false,"reason":"standby","t":1797953256802,"targetFps":30,"windows":1}
+{"battery":false,"display":32,"event":"state","idle":false,"kind":"event","locked":false,"paused":false,"reason":"standby","t":1797953256824,"targetFps":30,"windows":1}
+{"battery":false,"display":32,"event":"state","idle":false,"kind":"event","locked":false,"paused":false,"reason":"standby","t":1797953256842,"targetFps":30,"windows":1}
+{"display":32,"event":"renderer-log","kind":"event","message":"renderer mounted kind=css backend={\"backend\":\"css-compositor\"} pack=aijiang-original-default viewport=3200x2000 dpr=1 layout={\"left\":2196,\"top\":1304,\"width\":472,\"height\":598,\"scale\":0.7868421052631579,\"canvasW\":600,\"canvasH\":760,\"viewportW\":3200,\"viewportH\":2000} video=none","t":1797953256871}
+{"display":32,"event":"renderer-log","kind":"event","message":"dialogue source=pack lines=21","t":1797953256871}
+{"display":32,"event":"renderer-log","kind":"event","message":"bubble configured enabled=true min=28 max=70 cooldown=6 duration=4200 clickCooldown=1.5","t":1797953256871}
+{"backgroundAnimatedLayers":66,"display":32,"dpr":1,"event":"ready","hasBackground":true,"kind":"event","packId":"aijiang-original-default","rect":{"canvasH":760,"canvasW":600,"height":598,"left":2196,"scale":0.7868421052631579,"top":1304,"viewportH":2000,"viewportW":3200,"width":472},"renderer":"css","t":1797953256872,"viewport":[3200,2000],"wallpaperMode":"self-drawn","wallpaperTheme":"aurora-night","windowOpaque":true}
+{"display":32,"event":"hitmask-ready","h":598,"kind":"event","maskH":190,"maskW":150,"t":1797953256882,"w":472,"x":2196,"y":1304}
+{"battery":false,"display":32,"event":"state","idle":false,"kind":"event","locked":false,"paused":false,"reason":"standby","t":1797953256883,"targetFps":30,"windows":1}
+{"battery":false,"display":32,"event":"state","idle":false,"kind":"event","locked":false,"paused":false,"reason":"standby","t":1797953256885,"targetFps":30,"windows":1}
+{"battery":false,"display":32,"event":"state","idle":false,"kind":"event","locked":false,"paused":false,"reason":"standby","t":1797953256925,"targetFps":30,"windows":1}
+{"battery":false,"display":32,"event":"state","idle":false,"kind":"event","locked":false,"paused":false,"reason":"standby","t":1797953256955,"targetFps":30,"windows":1}
+{"battery":false,"display":32,"event":"state","idle":false,"kind":"event","locked":false,"paused":false,"reason":"standby","t":1797953256978,"targetFps":30,"windows":1}
+{"battery":false,"display":32,"event":"state","idle":false,"kind":"event","locked":false,"paused":false,"reason":"standby","t":1797953257010,"targetFps":30,"windows":1}
+{"battery":false,"display":32,"event":"state","idle":false,"kind":"event","locked":false,"paused":false,"reason":"standby","t":1797953257033,"targetFps":30,"windows":1}
+{"battery":false,"display":32,"event":"state","idle":false,"kind":"event","locked":false,"paused":false,"reason":"standby","t":1797953257057,"targetFps":30,"windows":1}
+{"display":32,"fps":31,"frames":31,"hidden":false,"kind":"fps","occluded":false,"reason":"standby","renderer":"css","rendererReason":"standby","rendererTarget":30,"t":1797953257872,"targetFps":30,"windows":1}
+{"display":32,"fps":30,"frames":61,"hidden":false,"kind":"fps","occluded":false,"reason":"standby","renderer":"css","rendererReason":"standby","rendererTarget":30,"t":1797953258873,"targetFps":30,"windows":1}
+{"affectionClicks":0,"affectionCompanionSeconds":0,"affectionLevel":1,"affectionTotalXp":0,"affectionXpInLevel":0,"affectionXpNeeded":60,"agentActiveCount":0,"agentLabel":"","agentSessions":0,"agentState":"idle","backgroundSpeed":1,"battery":false,"disabled":false,"hit":false,"idle":false,"kind":"sample","label":"stage","locked":false,"occludedWindows":0,"pack":"aijiang-original-default","paused":false,"reason":"standby","renderer":"css","t":1797953259444,"targetFps":30,"visibleWindows":1,"wallpaperMode":"self-drawn","wallpaperTheme":"aurora-night","windowOpaque":true,"windows":1}
+{"display":32,"fps":30,"frames":91,"hidden":false,"kind":"fps","occluded":false,"reason":"standby","renderer":"css","rendererReason":"standby","rendererTarget":30,"t":1797953259873,"targetFps":30,"windows":1}
+{"display":32,"fps":30,"frames":121,"hidden":false,"kind":"fps","occluded":false,"reason":"standby","renderer":"css","rendererReason":"standby","rendererTarget":30,"t":1797953260874,"targetFps":30,"windows":1}
+{"display":32,"fps":30,"frames":151,"hidden":false,"kind":"fps","occluded":false,"reason":"standby","renderer":"css","rendererReason":"standby","rendererTarget":30,"t":1797953261875,"targetFps":30,"windows":1}
+{"display":32,"event":"duration-reached","kind":"event","seconds":8,"t":1797953262631}
+{"display":32,"event":"quit","graceful":true,"kind":"event","t":1797953262632}
+{"clicks":0,"companionSeconds":7,"display":32,"event":"affection-xp","gained":0,"kind":"event","level":1,"leveledUp":false,"menuSummary":"好感度 Lv.1 · 0\/60 XP（累计 0）","source":"companion","t":1797953262648,"totalXp":0,"xpInLevel":0,"xpNeeded":60}
+{"display":32,"event":"affection-closed","kind":"event","level":1,"t":1797953262649,"totalXp":0}
+{"display":32,"event":"window-destroyed","kind":"event","t":1797953262649}
+{"event":"cleanup-done","kind":"event","t":1797953262654,"windowsRemaining":0}

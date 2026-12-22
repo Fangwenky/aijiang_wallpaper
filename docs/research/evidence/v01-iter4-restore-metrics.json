@@ -1,0 +1,90 @@
+{
+  "environment": "macOS 27.0 (26A428) arm64 Apple M5 Pro; virtual display 3200x2000@1x displayID 32; default self-drawn wallpaper layer (opaque) at layer -2147483622",
+  "wallpaperStore": {
+    "path": "~/Library/Application Support/com.apple.wallpaper/Store/Index.plist",
+    "md5Before": "35af534bdf21ea2bd40ed4800ed77dc3",
+    "md5After": "35af534bdf21ea2bd40ed4800ed77dc3",
+    "mtime": "2026-11-15 11:43 (unchanged)"
+  },
+  "compareRegion": {
+    "x": 0,
+    "y": 60,
+    "w": 3200,
+    "h": 1940,
+    "note": "full virtual display minus menu bar strip"
+  },
+  "imgdiff": {
+    "baseline_vs_baseline2": {
+      "meanAbsDiff": 0,
+      "maxDiff": 0,
+      "changedFrac": 0
+    },
+    "baseline_vs_running": {
+      "meanAbsDiff": 78.495,
+      "maxDiff": 255,
+      "changedFrac": 0.9967
+    },
+    "baseline_vs_disabled": {
+      "meanAbsDiff": 0,
+      "maxDiff": 0,
+      "changedFrac": 0
+    },
+    "baseline_vs_reenabled": {
+      "meanAbsDiff": 79.045,
+      "maxDiff": 255,
+      "changedFrac": 0.9967
+    },
+    "baseline_vs_after_exit": {
+      "meanAbsDiff": 0,
+      "maxDiff": 0,
+      "changedFrac": 0
+    },
+    "baseline_vs_after_kill9": {
+      "meanAbsDiff": 0,
+      "maxDiff": 0,
+      "changedFrac": 0
+    }
+  },
+  "processAndWindowChecks": {
+    "afterDisable": {
+      "aiWindows": 0,
+      "processAlive": true,
+      "note": "window destroyed -> system wallpaper visible"
+    },
+    "afterReenable": {
+      "aiWindows": 1,
+      "note": "owner name is 'AI 酱壁纸' (window title 'AI 酱舞台'); an earlier owner=='AijiangStage' filter miscounted 0"
+    },
+    "afterNormalExit": {
+      "aiWindows": 0,
+      "aijiangStageProcesses": 0
+    },
+    "afterKill9": {
+      "aiWindows": 0,
+      "aijiangStageProcesses": 0
+    }
+  },
+  "layerOrderWinlist": [
+    {
+      "owner": "访达 (Finder desktop icons)",
+      "layer": -2147483603,
+      "display": 32
+    },
+    {
+      "owner": "AI 酱壁纸",
+      "layer": -2147483622,
+      "display": 32
+    },
+    {
+      "owner": "WindowManager Wallpaper",
+      "layer": -2147483624,
+      "display": 32
+    },
+    {
+      "owner": "Window Server underbelly",
+      "layer": -2147483602,
+      "display": 32
+    }
+  ],
+  "note": "No system wallpaper API calls and no wallpaper file writes; desktop restored by destroying the self-drawn desktop-layer window. Tests on virtual display; no OS mouse/keyboard injection."
+}

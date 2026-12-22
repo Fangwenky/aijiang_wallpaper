@@ -2,10 +2,10 @@ import Cocoa
 
 /// 桌面层透明舞台窗口：位于系统壁纸之上、Finder 桌面图标之下，不抢焦点、不接受键盘输入。
 final class StageWindow: NSWindow {
-  init(frame: NSRect, floating: Bool = false) {
+  init(frame: NSRect, floating: Bool = false, opaque: Bool = false, opaqueBackground: NSColor = .black) {
     super.init(contentRect: frame, styleMask: [.borderless], backing: .buffered, defer: false)
-    isOpaque = false
-    backgroundColor = .clear
+    isOpaque = opaque
+    backgroundColor = opaque ? opaqueBackground : .clear
     hasShadow = false
     ignoresMouseEvents = true
     isMovable = false

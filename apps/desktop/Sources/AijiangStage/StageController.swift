@@ -16,6 +16,10 @@ final class StageController: NSObject, NSApplicationDelegate, NSMenuDelegate {
   let configStore = ConfigStore()
   var userConfig: UserConfig
   let stats: StatsLogger
+  let wallpaperMode: String
+  var activeTheme: WallpaperTheme
+  var themeMenu: NSMenu?
+  var wallpaperSelftestTimer: Timer?
 
   var stageDir: URL = URL(fileURLWithPath: FileManager.default.currentDirectoryPath)
   var packs: [CharacterPackInfo] = []
@@ -88,7 +92,11 @@ final class StageController: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
   init(options: LaunchOptions) {
     self.options = options
-    self.userConfig = configStore.load()
+    let loaded = configStore.load()
+    self.userConfig = loaded
+    self.wallpaperMode = options.wallpaperMode == "overlay" ? "overlay" : "self-drawn"
+    let requestedTheme = options.wallpaperTheme ?? loaded.wallpaperTheme
+    self.activeTheme = WallpaperTheme.find(requestedTheme)
     self.stats = StatsLogger(path: options.statsPath)
     super.init()
   }
@@ -118,6 +126,19 @@ final class StageController: NSObject, NSApplicationDelegate, NSMenuDelegate {
       logEvent("warning", ["message": "--level floating 仅用于测量/对照，不是默认桌面壁纸形态；默认启动为 desktop 层级"])
       if options.verbose { print("[stage] WARNING: --level floating is measurement-only; default is desktop layer") }
     }
+    if wallpaperMode == "overlay" {
+      logEvent("warning", ["message": "--wallpaper-mode overlay 仅用于内部对照，默认是 self-drawn 自绘壁纸层"])
+      if options.verbose { print("[stage] WARNING: --wallpaper-mode overlay is internal comparison only; default is self-drawn") }
+    }
+    if let requested = options.wallpaperTheme, !WallpaperTheme.isValid(requested) {
+      logEvent("wallpaper-theme-invalid", ["requested": requested, "fallback": activeTheme.id])
+    }
+    logEvent("wallpaper-config", [
+      "mode": wallpaperMode,
+      "themeId": activeTheme.id,
+      "themeName": activeTheme.name,
+      "windowOpaque": wallpaperMode != "overlay",
+    ])
 
     let power = currentPowerInfo()
     battery = power.onBattery
@@ -163,6 +184,11 @@ final class StageController: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
     if options.settingsSelfTest {
       DispatchQueue.main.asyncAfter(deadline: .now() + 1.6) { [weak self] in self?.runSettingsSelfTest() }
+    }
+    if options.wallpaperSelfTest {
+      wallpaperSelftestTimer = Timer.scheduledTimer(withTimeInterval: 2.2, repeats: false) { [weak self] _ in
+        self?.runWallpaperSelfTest()
+      }
     }
   }
 
@@ -260,6 +286,33 @@ final class StageController: NSObject, NSApplicationDelegate, NSMenuDelegate {
       "captureSummary": userConfig.agentConnector?.captureSummary ?? false,
       "dialogueOverride": userConfig.dialoguePath != nil || options.dialoguePath != nil,
     ])
+  }
+
+  /// 切换壁纸主题：原地更新所有舞台背景（不重建窗口/WebView），写回 config.json（schema v3）。
+  func updateWallpaperTheme(_ id: String) {
+    let theme = WallpaperTheme.find(id)
+    if theme.id == activeTheme.id { return }
+    activeTheme = theme
+    var cfg = userConfig
+    cfg.wallpaperTheme = theme.id
+    userConfig = configStore.save(cfg)
+    for stage in stages.values { stage.applyTheme(theme) }
+    logEvent("wallpaper-theme-changed", [
+      "themeId": theme.id,
+      "themeName": theme.name,
+      "windows": stages.count,
+      "backgroundViews": stages.values.filter { $0.hasBackground }.count,
+    ])
+    updateMenu()
+  }
+
+  func settingsThemeID() -> String { activeTheme.id }
+  func settingsWallpaperMode() -> String { wallpaperMode }
+
+  @objc private func selectWallpaperTheme(_ sender: NSMenuItem) {
+    guard let id = sender.representedObject as? String else { return }
+    updateWallpaperTheme(id)
+    settingsController?.refresh()
   }
 
   @objc func openSettingsAction() {
@@ -408,7 +461,8 @@ final class StageController: NSObject, NSApplicationDelegate, NSMenuDelegate {
       let stage = StageView(controller: self, screen: screen, stageDir: stageDir, pack: pack,
                             rendererSetting: rendererSetting(), fps: fpsSetting, idleSec: idleSecSetting,
                             layout: options.layout, level: options.level, options: options,
-                            bubbleConfig: bubbleConfigDict(), dialogueOverride: dialogueOverride, packDialogue: loadPackDialogue(pack))
+                            bubbleConfig: bubbleConfigDict(), dialogueOverride: dialogueOverride, packDialogue: loadPackDialogue(pack),
+                            theme: activeTheme, wallpaperMode: wallpaperMode)
       stages[stage.displayID] = stage
       stageOrder.append(stage.displayID)
       let token = NotificationCenter.default.addObserver(forName: NSWindow.didChangeOcclusionStateNotification, object: stage.window, queue: .main) { [weak self, weak stage] _ in
@@ -426,6 +480,10 @@ final class StageController: NSObject, NSApplicationDelegate, NSMenuDelegate {
         "backingScale": screen.backingScaleFactor,
         "pack": pack.id,
         "rendererRequested": rendererSetting(),
+        "wallpaperMode": wallpaperMode,
+        "wallpaperTheme": activeTheme.id,
+        "windowOpaque": stage.window.isOpaque,
+        "backgroundView": stage.hasBackground,
       ])
     }
     DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { [weak self] in
@@ -653,6 +711,10 @@ final class StageController: NSObject, NSApplicationDelegate, NSMenuDelegate {
         "hit": stages.values.contains { $0.cursorInside },
         "renderer": stages.values.first?.rendererKind ?? "none",
         "pack": activePack?.id ?? "",
+        "wallpaperMode": wallpaperMode,
+        "wallpaperTheme": activeTheme.id,
+        "backgroundSpeed": stages.values.first?.backgroundSpeed ?? 0,
+        "windowOpaque": stages.values.first?.window.isOpaque ?? false,
         "agentState": agentAggregate.state.rawValue,
         "agentActiveCount": agentAggregate.activeCount,
         "agentSessions": agentAggregate.sessionCount,
@@ -747,6 +809,11 @@ final class StageController: NSObject, NSApplicationDelegate, NSMenuDelegate {
       "viewport": body["viewport"] ?? [],
       "dpr": body["dpr"] ?? 0,
       "rect": body["rect"] ?? [:],
+      "wallpaperMode": wallpaperMode,
+      "wallpaperTheme": activeTheme.id,
+      "windowOpaque": stage.window.isOpaque,
+      "hasBackground": stage.hasBackground,
+      "backgroundAnimatedLayers": stage.backgroundAnimatedLayerCount,
     ])
     if let rect = body["rect"] as? [String: Any],
        let x = (rect["left"] as? NSNumber)?.doubleValue,
@@ -851,6 +918,8 @@ final class StageController: NSObject, NSApplicationDelegate, NSMenuDelegate {
     settingsController?.closeWindow()
     settingsController = nil
     durationTimer?.invalidate()
+    wallpaperSelftestTimer?.invalidate()
+    wallpaperSelftestTimer = nil
     simClickTimer?.invalidate()
     remoteNavTimer?.invalidate()
     hitTimer?.invalidate()
@@ -970,6 +1039,12 @@ final class StageController: NSObject, NSApplicationDelegate, NSMenuDelegate {
     sub.autoenablesItems = false
     charItem.submenu = sub
     menu.addItem(charItem)
+
+    let themeItem = NSMenuItem(title: "壁纸主题", action: nil, keyEquivalent: "")
+    let themeSub = NSMenu()
+    themeSub.autoenablesItems = false
+    themeItem.submenu = themeSub
+    menu.addItem(themeItem)
     menu.addItem(.separator())
 
     let quit = NSMenuItem(title: "退出 AI 酱", action: #selector(quitAction), keyEquivalent: "q")
@@ -987,6 +1062,7 @@ final class StageController: NSObject, NSApplicationDelegate, NSMenuDelegate {
     pauseItem = pause
     disableItem = disable
     characterMenu = sub
+    themeMenu = themeSub
     updateMenu()
   }
 
@@ -1034,7 +1110,7 @@ final class StageController: NSObject, NSApplicationDelegate, NSMenuDelegate {
     affectionStatsItem?.title = "互动 \(clicks) 次 · 陪伴 \(companion / 60) 分钟"
     resetAffectionItem?.isEnabled = true
     let agentText = agentAggregate.state.isActive ? " · Agent \(agentAggregate.label.isEmpty ? agentAggregate.state.rawValue : agentAggregate.label)" : ""
-    statusSummaryItem?.title = disabled ? "AI 酱壁纸 · 已停用（桌面为原壁纸）" : "AI 酱壁纸 · \(reasonLabel()) · \(targetFps) fps\(agentText)"
+    statusSummaryItem?.title = disabled ? "AI 酱壁纸 · 已停用（桌面为原壁纸）" : "AI 酱壁纸 · \(activeTheme.name) · \(reasonLabel()) · \(targetFps) fps\(agentText)"
     settingsItem?.title = "设置…"
     pauseItem?.title = paused ? "继续动画" : "暂停动画"
     pauseItem?.state = paused ? .on : .off
@@ -1050,6 +1126,17 @@ final class StageController: NSObject, NSApplicationDelegate, NSMenuDelegate {
       mi.state = pack.id == activePack?.id ? .on : .off
       mi.isEnabled = !disabled
       sub.addItem(mi)
+    }
+    if let ts = themeMenu {
+      ts.removeAllItems()
+      for theme in WallpaperTheme.all {
+        let mi = NSMenuItem(title: theme.name, action: #selector(selectWallpaperTheme(_:)), keyEquivalent: "")
+        mi.target = self
+        mi.representedObject = theme.id
+        mi.state = theme.id == activeTheme.id ? .on : .off
+        mi.isEnabled = !disabled && wallpaperMode != "overlay"
+        ts.addItem(mi)
+      }
     }
     settingsController?.refreshLive()
   }
@@ -1277,6 +1364,104 @@ final class StageController: NSObject, NSApplicationDelegate, NSMenuDelegate {
     settings.runSelfTest()
   }
 
+  /// 应用内壁纸形态自检（--wallpaper-selftest）：窗口层级/不透明/满屏/鼠标穿透/命中掩码/背景层/图标层顺序，
+  /// 不移动系统光标、不注入任何 OS 鼠标键盘事件。
+  func runWallpaperSelfTest() {
+    guard let stage = stages.values.first else {
+      logEvent("wallpaper-selftest", ["ok": false, "reason": "no-stage"])
+      return
+    }
+    let level = Int(stage.window.level.rawValue)
+    let wallpaperLevel = Int(CGWindowLevelForKey(.desktopWindow))
+    let iconLevel = Int(CGWindowLevelForKey(.desktopIconWindow))
+    let sf = stage.screen.frame
+    let wf = stage.window.frame
+    let frameOK = abs(wf.origin.x - sf.origin.x) < 0.5 && abs(wf.origin.y - sf.origin.y) < 0.5 && abs(wf.width - sf.width) < 0.5 && abs(wf.height - sf.height) < 0.5
+    let opaque = stage.window.isOpaque
+    let ignoresBlank = stage.window.ignoresMouseEvents
+    let noShadow = !stage.window.hasShadow
+    let notKey = !stage.window.canBecomeKey && !stage.window.canBecomeMain
+    let behaviorOK = stage.window.collectionBehavior.contains(.canJoinAllSpaces) && stage.window.collectionBehavior.contains(.stationary)
+    // 命中掩码：角色中心命中、桌面空白角落不命中
+    var charHit = false
+    var blankHit = true
+    var bboxCornerHit = true
+    if let m = stage.hitMask {
+      charHit = stage.hitAt(cssX: m.x + m.w / 2, cssY: m.y + m.h * 0.45)
+      blankHit = stage.hitAt(cssX: 12, cssY: 12)
+      bboxCornerHit = stage.hitAt(cssX: m.x + 2, cssY: m.y + 2)
+    }
+    let hasMask = stage.hitMask != nil
+    let bgOK = stage.hasBackground && stage.backgroundThemeID == activeTheme.id && stage.backgroundAnimatedLayerCount > 0
+    let bgSpeedBefore = stage.backgroundSpeed
+    // 状态联动：冻结 → 恢复（应用内调用，不涉及 OS 事件）
+    stage.applyWallpaperPlayback(reason: "paused", targetFps: 0)
+    let frozenSpeed = stage.backgroundSpeed
+    stage.applyWallpaperPlayback(reason: reason, targetFps: targetFps)
+    let resumedSpeed = stage.backgroundSpeed
+    // 窗口列表核对：本应用窗口层级与 Finder 桌面图标窗口层级
+    var ourLayer: Int?
+    var finderIconLayer: Int?
+    if let list = CGWindowListCopyWindowInfo([.optionOnScreenOnly], kCGNullWindowID) as? [[String: Any]] {
+      let pid = Int(ProcessInfo.processInfo.processIdentifier)
+      for win in list {
+        let ownerPid = win[kCGWindowOwnerPID as String] as? Int ?? 0
+        let layer = win[kCGWindowLayer as String] as? Int ?? 0
+        let owner = win[kCGWindowOwnerName as String] as? String ?? ""
+        let b = win[kCGWindowBounds as String] as? [String: Any] ?? [:]
+        let bw = b["Width"] as? Double ?? 0
+        let bh = b["Height"] as? Double ?? 0
+        if ownerPid == pid && abs(bw - Double(sf.width)) < 1 && abs(bh - Double(sf.height)) < 1 {
+          ourLayer = layer
+        }
+        if (owner == "访达" || owner == "Finder") && abs(bw - Double(sf.width)) < 1 && abs(bh - Double(sf.height)) < 1 {
+          finderIconLayer = layer
+        }
+      }
+    }
+    let observedLayer = ourLayer ?? level
+    let observedIconLayer = finderIconLayer ?? iconLevel
+    let levelOrderOK = observedLayer > wallpaperLevel && observedLayer < observedIconLayer
+    let ok = wallpaperMode == "self-drawn" && opaque && frameOK && ignoresBlank && noShadow && notKey && behaviorOK
+      && hasMask && charHit && !blankHit && !bboxCornerHit && bgOK && frozenSpeed == 0 && resumedSpeed > 0 && levelOrderOK
+    logEvent("wallpaper-selftest", [
+      "ok": ok,
+      "mode": wallpaperMode,
+      "themeId": activeTheme.id,
+      "windowLevel": level,
+      "wallpaperLevel": wallpaperLevel,
+      "finderIconLevel": observedIconLayer,
+      "observedOwnLayer": observedLayer,
+      "levelOrderOK": levelOrderOK,
+      "opaque": opaque,
+      "frameOK": frameOK,
+      "windowFrame": NSStringFromRect(wf),
+      "screenFrame": NSStringFromRect(sf),
+      "ignoresMouseBlank": ignoresBlank,
+      "noShadow": noShadow,
+      "notKey": notKey,
+      "behaviorOK": behaviorOK,
+      "hasHitMask": hasMask,
+      "characterHit": charHit,
+      "blankHit": blankHit,
+      "bboxCornerHit": bboxCornerHit,
+      "hasBackground": stage.hasBackground,
+      "backgroundThemeId": stage.backgroundThemeID ?? "",
+      "backgroundAnimatedLayers": stage.backgroundAnimatedLayerCount,
+      "backgroundSpeed": bgSpeedBefore,
+      "frozenSpeed": frozenSpeed,
+      "resumedSpeed": resumedSpeed,
+      "windowCount": stages.count,
+    ])
+    logEvent("wallpaper-selftest-freeze", [
+      "ok": frozenSpeed == 0 && resumedSpeed > 0,
+      "frozenSpeed": frozenSpeed,
+      "resumedSpeed": resumedSpeed,
+      "reason": reason,
+      "targetFps": targetFps,
+    ])
+  }
+
   // MARK: - 统计
 
   private func writeMeta() {
@@ -1302,6 +1487,11 @@ final class StageController: NSObject, NSApplicationDelegate, NSMenuDelegate {
       "canvasResolution": options.canvasResolution ?? 0,
       "os": ProcessInfo.processInfo.operatingSystemVersionString,
       "hitPollHz": 20,
+      "wallpaperMode": wallpaperMode,
+      "wallpaperTheme": activeTheme.id,
+      "windowOpaque": wallpaperMode != "overlay",
+      "backgroundImplementation": "core-animation-native",
+      "backgroundThemes": WallpaperTheme.all.map { $0.id },
       "simulatedBattery": simulatedBattery,
       "simulatedLock": simulatedLock,
       "startDisabled": disabled,

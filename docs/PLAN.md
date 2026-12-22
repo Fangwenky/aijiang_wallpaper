@@ -1,11 +1,12 @@
 # AI 酱壁纸引擎 · 项目规划
 
-> 状态：规划稿 v3（2026-12-22，v0.1 MVP 已完成）。已记录用户拍板的五项决定（MIT、性能优先、桌面动态壁纸且停用/退出还原本机原壁纸、安全验收项、仅 GitHub Releases 分发），详见第 8 节。
+> 状态：规划稿 v4（2026-12-22，v0.1 迭代 4 完成：默认壁纸形态改为自绘壁纸层动态壁纸，[ADR-0006](adr/0006-self-drawn-wallpaper-default.md)）。已记录用户拍板的决定（MIT、性能优先、桌面动态壁纸且停用/退出/崩溃还原本机原壁纸、安全验收项、仅 GitHub Releases 分发；2026-12-22 迭代 4 起默认形态为**自绘壁纸层动态壁纸**，旧「透明叠加」降为内部对照），详见第 8 节。
 > M0 技术预研已完成（2026-12-22）：实测报告 [docs/research/m0-macos-window.md](research/m0-macos-window.md)，ADR 见 [docs/adr/](adr/)。M0 结论：桌面层窗口策略通过；Electron 未满足性能硬预算（CPU 9.6%、内存 365 MB，空窗口下限 305 MB），原生 Swift + WKWebView 对比原型达标（CPU 7.75%、内存 122 MB）。
 > **外壳已确认切换原生 Swift 舞台进程 + WKWebView**（2026-12-22 用户答复「接受切换原生」，[ADR-0002](adr/0002-shell-electron-vs-native-wkwebview.md) Accepted）。渲染兼容性 spike 已完成（[docs/research/wkwebview-render-spike.md](research/wkwebview-render-spike.md)）：WebGL2 + PixiJS 可用、内存达标；透明视频定为原生 `AVPlayerLayer` + HEVC with alpha（页内 `<video>` 需手势、VP9 alpha 不支持）；**WebGL 呈现链路 CPU 约 11–13%，列为 v0.1 首要优化项**。
 > **v0.1 迭代 1 已完成（2026-12-22）**：原生 Swift 舞台宿主 + WKWebView 渲染层、原创占位角色包（分层 PNG 参数动画）、性能达标（默认 CSS 合成后端待机 30fps CPU 约 5.1%、内存 ~137–175 MB；PixiJS WebGL 12.2% / Canvas2D 8.26% 超预算 → [ADR-0003](adr/0003-renderer-backend-and-render-path.md) 改默认 CSS，未放宽预算），详见 [docs/research/v0.1-iter1-stage.md](research/v0.1-iter1-stage.md)。
 > **v0.1 迭代 3 / MVP 收尾已完成（2026-12-22）**：Agent 连接器（`aijiang-agent` CLI + `ConnectorCore` 共享库 + 本机 AF_UNIX Socket `~/.aijiang/run/aijiang.sock` 0600/目录 0700 + `~/.aijiang/agents/*.json` 原子状态文件监听兜底 + Claude Code hooks 生成/预览/显式确认备份写入 + 状态→角色动作/气泡/好感度映射 + 多会话聚合 + TTL 回落；MCP 仅预留）、最小设置窗口（原生 AppKit 普通窗口 level 0，从菜单栏「设置…」打开：角色/渲染/帧率/气泡频率/台词覆盖/好感度查看与重置/连接器状态与复制 3 步接入指引/隐私与数据目录/关于；`config.json` schema v2 校验迁移；ADR-0005）、`docs/research/v0.1-mvp-acceptance.md` 逐条对照 §5 验收并完成新功能后性能复测（虚拟显示器默认桌面层；不移动系统光标/不注入系统级输入，界面交互经应用内 `--settings-selftest` 等钩子验证）。未放宽预算。
 > **v0.1 迭代 2 已完成（2026-12-22）**：气泡说话（M1 雏形：桌面层窗口内 DOM、本地原创台词包、频率/冷却、点击/夜间/空闲/电池/升级选词、可自定义覆盖）+ 基础好感度（M2 雏形：点击/陪伴 XP、等级/升级台词、SQLite + .bak 备份与损坏恢复、0700/0600 权限、菜单栏摘要与重置）+ 透明视频（原生 `AVPlayerLayer` + `AVPlayerLooper` 播放 HEVC with alpha，角色包可选层/主体，失败/缺失/--no-video 回退 PNG，默认包保持纯 PNG，新增原创演示包）。默认桌面层与所有性能/截图均在虚拟显示器真实桌面层复测达标（待机 10 分钟均值 6.80% / RSS 129.2 MB；空闲 0.26%、遮挡 0.17%、模拟锁屏稳定段 0.34%、停用 0.05%、电池策略 15fps 5.29%；视频演示 160×200@8fps 5.71% / 191.5 MB），未放宽预算，详见 [docs/research/v0.1-iter2-bubble-affection-video.md](research/v0.1-iter2-bubble-affection-video.md) 与 [ADR-0004](adr/0004-bubble-affection-video.md)。`--level floating` 仅保留为显式测量/对照，不是默认形态。
+> **v0.1 迭代 4 已完成（2026-12-22，壁纸形态修正）**：按用户反馈「要的是动态壁纸本身」（2026-12-22 原话：「你这不就是在现在的电脑桌面上铺了一层东西吗，我要的是壁纸动态壁纸」）新增 [ADR-0006](adr/0006-self-drawn-wallpaper-default.md)（Accepted，取代 [ADR-0001](adr/0001-macos-window-strategy.md) 决策 1/3）：默认改为**不透明整屏自绘壁纸层窗口**（窗口层级不变：系统壁纸之上、Finder 图标之下、普通窗口之下），原生 Core Animation 绘制整屏动态主题背景（原创主题 `aurora-night` 极光星夜 / `sakura-dawn` 樱色晨曦）+ 既有透明 WKWebView 渲染层（角色/气泡/Agent/透明视频）同窗合成；待机 30fps 背景动画，电池/空闲/锁屏/遮挡冻结背景，停用/退出/崩溃销毁窗口回原壁纸；设置窗口新增「壁纸主题与预览」、菜单栏新增「壁纸主题」子菜单、`config.json` schema v3（`wallpaperTheme`）；旧透明叠加保留为内部对照 `--wallpaper-mode overlay`。性能与恢复实测见 [docs/research/v0.1-iter4-self-drawn-wallpaper.md](research/v0.1-iter4-self-drawn-wallpaper.md)。
 > 目标平台：macOS（arm64，开发机 macOS 27）
 > 仓库：https://github.com/Fangwenky/aijiang_wallpaper
 
@@ -66,11 +67,11 @@
   - 这是对系统窗口层级行为的依赖，属于**非公开契约**，系统升级可能改变行为（社区实践参考：ChillDesk 作者记录了 macOS 上用 `kCGDesktopWindowLevel` 把窗口放在壁纸之上、图标之下，并需注意用 `CGDisplayBounds` 对齐屏幕坐标系）。
 - 交互方案：默认角色区域可点、其余穿透；或提供「交互模式」热键临时让整窗接收鼠标。
 
-**已定：路径 A 是默认的「桌面动态壁纸」模式，并带一条不可妥协的产品底线**（2026-12-22 用户拍板）：
+**2026-12-22 迭代 4 改定（[ADR-0006](adr/0006-self-drawn-wallpaper-default.md) Accepted）：路径 A（透明叠加）不再是默认形态，默认改为下方路径 B（自绘壁纸层）；路径 A 降为内部对照 `--wallpaper-mode overlay`。** 「原壁纸保障」底线继续完全有效，并适用于自绘壁纸层：应用不修改系统壁纸设置、不写壁纸文件；停用/退出/崩溃销毁舞台窗口后桌面立即回到系统原壁纸。以下为原路径 A 决策记录（已被取代）：
 
 - **原壁纸保障**：角色不启动、被停用（暂停/停用开关）、退出或**异常崩溃**时，桌面必须就是本机原壁纸。应用**不修改系统壁纸设置**（不调用设置壁纸的 API / 不改 `com.apple.desktop` 等系统偏好），**不替换、不写入任何壁纸文件**；本机原壁纸始终由系统自己绘制，应用只是在其上叠加一层透明窗口。
 - 停用 = 销毁舞台窗口（不只是隐藏），窗口销毁后桌面自然回到原壁纸；退出时同样清理窗口；崩溃时由系统回收进程窗口，不允许留下不透明/空白窗口遮住桌面。M0 必须验证正常退出、停用、强制终止（`kill -9`）三种路径。
-- 因这条底线，**路径 B（自绘壁纸层接管桌面背景）不采用为默认模式，也不作为回退默认**；仅保留为 M0 可行性预研（P3）。路径 A 若在 macOS 27 上不可用，回退优先级为：原生舞台进程 + Web 渲染（保持桌面层透明窗口语义）> Tauri 2 > 置顶浮窗（需用户明确同意改变默认模式）。
+- ~~路径 B（自绘壁纸层接管桌面背景）不采用为默认模式，也不作为回退默认；仅保留为 M0 可行性预研（P3）~~ **已被 ADR-0006 取代（2026-12-22 迭代 4）**：用户明确否定透明叠加形态（「这不是动态壁纸，只是桌面上铺了一层东西」），默认改为路径 B 自绘壁纸层；回退优先级为：自绘壁纸层（原生 CA 背景 + WKWebView 前景）> 透明叠加对照模式（`--wallpaper-mode overlay`，需用户明确同意）> 置顶浮窗（需用户明确同意改变默认模式）。
 
 #### 路径 B：自绘壁纸窗口（替换壁纸层，Plash 模式）
 
@@ -79,7 +80,7 @@
 - 缺点：
   - 需要接管/隐藏系统壁纸（用户原来的壁纸要由应用来绘制），与系统「桌面与台前调度」设置、多显示器、壁纸轮播、锁屏切换的配合更复杂。
   - 窗口要同时处理好桌面图标、Mission Control、Spaces 切换的层级问题；实现量明显大于路径 A。
-- 结论：作为**后备方案**，如果 M0 发现路径 A 在 macOS 27 上不稳定，再评估。
+- 结论：~~作为后备方案，如果 M0 发现路径 A 在 macOS 27 上不稳定，再评估。~~ **2026-12-22 迭代 4 起成为默认形态（[ADR-0006](adr/0006-self-drawn-wallpaper-default.md)）**：不透明整屏桌面层窗口（层级仍为 `desktop+1 = -2147483622`，系统壁纸之上、Finder 图标之下）+ 原生 Core Animation 整屏动态主题背景 + 既有 WKWebView 角色/气泡/Agent 前景；应用不修改系统壁纸设置、不写壁纸文件，停用/退出/崩溃销毁窗口后桌面回到系统原壁纸（原壁纸保障不变）。
 
 #### 路径 C：置顶透明浮窗（桌宠模式，可作为可选模式）
 
@@ -122,7 +123,7 @@
   - 待机：默认 30 fps 上限（Live2D 可选 60 fps），不做无意义重绘，静态时零帧绘制；
   - 检测到电池供电、低电量（默认 ≤ 20%）或系统 Low Power Mode 时自动降帧（如 15 fps）并降低更新频率；插电恢复后回升。
 - **性能预算（硬性，2026-12-22 强化；M0/v0.1/v1.0 均须实测）**：
-  - **待机 CPU 平均 ≤ 8%**（Apple Silicon 整机 CPU 占用口径，30 fps、单显示器、单角色、透明桌面层窗口，10 分钟以上稳定测量；目标值 ≤ 5%，超标即视为不达标）；
+  - **待机 CPU 平均 ≤ 8%**（Apple Silicon 整机 CPU 占用口径，30 fps、单显示器、单角色、桌面层窗口（迭代 4 起为自绘壁纸层），10 分钟以上稳定测量；目标值 ≤ 5%，超标即视为不达标）；
   - **稳定内存（全部应用进程 RSS 之和）≤ 300 MB**（Electron 基线须在 M0 实测；超出则必须优化，优化后仍超出即触发外壳切换评估）；
   - 持续 GPU 占用可控（目标 ≤ 15%，以 `powermetrics`/Activity Monitor 可测口径为准），电池供电时不得让系统进入高功耗状态；
   - 锁屏/合盖唤醒后无泄漏、无窗口错位；遮挡/锁屏/空闲时 CPU 应回落到 ≈ 0%（相对待机 ≥ 90% 降幅）；
@@ -132,12 +133,12 @@
 
 ### 2.3 建议路线
 
-1. **MVP 使用路径 A（桌面层透明窗口）作为默认「桌面动态壁纸」模式**（已定），路径 C（置顶透明浮窗）作为可选的「陪伴模式」。
+1. **MVP 默认模式＝路径 B 自绘壁纸层（不透明整屏动态壁纸窗口，2026-12-22 迭代 4 经 ADR-0006 改定）**；旧路径 A 透明叠加保留为内部对照；路径 C（置顶透明浮窗）作为可选的「陪伴模式」。
 2. **M0 先做 3 个最小原型**在同一套渲染页面上跑：
    - P1：桌面层窗口 + 透明 + 鼠标穿透，验证 macOS 27 下层级、图标遮挡、Spaces、全屏、Stage Manager、多显示器与合盖唤醒，以及停用/退出/崩溃后原壁纸恢复。
    - P2：置顶透明浮窗 + 全屏可见，验证 accessory 激活策略与菜单栏/设置窗口共存。
    - P3：自绘壁纸层（路径 B）只做可行性验证，不投入完整实现。
-3. M0 产出测试矩阵与结论后，再锁定窗口策略进入 MVP。若路径 A 在 macOS 27 上出现不可接受的闪烁、掉帧或被系统回收，**不得**改用路径 B 接管系统壁纸（违反原壁纸底线）；回退顺序为：原生舞台进程 + Web 渲染 > Tauri 2 > 置顶浮窗（需用户确认改变默认模式）。
+3. M0 产出测试矩阵与结论后，再锁定窗口策略进入 MVP。~~若路径 A 在 macOS 27 上出现不可接受的闪烁、掉帧或被系统回收，不得改用路径 B 接管系统壁纸（违反原壁纸底线）~~ **该限制已被 ADR-0006 取代（2026-12-22）**：路径 B 自绘壁纸层现为默认，但仍须遵守原壁纸保障（不修改系统设置/文件，停用/退出/崩溃恢复原壁纸）；回退顺序为：自绘壁纸层 > 透明叠加对照模式（需用户确认）> 置顶浮窗（需用户确认改变默认模式）。
 4. **外壳已于 2026-12-22 定为首选的原生 Swift 舞台进程 + WKWebView（ADR-0002 Accepted）**；Electron 原型作为对照与回退保留。
 
 ### 2.4 Windows 何时纳入
@@ -170,7 +171,7 @@
 
 ### 3.2 角色渲染与动画格式
 
-- **渲染层**：自研轻量角色运行时 + 可插拔渲染后端。**v0.1 迭代 1 实测后默认改为 CSS 合成后端**（分层 `<img>` 仅更新动层 transform，见 ADR-0003）；PixiJS（WebGL 2D 渲染，MIT 许可）保留为可选后端（`--renderer pixi`，实测待机 CPU 12.2% 超 8% 预算），Canvas2D 为 `--renderer canvas`（实测 8.26%，略超）；**v0.1 迭代 2 已落地透明视频层**（Swift 宿主原生 `AVPlayerLayer` + `AVPlayerLooper`，位于同一桌面层窗口 WKWebView 之下，播放 HEVC with alpha，可选 `background` / `replace`，失败回退 PNG，默认包不启用）与**气泡 DOM**（同一窗口内 `pointer-events:none`，台词包由宿主注入，见 ADR-0004）。
+- **渲染层**：自研轻量角色运行时 + 可插拔渲染后端。**v0.1 迭代 1 实测后默认改为 CSS 合成后端**（分层 `<img>` 仅更新动层 transform，见 ADR-0003）；PixiJS（WebGL 2D 渲染，MIT 许可）保留为可选后端（`--renderer pixi`，实测待机 CPU 12.2% 超 8% 预算），Canvas2D 为 `--renderer canvas`（实测 8.26%，略超）；**v0.1 迭代 2 已落地透明视频层**（Swift 宿主原生 `AVPlayerLayer` + `AVPlayerLooper`，位于同一桌面层窗口 WKWebView 之下，播放 HEVC with alpha，可选 `background` / `replace`，失败回退 PNG，默认包不启用）与**气泡 DOM**（同一窗口内 `pointer-events:none`，台词包由宿主注入，见 ADR-0004）。**v0.1 迭代 4（2026-12-22）新增壁纸背景层**：同一桌面层窗口内 WKWebView 之下由原生 Core Animation 绘制整屏动态主题背景（`WallpaperBackgroundView`，原创主题 `aurora-night` / `sakura-dawn`，`WallpaperTheme.all` 注册），窗口不透明；角色/气泡/Agent/透明视频渲染层与桥接契约不变（ADR-0006）。
 - **默认开放格式「AI酱角色包」（Aijiang Character Pack）**：
   - `character.json`：角色元信息、默认尺寸、锚点、表情/动作表、声线/台词包引用；
   - 分层素材：身体、眼睛（睁/闭/半闭）、嘴型、头发、饰品等 PNG/WebP 分层图；
@@ -215,6 +216,7 @@
 - **舞台宿主（Swift / AppKit）**：唯一拥有系统能力的进程；创建窗口、读存储、起 Unix Socket、调度模块、合成透明视频层；不直接渲染角色像素。
 - **舞台 WKWebView（Web 渲染层）**：纯 UI/渲染，只加载本地打包内容；仅通过 `window.m0` 桥接（`WKScriptMessageHandler` 白名单消息 + 受限 `evaluateJavaScript`）与宿主通信；Web 内容运行在 WebKit 的沙箱化 WebContent 进程内，无原生能力（不暴露文件/命令执行）。Electron 对照组用等价 preload 桥接（`contextIsolation: true`、`nodeIntegration: false`、`sandbox: true`）。
 - **透明视频层**：Swift 宿主的 `AVPlayerLayer`（HEVC with alpha mp4），与 WebView 分层合成，不经页内 `<video>`。
+- **壁纸背景层（迭代 4）**：原生 `WallpaperBackgroundView`（Core Animation）在舞台窗口最底层绘制整屏动态主题背景，窗口不透明；主题 `aurora-night` / `sakura-dawn` 由 `WallpaperTheme` 注册，可经设置窗口/菜单栏/`--wallpaper-theme` 切换并持久化到 `config.json`（schema v3）。
 - **设置窗口**：v0.1 MVP 实现为原生 AppKit 普通窗口（level 0，不置顶、不常驻浮层；见 §3.7 与 ADR-0005），读写配置统一经宿主 `ConfigStore`（schema v2 校验/迁移）；原计划的 React/WKWebView 设置页推迟到 v0.2 按需演进。
 - **`aijiang-agent` CLI**：随应用分发的独立 Swift 可执行文件（`dist/Aijiang.app/Contents/MacOS/aijiang-agent`），与宿主共享 `ConnectorCore` 校验/映射/安装器逻辑；被 Agent Hook 调用，把事件发到 Unix Socket 或原子写入状态文件；`hooks claude-code` 生成/预览/确认写入 hooks；`mcp` 子命令当前仅预留（v0.2 实现 MCP Server）。
 - **不暴露公网端口**：所有连接器通信只走本机 Unix Domain Socket（权限 0600）或 `~/.aijiang/agents/` 状态文件。
@@ -257,8 +259,8 @@
 ### 3.7 设置面板
 
 - 入口：菜单栏图标 →「设置…」（⌘,）；MVP 未做角色右键菜单。
-- 页面：角色与外观（角色包、渲染后端、待机帧率上限）、气泡说话（开关与最小/最大间隔/冷却）、台词包覆盖（显示/选择 JSON/清除）、好感度（等级/经验/互动与陪伴统计、确认重置）、Agent 连接器（监听状态与权限、当前聚合、socket 路径、状态文件目录、summary 开关、一键复制 Claude Code 3 步接入指引）、隐私与数据目录（数据/连接器目录入口）、关于/版本、保存反馈。角色大小/位置、清空/导出数据、更新检查仍留待后续。
-- 技术（v0.1 MVP 已实现）：**原生 AppKit 普通窗口**（`SettingsWindowController`，level 0、`collectionBehavior=[.managed]`、不置顶、初始 620×900 且不超过屏幕可见区域、`NSScrollView` 可滚动，显式打开时居中到当前舞台屏），配置经宿主 `ConfigStore`（schema v2）校验/迁移/原子写；见 ADR-0005。原计划 React + TypeScript + Vite + `window.m0` 桥接的设置页推迟到 v0.2 按需演进（需重新做 CSP/桥接审查）。
+- 页面：壁纸主题与预览（迭代 4 新增：主题选择 + 实时预览）、角色与外观（角色包、渲染后端、待机帧率上限）、气泡说话（开关与最小/最大间隔/冷却）、台词包覆盖（显示/选择 JSON/清除）、好感度（等级/经验/互动与陪伴统计、确认重置）、Agent 连接器（监听状态与权限、当前聚合、socket 路径、状态文件目录、summary 开关、一键复制 Claude Code 3 步接入指引）、隐私与数据目录（数据/连接器目录入口）、关于/版本、保存反馈。角色大小/位置、清空/导出数据、更新检查仍留待后续。
+- 技术（v0.1 MVP 已实现）：**原生 AppKit 普通窗口**（`SettingsWindowController`，level 0、`collectionBehavior=[.managed]`、不置顶、初始 620×900 且不超过屏幕可见区域、`NSScrollView` 可滚动，显式打开时居中到当前舞台屏），配置经宿主 `ConfigStore`（schema v3，迭代 4 新增 `wallpaperTheme`）校验/迁移/原子写；见 ADR-0005、ADR-0006。原计划 React + TypeScript + Vite + `window.m0` 桥接的设置页推迟到 v0.2 按需演进（需重新做 CSP/桥接审查）。
 - 测试入口：`--open-settings`（打开窗口）与 `--settings-selftest`（应用内控件/事件自检，不注入 OS 鼠标键盘）。
 
 ---
@@ -383,6 +385,7 @@
 - 待机 CPU ≤ 8%、稳定内存 ≤ 300 MB（M0 设定预算，以真实角色运行时复测）；锁屏/遮挡/空闲时暂停渲染；spike 显示 WebGL 呈现链路当前约 11–13%，必须优化达标，若无法达标需提交用户决定调整帧率/预算或回退方案；
 - 满足 7.4 全部「安全验收项」；
 - 停用、退出、崩溃后桌面为本机原壁纸；
+- 壁纸本身是动态画面（迭代 4 起：整屏自绘动态壁纸层，背景与角色同窗合成；系统原壁纸设置/文件零触碰）；
 - 断网可用（全部 MVP 功能本地运行）。
 
 **v0.1 迭代 1 进展（2026-12-22，已完成）**
@@ -409,6 +412,16 @@
 - 验收：逐条对照 §5 MVP 验收标准与 §7.4.1 S1–S9 实测（虚拟显示器 3200×2000@1x、默认桌面层、未使用 `--level floating`），新功能后性能复测达标（数值见验收报告与 README）；停用/正常退出/`kill -9` 后截图区域像素差 0.000、壁纸 Store md5 不变；离线 sandbox 断网运行通过；菜单栏/设置交互与重置确认经应用内自检钩子验证（未注入 OS 输入；真实文件选择面板/物理点击留待 Computer Use/人工）。
 - 报告：[docs/research/v0.1-mvp-acceptance.md](research/v0.1-mvp-acceptance.md)；连接器文档：[docs/agent-connector.md](agent-connector.md)；决策：[docs/adr/0005-agent-connector-settings.md](adr/0005-agent-connector-settings.md)。
 - 仍未完成/后续：Codex `notify` 适配器、MCP Server 实现、更多连接器适配器；真实锁屏/睡眠唤醒、Stage Manager、物理外接屏、真实电池功耗、GPU 隔离占用；NSOpenPanel 实际文件选择/物理菜单点击/真实确认弹窗可由 Computer Use 或人工补测；视频 replace 模式下视频层动作适配；设置页 React/WKWebView 演进。
+
+**v0.1 迭代 4 进展（2026-12-22，已完成 · 壁纸形态修正）**
+
+- 完成「默认形态改为自绘壁纸层动态壁纸」（用户否定透明叠加层形态后由 [ADR-0006](adr/0006-self-drawn-wallpaper-default.md) 改定，取代 [ADR-0001](adr/0001-macos-window-strategy.md) 决策 1/3）：不透明整屏桌面层窗口（层级保持 `-2147483622`：系统壁纸之上、Finder 图标之下、普通窗口之下）+ 原生 Core Animation 整屏动态背景 `WallpaperBackgroundView`（两套原创程序绘制主题：`aurora-night` 极光星夜、`sakura-dawn` 樱色晨曦，不引入第三方素材）+ 既有透明 WKWebView 渲染层（角色/气泡/Agent/透明视频）同窗合成；不改渲染层业务代码、不改桥接/CSP/本地 scheme。
+- 状态联动：待机 30fps 背景运行（root layer speed=1）；电池 15fps 与空闲/锁屏/遮挡/暂停时背景冻结（speed=0 + timeOffset 保持画面与时间连续）；停用/退出/`kill -9` 销毁窗口回到系统原壁纸。`--wallpaper-selftest` 与截图两帧对比验证冻结/恢复；`--settings-selftest` 新增 `settings-selftest-wallpaper`（主题切换后舞台不透明/背景一致/预览/持久化/恢复）；`config.json` schema v3 新增 `wallpaperTheme`（v2→v3 迁移单测覆盖）；Swift 单测 26 项通过。
+- 设置窗口新增「壁纸主题与预览」分区（主题下拉 + 动画预览 + 当前角色分层缩略），菜单栏新增「壁纸主题」子菜单；`--wallpaper-theme <id>` 可选覆盖，`--wallpaper-mode overlay` 保留旧透明叠加为内部对照（启动 warning、不在设置暴露）。
+- 性能硬预算（虚拟显示器 3200×2000@1x、默认自绘壁纸层、CSS + 气泡 + 好感度 + 连接器、外部 cputime 口径）：待机 60 s CPU 均值 6.78% / RSS 峰 120.4 MB / fps 30.1，10 分钟长测 **CPU 均值 6.63%（单点峰 8.51%）/ RSS 峰 113.9 MB / fps 30.0**，空闲 0.61%、遮挡 0.30%、模拟锁屏 0.42%、停用 0.16%、电池策略 6.19%（15 fps，背景冻结），详见 [v0.1 迭代 4 报告](research/v0.1-iter4-self-drawn-wallpaper.md)；均满足 ≤8% / ≤300 MB 硬预算，未放宽预算。WindowServer 合成器侧额外开销已在 ADR-0006 与报告中诚实披露（不计入应用进程口径，列为后续优化/人工补测项）。
+- 原壁纸保障复核：停用/正常退出/`kill -9` 后整屏（除菜单栏）与基线逐像素一致（meanAbsDiff 0.000）、应用窗口与进程为 0、系统壁纸 Store md5 不变；普通 level 0 窗口完全盖住壁纸；Finder 图标窗口层级（`winlist` 实测）仍高于壁纸窗口。
+- 证据限制如实记录：macOS 仅主显示器绘制桌面图标，虚拟显示器无法拍桌面图标叠加截图；按「不在主屏弹窗/测试用虚拟显示器」约束未在主屏建窗，以 `winlist` 层级 + 应用内层级自检 + M0 同类 P3 证据交叉证明；OS 级真实鼠标点击角色/图标、真实锁屏/睡眠唤醒、Stage Manager、物理外接屏、真实电池整机功耗留待人工/受控补测。
+- 报告：[docs/research/v0.1-iter4-self-drawn-wallpaper.md](research/v0.1-iter4-self-drawn-wallpaper.md)；决策：[docs/adr/0006-self-drawn-wallpaper-default.md](adr/0006-self-drawn-wallpaper-default.md)。
 
 ### v0.2
 
@@ -462,7 +475,7 @@ aijiang_wallpaper/
 └─ .gitignore
 ```
 
-> 当前仓库处于 v0.1 迭代 2 完成阶段：在迭代 1 基础上，`apps/desktop/` 新增 `Affection.swift`、`StageVideo.swift` 与 Swift Testing 单测 `Tests/AijiangStageTests/`；`packages/renderer/` 新增 `src/bubble/{dialogue,scheduler,ui}.ts` 与 `tests/bubble.test.ts`；`resources/characters/` 新增默认包 `dialogue.json` 与原创透明视频演示包 `aijiang-original-video-demo/`；`scripts/` 新增视频素材生成脚本 `generate-video-demo.swift/.sh`，`perf/measure.py` 纳入 `VTDecoderXPCService`；`docs/` 新增 `dialogue-pack-format.md`、`adr/0004-bubble-affection-video.md` 与 `research/v0.1-iter2-bubble-affection-video.md`。`packages/core/`、`apps/agent-cli/`、`packages/connector-protocol/`、`packages/modules/`、`packages/shared/` 等目录在后续迭代创建，不提前占位。
+> 当前仓库处于 v0.1 迭代 2 完成阶段：在迭代 1 基础上，`apps/desktop/` 新增 `Affection.swift`、`StageVideo.swift` 与 Swift Testing 单测 `Tests/AijiangStageTests/`；`packages/renderer/` 新增 `src/bubble/{dialogue,scheduler,ui}.ts` 与 `tests/bubble.test.ts`；`resources/characters/` 新增默认包 `dialogue.json` 与原创透明视频演示包 `aijiang-original-video-demo/`；`scripts/` 新增视频素材生成脚本 `generate-video-demo.swift/.sh`，`perf/measure.py` 纳入 `VTDecoderXPCService`；`docs/` 新增 `dialogue-pack-format.md`、`adr/0004-bubble-affection-video.md` 与 `research/v0.1-iter2-bubble-affection-video.md`。`packages/core/`、`apps/agent-cli/`、`packages/connector-protocol/`、`packages/modules/`、`packages/shared/` 等目录在后续迭代创建，不提前占位。**v0.1 迭代 4（2026-12-22）**：`apps/desktop/` 新增 `WallpaperTheme.swift`、`WallpaperBackgroundView.swift`、`WallpaperPreviewView.swift` 与单测 `WallpaperThemeTests.swift`，修改 `StageWindow/StageView/StageController/SettingsWindowController/ConfigStore/Options` 支持自绘壁纸层与主题；`docs/` 新增 `adr/0006-self-drawn-wallpaper-default.md` 与 `research/v0.1-iter4-self-drawn-wallpaper.md`。
 
 ### 6.2 开发约定
 
@@ -545,7 +558,7 @@ aijiang_wallpaper/
 
 | 风险 | 影响 | 应对 |
 | --- | --- | --- |
-| 桌面层窗口依赖系统窗口层级行为，macOS 升级可能失效 | 角色不可见/层级错误 | M0 在 macOS 27 实测；平台适配层隔离；准备路径 C/B 回退 |
+| 桌面层窗口依赖系统窗口层级行为，macOS 升级可能失效 | 角色/壁纸不可见或层级错误 | M0 在 macOS 27 实测；平台适配层隔离；`--wallpaper-selftest` 回归层级自检；准备回退（透明叠加对照模式 `--wallpaper-mode overlay` / 置顶浮窗，需用户确认） |
 | Stage Manager / 全屏 / Spaces 行为不确定 | 角色在某些场景消失或错位 | M0 测试矩阵覆盖；提供模式切换 |
 | WKWebView WebGL 呈现链路 CPU 偏高（spike 约 11–13%，裸最小页 11.19%） | 待机 CPU 超 8% 预算 | **v0.1 迭代 1 已处置**：真实角色运行时复测 PixiJS WebGL 12.20%、Canvas2D 8.26%、CSS 合成后端 5.02–5.16% → 默认改为 CSS 合成后端并保留 PixiJS 可选，未放宽预算（ADR-0003）。若后续为特效/Live2D 回到 WebGL，需重新做性能验收。 |
 | Agent 工具接口变动 | 连接器失效 | 适配器隔离 + 通用状态文件/CLI 兜底 + 版本检测 |
@@ -568,9 +581,9 @@ aijiang_wallpaper/
    - 若 Electron 透明窗口实测明显不达标（优化后仍超出预算，或电池耗电不可接受）：M0 报告必须给出 **Tauri 2** 或 **原生 Swift 舞台进程 + Web 渲染** 的对比原型与切换建议，并写入 ADR（`docs/adr/`）。达标则锁定 Electron 并记录结论。
   - **2026-12-22 用户确认切换**：基于上述 M0 实测，用户答复「接受切换原生」→ ADR-0002 改为 Accepted，默认实现路径为原生 Swift 舞台进程 + WKWebView；Electron 保留为对照与回退。渲染兼容性 spike 见 `docs/research/wkwebview-render-spike.md`（WebGL/PixiJS 可用；透明视频走原生 AVPlayerLayer + HEVC alpha；WebGL CPU 待 v0.1 优化）。
 
-3. **默认显示模式：桌面动态壁纸（桌面层透明窗口，路径 A）为默认（已定）**
-   - 置顶透明浮窗保留为 v0.2 可选「陪伴模式」，自绘壁纸层仅做 M0 可行性预研、不作默认与回退默认。
-   - **硬性要求：角色不启动、被停用、退出或崩溃时，桌面必须就是本机原壁纸**。应用不修改系统壁纸设置、不替换/写入壁纸文件；提供「暂停/停用」开关（停用即销毁舞台窗口）；退出即清理窗口；异常退出后系统自动恢复原壁纸。M0 必须验证停用、正常退出、`kill -9` 崩溃三条路径（见 5 与 `docs/research/m0-macos-window.md`）。
+3. **默认显示模式：桌面动态壁纸（2026-12-22 迭代 4 经 ADR-0006 改定：自绘壁纸层——不透明整屏动态壁纸窗口）**
+   - 2026-12-22 用户否定「透明叠加层」形态（原话：「我要的是动态壁纸你懂吗，你做的这个不是动态壁纸，什么叫壁纸你告诉我？你这不就是在现在的电脑桌面上铺了一层东西吗，我要的是壁纸动态壁纸」）→ 默认改为自绘壁纸层：应用自己绘制整屏动态主题背景 + 角色/气泡/Agent 同窗合成；旧路径 A 透明叠加仅保留为内部对照 `--wallpaper-mode overlay`；置顶透明浮窗仍为 v0.2 可选「陪伴模式」。
+   - **硬性要求（继续有效）：角色不启动、被停用、退出或崩溃时，桌面必须就是本机原壁纸**。应用不修改系统壁纸设置、不替换/写入壁纸文件；提供「暂停/停用」开关（停用即销毁舞台窗口）；退出即清理窗口；异常退出后系统自动恢复原壁纸。M0/迭代 1–4 已验证停用、正常退出、`kill -9` 崩溃三条路径（见 5、`docs/research/m0-macos-window.md`、`docs/research/v0.1-iter4-self-drawn-wallpaper.md`）。
 
 4. **Live2D 与角色格式优先级：按原建议执行（用户未单独答复此问）**
    - 先做自研开放角色包格式「AI酱角色包（Aijiang Character Pack）」；Live2D / Spine 只作为**用户自备运行时**的可选适配器放在 v1.0，不随仓库或安装包分发 Cubism SDK / Spine Runtimes。

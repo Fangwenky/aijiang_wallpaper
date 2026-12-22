@@ -17,6 +17,10 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
   private var didPosition = false
 
   private var characterPopup: NSPopUpButton!
+  private var themePopup: NSPopUpButton!
+  private var themeSummaryLabel: NSTextField!
+  private var wallpaperFormLabel: NSTextField!
+  private var previewView: WallpaperPreviewView!
   private var rendererPopup: NSPopUpButton!
   private var fpsPopup: NSPopUpButton!
   private var bubbleCheckbox: NSButton!
@@ -45,6 +49,7 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
   }
 
   deinit {
+    previewView?.stop()
     window?.delegate = nil
   }
 
@@ -125,6 +130,25 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
     fpsPopup.widthAnchor.constraint(equalToConstant: 140).isActive = true
     stack.addArrangedSubview(makeRow("待机帧率上限", [fpsPopup]))
 
+    // 壁纸形态与主题（自绘壁纸层：整屏动态背景 + 角色）
+    addSection(stack, "壁纸主题与预览")
+    wallpaperFormLabel = makeWrappingLabel("", width: 520)
+    stack.addArrangedSubview(wallpaperFormLabel)
+    themePopup = NSPopUpButton()
+    themePopup.target = self
+    themePopup.action = #selector(themeChanged)
+    themePopup.widthAnchor.constraint(equalToConstant: 300).isActive = true
+    stack.addArrangedSubview(makeRow("壁纸主题", [themePopup]))
+    themeSummaryLabel = makeWrappingLabel("", width: 520)
+    stack.addArrangedSubview(themeSummaryLabel)
+    previewView = WallpaperPreviewView(frame: NSRect(x: 0, y: 0, width: 520, height: 150))
+    previewView.translatesAutoresizingMaskIntoConstraints = false
+    previewView.widthAnchor.constraint(equalToConstant: 520).isActive = true
+    previewView.heightAnchor.constraint(equalToConstant: 150).isActive = true
+    stack.addArrangedSubview(previewView)
+    let wallpaperHint = makeWrappingLabel("预览：左侧/整屏为动态壁纸主题背景，右侧为当前角色包。默认形态是自绘壁纸层——整屏动态画面就是壁纸本身（位于系统壁纸之上、桌面图标与普通窗口之下），空白区域鼠标穿透、不抢焦点。", width: 520)
+    stack.addArrangedSubview(wallpaperHint)
+
     // 气泡
     addSection(stack, "气泡说话")
     bubbleCheckbox = NSButton(checkboxWithTitle: "启用气泡台词（桌面层内 DOM，不抢焦点）", target: self, action: #selector(bubbleToggled))
@@ -202,7 +226,7 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
 
     // 关于
     addSection(stack, "关于")
-    let about = makeWrappingLabel("AI 酱壁纸引擎 v\(StageInfo.version)（v0.1 MVP）· MIT · 原生 Swift + WKWebView · 默认桌面层动态壁纸（不置顶、不修改系统壁纸）。GitHub: Fangwenky/aijiang_wallpaper", width: 520)
+    let about = makeWrappingLabel("AI 酱壁纸引擎 v\(StageInfo.version)（v0.1 迭代 4）· MIT · 原生 Swift + WKWebView + Core Animation · 默认自绘壁纸层（整屏动态背景 + 角色；不修改系统壁纸）。GitHub: Fangwenky/aijiang_wallpaper", width: 520)
     stack.addArrangedSubview(about)
 
     saveStatusLabel = NSTextField(labelWithString: "")
@@ -320,10 +344,12 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
   }
 
   func closeWindow() {
+    previewView?.stop()
     window?.orderOut(nil)
   }
 
   func windowShouldClose(_ sender: NSWindow) -> Bool {
+    previewView?.stop()
     sender.orderOut(nil)
     return false
   }
@@ -341,6 +367,28 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
     }
     if let active = c.activePack?.id, let idx = c.packs.firstIndex(where: { $0.id == active }) {
       characterPopup.selectItem(at: idx)
+    }
+
+    // 壁纸形态与主题
+    let modeText = c.settingsWallpaperMode() == "overlay"
+      ? "透明叠加层（内部对照模式 --wallpaper-mode overlay）"
+      : "自绘壁纸层：不透明整屏窗口，完整动态背景 + 角色（默认；系统壁纸之上、桌面图标与普通窗口之下）"
+    wallpaperFormLabel.stringValue = modeText
+    themePopup.removeAllItems()
+    for theme in WallpaperTheme.all {
+      themePopup.addItem(withTitle: theme.name)
+      themePopup.lastItem?.representedObject = theme.id
+    }
+    let currentTheme = WallpaperTheme.find(c.settingsThemeID())
+    if let idx = themePopup.itemArray.firstIndex(where: { ($0.representedObject as? String) == currentTheme.id }) {
+      themePopup.selectItem(at: idx)
+    }
+    themeSummaryLabel.stringValue = currentTheme.summary
+    if let pack = c.activePack {
+      let packDir = c.stageDir.appendingPathComponent("characters", isDirectory: true).appendingPathComponent(pack.dirName, isDirectory: true)
+      previewView.configure(theme: currentTheme, pack: pack, packDir: packDir)
+    } else {
+      previewView.configure(theme: currentTheme, pack: nil, packDir: nil)
     }
 
     let r = c.settingsRendererSetting()
@@ -429,6 +477,13 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
   }
 
   // MARK: - Actions
+
+  @objc private func themeChanged() {
+    guard let id = themePopup.selectedItem?.representedObject as? String else { return }
+    controller?.updateWallpaperTheme(id)
+    refresh()
+    flash("已切换壁纸主题：\(WallpaperTheme.find(id).name)")
+  }
 
   @objc private func characterChanged() {
     guard let id = characterPopup.selectedItem?.representedObject as? String else { return }
@@ -595,7 +650,7 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
     // 窗口属性与内容
     let texts = stackView.arrangedSubviews.flatMap { collectControlTexts($0) }
     func has(_ s: String) -> Bool { texts.contains { $0.contains(s) } }
-    let sections = ["角色与外观", "气泡说话", "台词包覆盖", "好感度", "Agent 连接器", "隐私与数据目录", "关于"]
+    let sections = ["角色与外观", "壁纸主题与预览", "气泡说话", "台词包覆盖", "好感度", "Agent 连接器", "隐私与数据目录", "关于"]
     let sectionsOK = sections.allSatisfy(has)
     let privacyOK = has("无遥测") && has("不采集 prompt") && has("summary 需显式开启")
     let aboutOK = has("v0.1.0") && has("Fangwenky/aijiang_wallpaper")
@@ -627,6 +682,46 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
     let charCount = characterPopup.numberOfItems
     characterChanged()
     log("settings-selftest-character", ["ok": charCount >= 1 && charTitle.contains("AI 酱"), "count": charCount, "selected": charTitle, "pack": c.activePack?.id ?? ""])
+
+    // 壁纸形态 / 主题切换 / 实时预览（应用内控件动作，不注入 OS 输入）
+    let themeCount = themePopup.numberOfItems
+    let startTheme = c.settingsThemeID()
+    let modeOK = c.settingsWallpaperMode() == "self-drawn"
+    let stageOpaqueOK = !c.stages.isEmpty && c.stages.values.allSatisfy { $0.window.isOpaque && $0.hasBackground && $0.backgroundThemeID == startTheme }
+    let previewOK = previewView.themeID == startTheme && previewView.characterPackID == (c.activePack?.id ?? "") && previewView.characterLayerCount > 0 && previewView.isAnimating
+    let formTextOK = wallpaperFormLabel.stringValue.contains("自绘壁纸层")
+    let other = WallpaperTheme.all.first(where: { $0.id != startTheme }) ?? WallpaperTheme.all[0]
+    if let idx = themePopup.itemArray.firstIndex(where: { ($0.representedObject as? String) == other.id }) { themePopup.selectItem(at: idx) }
+    themeChanged()
+    let switchedTheme = c.settingsThemeID()
+    let switchedConfig = c.userConfig.wallpaperTheme
+    let switchedStage = !c.stages.isEmpty && c.stages.values.allSatisfy { $0.backgroundThemeID == other.id && $0.window.isOpaque }
+    let switchedPreview = previewView.themeID == other.id
+    let persisted = c.configStore.load().wallpaperTheme
+    if let idx = themePopup.itemArray.firstIndex(where: { ($0.representedObject as? String) == startTheme }) { themePopup.selectItem(at: idx) }
+    themeChanged()
+    let restoredTheme = c.settingsThemeID()
+    let restoredPreview = previewView.themeID == startTheme
+    let themeOK = themeCount == WallpaperTheme.all.count && themeCount >= 2 && switchedTheme == other.id && switchedConfig == other.id && persisted == other.id && switchedStage && switchedPreview && restoredTheme == startTheme && restoredPreview
+    log("settings-selftest-wallpaper", [
+      "ok": modeOK && stageOpaqueOK && previewOK && formTextOK && themeOK,
+      "mode": c.settingsWallpaperMode(),
+      "modeOK": modeOK,
+      "stageOpaqueOK": stageOpaqueOK,
+      "previewOK": previewOK,
+      "formTextOK": formTextOK,
+      "themeCount": themeCount,
+      "startTheme": startTheme,
+      "switchedTheme": switchedTheme,
+      "switchedStage": switchedStage,
+      "switchedPreview": switchedPreview,
+      "restoredTheme": restoredTheme,
+      "themeOK": themeOK,
+      "previewThemeId": previewView.themeID,
+      "previewPackId": previewView.characterPackID,
+      "previewLayers": previewView.characterLayerCount,
+      "previewAnimating": previewView.isAnimating,
+    ])
 
     // 帧率
     if let idx = fpsPopup.itemArray.firstIndex(where: { $0.tag == 24 }) { fpsPopup.selectItem(at: idx) }

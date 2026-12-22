@@ -48,6 +48,10 @@ struct LaunchOptions {
   var agentHome: String?
   var openSettings = false
   var settingsSelfTest = false
+  // 迭代 4：自绘壁纸层形态与主题（wallpaper-mode overlay 仅内部对照；默认 self-drawn）
+  var wallpaperMode = "self-drawn"
+  var wallpaperTheme: String?
+  var wallpaperSelfTest = false
 
   static func parse(_ argv: [String]) -> LaunchOptions {
     var o = LaunchOptions()
@@ -123,6 +127,9 @@ struct LaunchOptions {
       case "agent-home": o.agentHome = takeValue(inline)
       case "open-settings": o.openSettings = true
       case "settings-selftest": o.settingsSelfTest = true
+      case "wallpaper-mode": o.wallpaperMode = (takeValue(inline) ?? "self-drawn").lowercased()
+      case "wallpaper-theme": o.wallpaperTheme = takeValue(inline)
+      case "wallpaper-selftest": o.wallpaperSelfTest = true
       case "start-disabled": o.startDisabled = true
       case "simulate-battery": o.simulateBattery = true
       case "simulate-lock": o.simulateLock = true
