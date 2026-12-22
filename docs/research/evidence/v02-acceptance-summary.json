@@ -1,0 +1,436 @@
+{
+  "date": "2026-12-23",
+  "baselineCommit": "1e3e229",
+  "environment": {
+    "os": "macOS 27.0 arm64 Apple M5 Pro",
+    "virtualDisplay": "displayID 42, 3200x2000@1x",
+    "loadAverageDuringRun": "2.70-2.94 (3:52-4:10)",
+    "windowServerCpuBaseline": "~39.7-40.4%",
+    "windowServerSamples": {
+      "selfDrawnStandby": [
+        45.5,
+        45.4
+      ],
+      "overlayStandby": [
+        42.1,
+        42.1
+      ],
+      "appIdleFrozen": [
+        42.9,
+        42.5
+      ]
+    }
+  },
+  "tests": {
+    "swift": "85 tests / 17 suites passed",
+    "renderer": "62 tests / 9 files passed",
+    "typecheck": "passed",
+    "buildAll": "passed",
+    "aijiangAgent": "0.2.0",
+    "appVersion": "0.2.0-dev"
+  },
+  "selftests": {
+    "settings": {
+      "ok": true,
+      "events": 23,
+      "note": "only ok:false is intentional llm-test invalid_key negative case; settings-selftest-done ok:true"
+    },
+    "onboarding": {
+      "ok": true,
+      "events": 6
+    },
+    "schedule": {
+      "ok": true,
+      "events": 1
+    },
+    "wallpaper": {
+      "ok": true,
+      "events": 2
+    },
+    "menu": {
+      "ok": true,
+      "events": 1
+    }
+  },
+  "perf": {
+    "battery": {
+      "cpuMean": 7.61,
+      "cpuMax": 7.88,
+      "cpuMin": 6.97,
+      "rssMeanMB": 131.7,
+      "rssMaxMB": 151.9,
+      "rssMinMB": 128.1,
+      "fpsMean": 15.1,
+      "fpsMin": 15,
+      "fpsMax": 16,
+      "targetFps": [
+        15
+      ],
+      "reasons": [
+        "battery"
+      ],
+      "durationSec": 30.0,
+      "samples": 10,
+      "visibleFlags": [
+        true
+      ]
+    },
+    "builtin-video-30": {
+      "cpuMean": 11.04,
+      "cpuMax": 12.12,
+      "cpuMin": 10.16,
+      "rssMeanMB": 200.4,
+      "rssMaxMB": 222.0,
+      "rssMinMB": 185.9,
+      "fpsMean": 30,
+      "fpsMin": 29,
+      "fpsMax": 31,
+      "targetFps": [
+        30
+      ],
+      "reasons": [
+        "standby"
+      ],
+      "durationSec": 30.0,
+      "samples": 10,
+      "visibleFlags": [
+        true
+      ]
+    },
+    "builtin-video-60": {
+      "cpuMean": 10.86,
+      "cpuMax": 11.79,
+      "cpuMin": 9.83,
+      "rssMeanMB": 197.3,
+      "rssMaxMB": 224.5,
+      "rssMinMB": 172.4,
+      "fpsMean": 30.1,
+      "fpsMin": 29,
+      "fpsMax": 31,
+      "targetFps": [
+        30
+      ],
+      "reasons": [
+        "standby"
+      ],
+      "durationSec": 60.0,
+      "samples": 20,
+      "visibleFlags": [
+        true
+      ]
+    },
+    "default-30": {
+      "cpuMean": 8.91,
+      "cpuMax": 9.5,
+      "cpuMin": 8.02,
+      "rssMeanMB": 139.5,
+      "rssMaxMB": 154.9,
+      "rssMinMB": 133.9,
+      "fpsMean": 30,
+      "fpsMin": 28,
+      "fpsMax": 31,
+      "targetFps": [
+        30
+      ],
+      "reasons": [
+        "standby"
+      ],
+      "durationSec": 30.0,
+      "samples": 10,
+      "visibleFlags": [
+        true
+      ]
+    },
+    "default-60": {
+      "cpuMean": 8.86,
+      "cpuMax": 9.21,
+      "cpuMin": 7.9,
+      "rssMeanMB": 141.4,
+      "rssMaxMB": 178.5,
+      "rssMinMB": 124.8,
+      "fpsMean": 30.1,
+      "fpsMin": 29,
+      "fpsMax": 31,
+      "targetFps": [
+        30
+      ],
+      "reasons": [
+        "standby"
+      ],
+      "durationSec": 60.0,
+      "samples": 20,
+      "visibleFlags": [
+        true
+      ]
+    },
+    "default-cfg-60": {
+      "cpuMean": 8.8,
+      "cpuMax": 10.15,
+      "cpuMin": 8.21,
+      "rssMeanMB": 140.3,
+      "rssMaxMB": 153.5,
+      "rssMinMB": 130.9,
+      "fpsMean": 30.1,
+      "fpsMin": 30,
+      "fpsMax": 31,
+      "targetFps": [
+        30
+      ],
+      "reasons": [
+        "standby"
+      ],
+      "durationSec": 60.0,
+      "samples": 20,
+      "visibleFlags": [
+        true
+      ]
+    },
+    "diag-fps15-30": {
+      "cpuMean": 7.81,
+      "cpuMax": 8.52,
+      "cpuMin": 7.2,
+      "rssMeanMB": 130.8,
+      "rssMaxMB": 142.2,
+      "rssMinMB": 125.0,
+      "fpsMean": 15.1,
+      "fpsMin": 15,
+      "fpsMax": 16,
+      "targetFps": [
+        15
+      ],
+      "reasons": [
+        "standby"
+      ],
+      "durationSec": 30.0,
+      "samples": 10,
+      "visibleFlags": [
+        true
+      ]
+    },
+    "diag-fps60-30": {
+      "cpuMean": 10.45,
+      "cpuMax": 10.84,
+      "cpuMin": 9.82,
+      "rssMeanMB": 152.5,
+      "rssMaxMB": 178.6,
+      "rssMinMB": 130.8,
+      "fpsMean": 60.1,
+      "fpsMin": 58,
+      "fpsMax": 61,
+      "targetFps": [
+        60
+      ],
+      "reasons": [
+        "standby"
+      ],
+      "durationSec": 30.0,
+      "samples": 10,
+      "visibleFlags": [
+        true
+      ]
+    },
+    "diag-overlay-30": {
+      "cpuMean": 9.04,
+      "cpuMax": 9.81,
+      "cpuMin": 8.51,
+      "rssMeanMB": 134.6,
+      "rssMaxMB": 176.8,
+      "rssMinMB": 129.4,
+      "fpsMean": 30.1,
+      "fpsMin": 29,
+      "fpsMax": 31,
+      "targetFps": [
+        30
+      ],
+      "reasons": [
+        "standby"
+      ],
+      "durationSec": 30.0,
+      "samples": 10,
+      "visibleFlags": [
+        true
+      ]
+    },
+    "diag-overlay-60": {
+      "cpuMean": 8.82,
+      "cpuMax": 9.49,
+      "cpuMin": 7.86,
+      "rssMeanMB": 135.8,
+      "rssMaxMB": 152.0,
+      "rssMinMB": 130.0,
+      "fpsMean": 30.1,
+      "fpsMin": 29,
+      "fpsMax": 31,
+      "targetFps": [
+        30
+      ],
+      "reasons": [
+        "standby"
+      ],
+      "durationSec": 60.0,
+      "samples": 20,
+      "visibleFlags": [
+        true
+      ]
+    },
+    "idle": {
+      "cpuMean": 0.43,
+      "cpuMax": 0.58,
+      "cpuMin": 0.0,
+      "rssMeanMB": 149.4,
+      "rssMaxMB": 175.8,
+      "rssMinMB": 128.5,
+      "fpsMean": 0,
+      "fpsMin": 0,
+      "fpsMax": 0,
+      "targetFps": [
+        0
+      ],
+      "reasons": [
+        "idle"
+      ],
+      "durationSec": 14.0,
+      "samples": 7,
+      "visibleFlags": [
+        true
+      ]
+    },
+    "local-stand-30": {
+      "cpuMean": 7.83,
+      "cpuMax": 8.53,
+      "cpuMin": 6.55,
+      "rssMeanMB": 133.8,
+      "rssMaxMB": 165.6,
+      "rssMinMB": 125.6,
+      "fpsMean": 30.1,
+      "fpsMin": 30,
+      "fpsMax": 31,
+      "targetFps": [
+        30
+      ],
+      "reasons": [
+        "standby"
+      ],
+      "durationSec": 30.0,
+      "samples": 10,
+      "visibleFlags": [
+        true
+      ]
+    },
+    "local-stand-60": {
+      "cpuMean": 8.24,
+      "cpuMax": 8.85,
+      "cpuMin": 7.54,
+      "rssMeanMB": 127.9,
+      "rssMaxMB": 133.6,
+      "rssMinMB": 126.6,
+      "fpsMean": 30.1,
+      "fpsMin": 30,
+      "fpsMax": 31,
+      "targetFps": [
+        30
+      ],
+      "reasons": [
+        "standby"
+      ],
+      "durationSec": 60.0,
+      "samples": 20,
+      "visibleFlags": [
+        true
+      ]
+    },
+    "lock": {
+      "cpuMean": 0.42,
+      "cpuMax": 0.97,
+      "cpuMin": 0.0,
+      "rssMeanMB": 167.9,
+      "rssMaxMB": 178.0,
+      "rssMinMB": 142.6,
+      "fpsMean": 0,
+      "fpsMin": 0,
+      "fpsMax": 0,
+      "targetFps": [
+        0
+      ],
+      "reasons": [
+        "locked"
+      ],
+      "durationSec": 14.0,
+      "samples": 7,
+      "visibleFlags": [
+        true
+      ]
+    },
+    "occluded": {
+      "cpuMean": 0.28,
+      "cpuMax": 0.49,
+      "cpuMin": 0.0,
+      "rssMeanMB": 163.4,
+      "rssMaxMB": 178.5,
+      "rssMinMB": 143.1,
+      "fpsMean": 0,
+      "fpsMin": 0,
+      "fpsMax": 0,
+      "targetFps": [
+        0
+      ],
+      "reasons": [
+        "occluded"
+      ],
+      "durationSec": 14.0,
+      "samples": 7,
+      "visibleFlags": [
+        false
+      ]
+    }
+  },
+  "restore": [
+    "=== pixel diff (0,60,3200,1940) ===",
+    "self-1s: meanAbsDiff=0.000 changedFrac=0.0000 pixels=6208000 size=3200x2000 rect=0,60,3200,1940",
+    "running: meanAbsDiff=81.024 changedFrac=0.9999 pixels=6208000 size=3200x2000 rect=0,60,3200,1940",
+    "disabled: meanAbsDiff=0.000 changedFrac=0.0000 pixels=6208000 size=3200x2000 rect=0,60,3200,1940",
+    "reenabled: meanAbsDiff=81.649 changedFrac=0.9999 pixels=6208000 size=3200x2000 rect=0,60,3200,1940",
+    "after-SIGTERM: meanAbsDiff=0.000 changedFrac=0.0000 pixels=6208000 size=3200x2000 rect=0,60,3200,1940",
+    "after-kill9: meanAbsDiff=0.000 changedFrac=0.0000 pixels=6208000 size=3200x2000 rect=0,60,3200,1940",
+    "=== store md5 ===",
+    "before=35af534bdf21ea2bd40ed4800ed77dc3 after=35af534bdf21ea2bd40ed4800ed77dc3 mtimeBefore=1794714195 mtimeAfter=1794714195",
+    "=== windows ===",
+    "win-baseline: matchedWindows=0",
+    "win-running: matchedWindows=1",
+    "win-disabled: matchedWindows=0",
+    "win-reenabled: matchedWindows=1",
+    "win-after-exit: matchedWindows=0",
+    "win-after-exit-all: matchedWindows=0",
+    "win-running2: matchedWindows=1",
+    "win-after-kill9: matchedWindows=0",
+    "win-after-kill9-all: matchedWindows=0",
+    "=== leftover processes ===",
+    "none"
+  ],
+  "security": {
+    "ipSockets": 0,
+    "unixSocketOnly": true,
+    "dirs0700_files0600": true,
+    "storeMd5Before": "35af534bdf21ea2bd40ed4800ed77dc3",
+    "storeMd5After": "35af534bdf21ea2bd40ed4800ed77dc3",
+    "storeMtimeUnchanged": true,
+    "logSecretScanLines": 0,
+    "leftoverProcesses": 0,
+    "keychainTestEntryCleared": true
+  },
+  "trackedImages": {
+    "total": 77,
+    "v01Iter5ThirdPartyJpg": [
+      "docs/research/evidence/v01-iter5-claude-sheet.jpg",
+      "docs/research/evidence/v01-iter5-claude-stand.jpg",
+      "docs/research/evidence/v01-iter5-deepseek-maid-chibi.jpg",
+      "docs/research/evidence/v01-iter5-deepseek-maid-stand.jpg",
+      "docs/research/evidence/v01-iter5-gpt-chibi.jpg",
+      "docs/research/evidence/v01-iter5-gpt-turnaround.jpg",
+      "docs/research/evidence/v01-iter5-minimax-octopus-m4.jpg",
+      "docs/research/evidence/v01-iter5-qwen-stand.jpg"
+    ],
+    "v01Iter5SettingsScreenshot": "docs/research/evidence/v01-iter5-settings-local-character.jpg",
+    "status": "reported for user decision; not deleted"
+  }
+}
