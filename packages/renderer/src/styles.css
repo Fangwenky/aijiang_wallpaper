@@ -1,3 +1,24 @@
+/* AI 酱壁纸引擎 · 壁纸视觉层（Night Glass / v0.1 迭代 7）
+ * Token 来源：docs/design/ui-redesign.md §2 / §6 / §7
+ * 约束：动画只动 transform/opacity；backdrop-filter 仅用于气泡/HUD/升级卡小面积元素；
+ * 无 Agent、无气泡时，隐藏态为 display:none 或 stowed（visibility:hidden + display:none），零常驻动画/合成开销。 */
+
+:root {
+  --accent: #6EE7D3;
+  --accent-soft: rgba(110, 231, 211, 0.15);
+  --accent-glow: rgba(110, 231, 211, 0.28);
+  --accent-border: rgba(110, 231, 211, 0.45);
+  --accent-gradient: linear-gradient(135deg, #58E6C8 0%, #6FA8FF 100%);
+  --text-primary: #F4F7FF;
+  --text-secondary: #B8C2E0;
+  --glass-bg: rgba(12, 17, 36, 0.86);
+  --glass-border: rgba(255, 255, 255, 0.16);
+  --glass-shadow: 0 10px 28px rgba(0, 0, 0, 0.38);
+  --agent-glass-bg: rgba(14, 20, 42, 0.84);
+  --hud-glass-bg: rgba(10, 15, 34, 0.78);
+  --font-ui: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Helvetica Neue", sans-serif;
+}
+
 html,
 body {
   margin: 0;
@@ -44,35 +65,39 @@ body {
   pointer-events: none;
 }
 
+/* ===== 点击反馈：爱心 20px 主题 accent 色 / 700ms 上浮 48px 淡出 ===== */
 .click-heart {
   position: fixed;
-  width: 24px;
-  height: 24px;
+  width: 20px;
+  height: 20px;
+  margin: -10px 0 0 -10px;
   pointer-events: none;
   z-index: 9999;
-  filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.25));
+  color: var(--accent);
+  filter: drop-shadow(0 2px 5px rgba(0, 0, 0, 0.28));
 }
 
-.click-heart::before,
-.click-heart::after {
-  content: '';
-  position: absolute;
-  width: 13px;
-  height: 21px;
-  background: #ff7aa2;
-  border-radius: 12px 12px 0 0;
+.click-heart svg {
+  display: block;
+  width: 100%;
+  height: 100%;
 }
 
-.click-heart::before {
-  left: 10px;
-  transform: rotate(-45deg);
-  transform-origin: 0 100%;
-}
-
-.click-heart::after {
-  left: 1px;
-  transform: rotate(45deg);
-  transform-origin: 100% 100%;
+/* 涨好感浮字「+2」：深色玻璃小胶囊保证浅色主题（樱色）上的对比度 */
+.click-gain {
+  position: fixed;
+  z-index: 9999;
+  pointer-events: none;
+  padding: 2px 7px 3px;
+  border-radius: 999px;
+  background: rgba(12, 17, 36, 0.78);
+  border: 1px solid var(--accent-border);
+  color: var(--accent);
+  font: 600 11.5px/1.2 var(--font-ui);
+  letter-spacing: 0.2px;
+  font-variant-numeric: tabular-nums;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.28);
+  white-space: nowrap;
 }
 
 /* 透明视频替代分层 PNG 时隐藏角色主体（气泡/爱心不受影响） */
@@ -80,7 +105,7 @@ body {
   visibility: hidden;
 }
 
-/* 角色头顶气泡：独立层，pointer-events:none 不拦截鼠标，也不进入命中掩码 */
+/* ===== 气泡层：角色头顶，pointer-events:none 不拦截鼠标，也不进入命中掩码 ===== */
 .bubble-layer {
   position: fixed;
   inset: 0;
@@ -90,51 +115,358 @@ body {
   contain: layout style;
 }
 
+/* 普通气泡：深色玻璃（半透明底 + 细描边 + 柔和阴影 + 16px 圆角），主题联动点缀 */
 .speech-bubble {
+  --bubble-lift: 12px;
   position: absolute;
-  max-width: 280px;
-  padding: 9px 14px 10px;
-  border-radius: 14px;
-  background: rgba(255, 255, 255, 0.96);
-  color: #2a2f45;
-  font: 500 14px/1.45 -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Helvetica Neue", sans-serif;
-  text-align: center;
-  white-space: pre-wrap;
-  word-break: break-word;
-  box-shadow: 0 4px 14px rgba(20, 26, 60, 0.18);
-  border: 1px solid rgba(120, 140, 220, 0.28);
+  box-sizing: border-box;
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  max-width: 300px;
+  padding: 10px 14px 11px;
+  border-radius: 16px;
+  background: var(--glass-bg);
+  -webkit-backdrop-filter: blur(18px) saturate(1.35);
+  backdrop-filter: blur(18px) saturate(1.35);
+  color: var(--text-primary);
+  border: 1px solid var(--glass-border);
+  box-shadow: var(--glass-shadow);
+  font: 500 14px/1.5 var(--font-ui);
+  letter-spacing: 0.1px;
+  text-align: left;
   pointer-events: none;
   opacity: 0;
   visibility: hidden;
-  transform: translate(-50%, calc(-100% - 10px)) scale(0.94);
+  transform: translate(-50%, calc(-100% - var(--bubble-lift) + 6px)) scale(0.96);
   transform-origin: 50% 100%;
-  transition: opacity 0.16s ease, transform 0.16s ease, visibility 0s linear 0.16s;
-  will-change: opacity, transform;
+  transition: opacity 140ms ease-in, transform 140ms ease-in, visibility 0s linear 140ms, border-color 200ms ease;
+  contain: layout style;
+}
+
+.speech-bubble.stowed {
+  display: none;
 }
 
 .speech-bubble.show {
   opacity: 1;
   visibility: visible;
-  transform: translate(-50%, calc(-100% - 10px)) scale(1);
-  transition: opacity 0.16s ease, transform 0.16s ease;
+  transform: translate(-50%, calc(-100% - var(--bubble-lift))) scale(1);
+  transition: opacity 180ms cubic-bezier(0.2, 0.8, 0.2, 1), transform 180ms cubic-bezier(0.2, 0.8, 0.2, 1),
+    visibility 0s linear 0s, border-color 200ms ease;
+  will-change: opacity, transform;
 }
 
+/* 尾巴：10×10 旋转 45°，同色底 + 右下描边（纯 CSS 绘制，无图片/无模糊断口） */
 .speech-bubble::after {
   content: '';
   position: absolute;
   left: 50%;
-  bottom: -7px;
-  width: 12px;
-  height: 12px;
-  background: rgba(255, 255, 255, 0.96);
-  border-right: 1px solid rgba(120, 140, 220, 0.28);
-  border-bottom: 1px solid rgba(120, 140, 220, 0.28);
+  bottom: -6px;
+  width: 10px;
+  height: 10px;
+  background: rgba(12, 17, 36, 0.92);
+  border-right: 1px solid var(--glass-border);
+  border-bottom: 1px solid var(--glass-border);
+  border-bottom-right-radius: 2px;
   transform: translateX(-50%) rotate(45deg);
-  border-bottom-right-radius: 3px;
 }
 
+.bubble-dot {
+  flex: none;
+  width: 6px;
+  height: 6px;
+  margin-top: 9px;
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 0 8px var(--accent-glow);
+  transition: background-color 200ms ease, box-shadow 200ms ease;
+}
 
-/* Agent 状态 → 角色动作（只做 GPU 合成 transform 动画；不创建窗口、不改变命中掩码） */
+.bubble-text {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  overflow: hidden;
+  min-width: 0;
+  white-space: pre-wrap;
+  word-break: break-word;
+  overflow-wrap: anywhere;
+}
+
+/* Agent 小额气泡：保留并弱化（14px 圆角、主题描边、状态色圆点） */
+.speech-bubble.agent {
+  gap: 6px;
+  max-width: 260px;
+  padding: 7px 12px 8px;
+  border-radius: 14px;
+  font-size: 13px;
+  line-height: 1.4;
+  color: #E8EEFF;
+  background: var(--agent-glass-bg);
+  -webkit-backdrop-filter: blur(14px) saturate(1.3);
+  backdrop-filter: blur(14px) saturate(1.3);
+  border-color: var(--accent-border);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.32);
+}
+
+.speech-bubble.agent::after {
+  background: rgba(14, 20, 42, 0.92);
+  border-right-color: var(--accent-border);
+  border-bottom-color: var(--accent-border);
+}
+
+.speech-bubble.agent .bubble-dot {
+  width: 6px;
+  height: 6px;
+  margin-top: 7px;
+}
+
+.speech-bubble.agent .bubble-text {
+  -webkit-line-clamp: 2;
+}
+
+.speech-bubble.agent[data-state="thinking"] .bubble-dot { background: #6EE7D3; box-shadow: 0 0 8px rgba(110, 231, 211, 0.45); }
+.speech-bubble.agent[data-state="running_tool"] .bubble-dot { background: #7FB4FF; box-shadow: 0 0 8px rgba(127, 180, 255, 0.45); }
+.speech-bubble.agent[data-state="waiting_approval"] .bubble-dot { background: #FFC66D; box-shadow: 0 0 8px rgba(255, 198, 109, 0.5); }
+.speech-bubble.agent[data-state="done"] .bubble-dot { background: #5BE49B; box-shadow: 0 0 8px rgba(91, 228, 155, 0.45); }
+.speech-bubble.agent[data-state="error"] .bubble-dot { background: #FF7A8A; box-shadow: 0 0 8px rgba(255, 122, 138, 0.5); }
+
+/* ===== 升级卡（复用 .bubble-layer）：轻玻璃 + 主题渐变进度条 ===== */
+.levelup-card {
+  position: absolute;
+  box-sizing: border-box;
+  width: 232px;
+  max-width: 280px;
+  padding: 10px 14px 11px;
+  border-radius: 14px;
+  background: rgba(12, 17, 36, 0.88);
+  -webkit-backdrop-filter: blur(18px) saturate(1.35);
+  backdrop-filter: blur(18px) saturate(1.35);
+  border: 1px solid var(--accent-glow);
+  box-shadow: var(--glass-shadow);
+  color: var(--text-primary);
+  pointer-events: none;
+  opacity: 0;
+  visibility: hidden;
+  transform: translate(-50%, calc(-100% - 10px)) scale(0.96);
+  transform-origin: 50% 100%;
+  transition: opacity 200ms ease-in, transform 200ms ease-in, visibility 0s linear 200ms, border-color 200ms ease;
+  contain: layout style;
+}
+
+.levelup-card.stowed {
+  display: none;
+}
+
+.levelup-card.show {
+  opacity: 1;
+  visibility: visible;
+  transform: translate(-50%, calc(-100% - 16px)) scale(1);
+  transition: opacity 240ms cubic-bezier(0.2, 0.8, 0.2, 1), transform 240ms cubic-bezier(0.2, 0.8, 0.2, 1),
+    visibility 0s linear 0s, border-color 200ms ease;
+  will-change: opacity, transform;
+}
+
+.levelup-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.levelup-heart {
+  flex: none;
+  display: inline-flex;
+  width: 12px;
+  height: 12px;
+  color: var(--accent);
+}
+
+.levelup-heart svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.levelup-title {
+  font: 600 13px/1.3 var(--font-ui);
+  letter-spacing: 0.1px;
+}
+
+.levelup-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 8px;
+}
+
+.levelup-track {
+  position: relative;
+  flex: 1;
+  height: 4px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.12);
+  overflow: hidden;
+}
+
+.levelup-fill {
+  position: absolute;
+  inset: 0;
+  border-radius: 999px;
+  background: var(--accent-gradient);
+  transform-origin: 0 50%;
+  transform: scaleX(0);
+  transition: transform 300ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.levelup-card:not(.show) .levelup-fill {
+  transition: none;
+}
+
+.levelup-xp {
+  flex: none;
+  color: var(--text-secondary);
+  font: 600 11.5px/1.2 var(--font-ui);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.1px;
+}
+
+/* ===== Agent 状态 HUD：右上角状态胶囊（仅活跃时显示，不进入命中掩码/不抢焦点） =====
+ * 窗口内容坐标从屏幕顶部开始（含菜单栏区域），top 36px 以避让菜单栏。 */
+.hud-layer {
+  position: fixed;
+  top: 36px;
+  right: 20px;
+  z-index: 9600;
+  pointer-events: none;
+  contain: layout style;
+}
+
+.agent-hud {
+  display: none;
+  align-items: center;
+  gap: 8px;
+  box-sizing: border-box;
+  height: 30px;
+  max-width: 320px;
+  padding: 0 12px;
+  border-radius: 999px;
+  background: var(--hud-glass-bg);
+  -webkit-backdrop-filter: blur(20px) saturate(1.3);
+  backdrop-filter: blur(20px) saturate(1.3);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+  color: var(--text-primary);
+  font: 500 12.5px/1 var(--font-ui);
+  letter-spacing: 0.1px;
+  white-space: nowrap;
+  pointer-events: none;
+  opacity: 0;
+  visibility: hidden;
+  transform: translateY(-4px);
+  transition: opacity 180ms ease-out, transform 180ms ease-out, visibility 0s linear 180ms,
+    border-color 160ms ease, background-color 160ms ease;
+  contain: layout style;
+}
+
+.agent-hud.visible {
+  display: flex;
+}
+
+.agent-hud.show {
+  opacity: 1;
+  visibility: visible;
+  transform: translateY(0);
+  transition: opacity 200ms ease-out, transform 200ms ease-out, visibility 0s linear 0s,
+    border-color 160ms ease, background-color 160ms ease;
+  will-change: opacity, transform;
+}
+
+.hud-dot {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--state-color, #8A93B2);
+  box-shadow: 0 0 10px var(--state-glow, transparent);
+}
+
+.hud-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.hud-count {
+  display: none;
+  color: rgba(244, 247, 255, 0.78);
+  font-variant-numeric: tabular-nums;
+}
+
+.agent-hud.has-count .hud-count {
+  display: inline;
+}
+
+.hud-source {
+  display: none;
+  padding-left: 8px;
+  border-left: 1px solid rgba(255, 255, 255, 0.12);
+  color: rgba(244, 247, 255, 0.7);
+  font-size: 12px;
+  font-weight: 400;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.agent-hud.has-source .hud-source {
+  display: inline;
+}
+
+.agent-hud[data-state="thinking"] {
+  --state-color: #6EE7D3;
+  --state-glow: rgba(110, 231, 211, 0.45);
+}
+
+.agent-hud[data-state="running_tool"] {
+  --state-color: #7FB4FF;
+  --state-glow: rgba(127, 180, 255, 0.42);
+}
+
+.agent-hud[data-state="waiting_approval"] {
+  --state-color: #FFC66D;
+  --state-glow: rgba(255, 198, 109, 0.48);
+  border-color: rgba(255, 198, 109, 0.55);
+}
+
+.agent-hud[data-state="done"] {
+  --state-color: #5BE49B;
+  --state-glow: rgba(91, 228, 155, 0.42);
+}
+
+.agent-hud[data-state="error"] {
+  --state-color: #FF7A8A;
+  --state-glow: rgba(255, 122, 138, 0.45);
+  border-color: rgba(255, 122, 138, 0.38);
+}
+
+@keyframes hud-pulse-16 {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.45; transform: scale(0.88); }
+}
+
+@keyframes hud-pulse-12 {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.45; transform: scale(0.88); }
+}
+
+.agent-hud.show[data-state="thinking"] .hud-dot {
+  animation: hud-pulse-16 1.6s ease-in-out infinite;
+}
+
+.agent-hud.show[data-state="waiting_approval"] .hud-dot {
+  animation: hud-pulse-12 1.2s ease-in-out infinite;
+}
+
+/* ===== Agent 状态 → 角色动作（只做 GPU 合成 transform 动画；不创建窗口、不改变命中掩码） ===== */
 @keyframes agent-think {
   0%, 100% { transform: rotate(-1.4deg) translateY(0); }
   50% { transform: rotate(1.8deg) translateY(-3px); }
@@ -167,22 +499,7 @@ body {
 #stage-root.agent-done .character-box { animation: agent-done 2.2s ease-in-out infinite; }
 #stage-root.agent-error .character-box { animation: agent-error 1.1s ease-in-out infinite; }
 
-/* 小额 Agent 气泡：更紧凑，仍为 pointer-events:none 的桌面层 DOM */
-.speech-bubble.agent {
-  max-width: 240px;
-  padding: 6px 11px 7px;
-  border-radius: 12px;
-  font-size: 13px;
-  line-height: 1.35;
-  background: rgba(245, 249, 255, 0.96);
-  border-color: rgba(96, 135, 220, 0.4);
-}
-.speech-bubble.agent::after {
-  background: rgba(245, 249, 255, 0.96);
-  border-right-color: rgba(96, 135, 220, 0.4);
-  border-bottom-color: rgba(96, 135, 220, 0.4);
-}
-
+/* ===== 可访问性：Reduce Motion（去位移/脉冲，只保留透明度与静态色） ===== */
 @media (prefers-reduced-motion: reduce) {
   #stage-root.agent-thinking .character-box,
   #stage-root.agent-running_tool .character-box,
@@ -190,5 +507,69 @@ body {
   #stage-root.agent-done .character-box,
   #stage-root.agent-error .character-box {
     animation: none;
+  }
+
+  .speech-bubble {
+    transform: translate(-50%, calc(-100% - var(--bubble-lift))) scale(1);
+    transition: opacity 140ms ease, visibility 0s linear 140ms, border-color 200ms ease;
+  }
+
+  .speech-bubble.show {
+    transform: translate(-50%, calc(-100% - var(--bubble-lift))) scale(1);
+    transition: opacity 180ms ease, visibility 0s linear 0s, border-color 200ms ease;
+  }
+
+  .levelup-card {
+    transform: translate(-50%, calc(-100% - 16px)) scale(1);
+    transition: opacity 200ms ease, visibility 0s linear 200ms, border-color 200ms ease;
+  }
+
+  .levelup-card.show {
+    transform: translate(-50%, calc(-100% - 16px)) scale(1);
+    transition: opacity 240ms ease, visibility 0s linear 0s, border-color 200ms ease;
+  }
+
+  .levelup-fill,
+  .levelup-card:not(.show) .levelup-fill {
+    transition: none;
+  }
+
+  .agent-hud {
+    transform: none;
+    transition: opacity 180ms ease, visibility 0s linear 180ms, border-color 160ms ease, background-color 160ms ease;
+  }
+
+  .agent-hud.show {
+    transform: none;
+    transition: opacity 200ms ease, visibility 0s linear 0s, border-color 160ms ease, background-color 160ms ease;
+  }
+
+  .agent-hud.show .hud-dot {
+    animation: none !important;
+  }
+}
+
+/* 降低透明度（若系统/WebKit 支持）：小面积玻璃降级为高不透明度实色底 */
+@media (prefers-reduced-transparency: reduce) {
+  .speech-bubble {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    background: rgba(12, 17, 36, 0.94);
+  }
+
+  .speech-bubble.agent {
+    background: rgba(14, 20, 42, 0.94);
+  }
+
+  .agent-hud {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    background: rgba(10, 15, 34, 0.94);
+  }
+
+  .levelup-card {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    background: rgba(12, 17, 36, 0.95);
   }
 }

@@ -1,6 +1,7 @@
 import './styles.css';
 import { getConfig, log, onHostEvent, onState, reportBubble, reportClick, reportError, reportFps, reportReady } from './bridge';
 import { AGENT_STATES, agentBubbleDurationMs, agentBubbleKey, agentBubbleText, agentEyeClosed, agentStateFromHost, agentVisualClass, type AgentVisualState } from './agent/status';
+import { HudView } from './agent/hud';
 import { loadDialogue, mergeBubbleOptions } from './bubble/dialogue';
 import { BubbleScheduler } from './bubble/scheduler';
 import { BubbleView } from './bubble/ui';
@@ -8,7 +9,9 @@ import { BlinkController, computePose } from './character/motion';
 import { loadImages, validateCharacterPack, type ImageMap } from './character/pack';
 import { computeLayout } from './layout';
 import { createRenderer, resolveBackend } from './renderers';
-import type { BubbleOptions, CharacterPack, FrameState, HostState, LayoutInfo, Pose, RendererConfig, RendererKind } from './types';
+import { applyThemeAccent } from './visual/theme';
+import { LevelUpView, MOTION, spawnClickHearts, spawnGain } from './visual/feedback';
+import type { BubbleCategory, BubbleOptions, CharacterPack, FrameState, HostState, LayoutInfo, Pose, RendererConfig, RendererKind } from './types';
 
 function errMessage(e: unknown): string {
   if (e instanceof Error) return `${e.message}\n${e.stack ?? ''}`;
@@ -28,6 +31,8 @@ interface Runtime {
   host: HTMLElement;
 }
 
+const BUBBLE_CATEGORIES: BubbleCategory[] = ['standby', 'night', 'idle', 'battery', 'click', 'levelup'];
+
 async function loadManifest(cfg: RendererConfig): Promise<unknown> {
   if (cfg.packManifest !== undefined) return cfg.packManifest;
   const url = new URL('character.json', new URL(cfg.packBase, window.location.href)).href;
@@ -36,31 +41,12 @@ async function loadManifest(cfg: RendererConfig): Promise<unknown> {
   return res.json();
 }
 
-function spawnHeart(x: number, y: number, durationMs: number): void {
-  const el = document.createElement('div');
-  el.className = 'click-heart';
-  el.style.left = `${x - 12}px`;
-  el.style.top = `${y - 24}px`;
-  document.body.appendChild(el);
-  if (typeof el.animate === 'function') {
-    const anim = el.animate(
-      [
-        { transform: 'translateY(0) scale(0.5)', opacity: 0 },
-        { transform: 'translateY(-26px) scale(1.1)', opacity: 1, offset: 0.25 },
-        { transform: 'translateY(-86px) scale(0.9)', opacity: 0 },
-      ],
-      { duration: durationMs, easing: 'cubic-bezier(0.2, 0.7, 0.3, 1)' },
-    );
-    anim.onfinish = () => el.remove();
-  } else {
-    window.setTimeout(() => el.remove(), 200);
-  }
-}
-
 async function boot(): Promise<void> {
   const host = document.getElementById('stage-root');
   if (!host) throw new Error('缺少 #stage-root');
   const cfg = await getConfig();
+  // 主题强调色：先用启动配置里的主题色，之后随宿主 state.themeAccent 联动（200ms 过渡）
+  applyThemeAccent(cfg.themeAccent);
   const manifest = await loadManifest(cfg);
   const pack = validateCharacterPack(manifest);
   const images = await loadImages(pack, cfg.packBase);
@@ -74,8 +60,12 @@ async function boot(): Promise<void> {
   // 气泡台词：台词包（独立覆盖 > 角色包 > 内置）+ 频率/冷却配置（宿主 config/CLI > 台词包 > 默认）
   const dialogue = await loadDialogue(pack, cfg, cfg.packBase, log);
   const bubbleOptions: BubbleOptions = mergeBubbleOptions(cfg.bubble, dialogue.options);
-  const bubbleView = new BubbleView();
+  let levelUpView: LevelUpView | null = null;
+  const bubbleView = new BubbleView(() => (levelUpView && levelUpView.isVisible() ? levelUpView.heightPx() + 10 : 0));
   bubbleView.setLayout(layout);
+  levelUpView = new LevelUpView(bubbleView.layerEl, () => bubbleView.refreshPosition());
+  levelUpView.setLayout(layout);
+  const hudView = new HudView();
   const scheduler = new BubbleScheduler(dialogue, bubbleOptions);
   scheduler.start(performance.now());
   log(`bubble configured enabled=${bubbleOptions.enabled} min=${bubbleOptions.minIntervalSec} max=${bubbleOptions.maxIntervalSec} cooldown=${bubbleOptions.cooldownSec} duration=${bubbleOptions.durationMs} clickCooldown=${bubbleOptions.clickCooldownSec}`);
@@ -98,6 +88,7 @@ async function boot(): Promise<void> {
   let lastReportFrames = 0;
   let clickStart = -1;
   let clickCooldownUntil = 0;
+  let lastClickPoint = { x: 0, y: 0 };
   let agentState: AgentVisualState = 'idle';
   let lastAgentSeq = -1;
   let lastAgentBubbleAt = -1e12;
@@ -115,10 +106,13 @@ async function boot(): Promise<void> {
     };
   }
 
-  function showBubble(decision: { category: string; text: string; trigger: string; lineIndex: number }): void {
-    const opts = scheduler.options;
-    if (!opts.enabled || !decision.text) return;
-    bubbleView.show(decision.text, opts);
+  function showBubble(
+    decision: { category: string; text: string; trigger: string; lineIndex: number },
+    opts?: { delayMs?: number },
+  ): void {
+    const options = scheduler.options;
+    if (!options.enabled || !decision.text) return;
+    bubbleView.show(decision.text, options, opts);
     reportBubble({ category: decision.category, trigger: decision.trigger, lineIndex: decision.lineIndex });
   }
 
@@ -127,6 +121,9 @@ async function boot(): Promise<void> {
     const label = typeof partial.agentLabel === 'string' ? partial.agentLabel.slice(0, 32) : '';
     const count = Math.max(0, Math.min(99, Math.round(Number(partial.agentActiveCount) || 0)));
     const summary = typeof partial.agentSummary === 'string' ? partial.agentSummary.slice(0, 80) : '';
+    const tool = typeof partial.agentTool === 'string' ? partial.agentTool.slice(0, 24) : '';
+    const source = typeof partial.agentSource === 'string' ? partial.agentSource.slice(0, 32) : '';
+    const sessions = Math.max(0, Math.min(99, Math.round(Number(partial.agentSessionCount) || 0)));
     const seq = typeof partial.agentSeq === 'number' ? partial.agentSeq : lastAgentSeq;
     const prevState = agentState;
     agentState = nextState;
@@ -136,6 +133,11 @@ async function boot(): Promise<void> {
     }
     const cls = agentVisualClass(nextState);
     if (cls) rt.host.classList.add(cls);
+    const hasAgentFields = partial.agentState !== undefined || partial.agentSeq !== undefined || partial.agentLabel !== undefined || partial.agentActiveCount !== undefined;
+    if (hasAgentFields) {
+      // 先更新 HUD（0ms），Agent 小额气泡延迟 120ms 出现，避免同一瞬间两处同时跳动
+      hudView.update({ state: nextState, label, tool, count, sessionCount: sessions, source });
+    }
     if (seq !== lastAgentSeq) {
       lastAgentSeq = seq;
       const input = { state: nextState, label, count, summary };
@@ -146,7 +148,12 @@ async function boot(): Promise<void> {
         const urgent = nextState === 'waiting_approval' || nextState === 'error' || nextState === 'done';
         const changed = nextState !== prevState || key !== lastAgentBubbleKey;
         if (changed && (urgent || now - lastAgentBubbleAt >= 1500)) {
-          bubbleView.show(text, bubbleOptions, { variant: 'agent', durationMs: agentBubbleDurationMs(bubbleOptions.durationMs) });
+          bubbleView.show(text, bubbleOptions, {
+            variant: 'agent',
+            durationMs: agentBubbleDurationMs(bubbleOptions.durationMs),
+            state: nextState,
+            delayMs: MOTION.agentBubbleDelayMs,
+          });
           reportBubble({ category: `agent_${nextState}`, trigger: 'agent', lineIndex: -1 });
           lastAgentBubbleAt = now;
           lastAgentBubbleKey = key;
@@ -162,7 +169,8 @@ async function boot(): Promise<void> {
     clickStart = now;
     const px = x ?? rt.layout.left + rt.layout.width / 2;
     const py = y ?? rt.layout.top + rt.layout.height * 0.42;
-    spawnHeart(px, py, pack.motions.click.heartMs ?? 760);
+    lastClickPoint = { x: px, y: py };
+    spawnClickHearts(px, py, { durationMs: MOTION.heartMs });
     reportClick({ x: Math.round(px), y: Math.round(py) });
     const decision = scheduler.onClick(now, bubbleContext());
     if (decision) showBubble(decision);
@@ -243,6 +251,7 @@ async function boot(): Promise<void> {
     const nextTarget = Math.max(0, Math.min(60, Math.round(partial.targetFps ?? targetFps)));
     const prevTarget = targetFps;
     state = { ...state, ...partial, targetFps: nextTarget };
+    if (typeof partial.themeAccent === 'string') applyThemeAccent(partial.themeAccent);
     targetFps = nextTarget;
     if (targetFps !== prevTarget) {
       if (targetFps <= 0) stopLoop();
@@ -259,8 +268,31 @@ async function boot(): Promise<void> {
     if (evt.type === 'simulate-click') triggerClick();
     else if (evt.type === 'level-up') {
       const level = Math.max(1, Math.round(Number(evt.level) || 1));
-      const decision = scheduler.onLevelUp(performance.now(), level);
-      if (decision) showBubble(decision);
+      levelUpView?.show({
+        level,
+        xpInLevel: Number(evt.xpInLevel),
+        xpNeeded: Number(evt.xpNeeded),
+      });
+      // 升级卡占位期间台词气泡延迟 1.2s 再出（设计 §6.3）
+      window.setTimeout(() => {
+        const decision = scheduler.onLevelUp(performance.now(), level);
+        if (decision) showBubble(decision, { delayMs: MOTION.agentBubbleDelayMs });
+      }, MOTION.levelUpBubbleDelayMs);
+    } else if (evt.type === 'affection-gain') {
+      const gx = typeof evt.x === 'number' ? evt.x : lastClickPoint.x;
+      const gy = typeof evt.y === 'number' ? evt.y : lastClickPoint.y;
+      spawnGain(gx, gy, evt.gained);
+    } else if (evt.type === 'simulate-bubble') {
+      // 测试钩子：不依赖真实时间/随机间隔，直接展示指定分类的一句台词（仅显式 host 事件触发）
+      const raw = String(evt.category || 'standby');
+      const cat = BUBBLE_CATEGORIES.includes(raw as BubbleCategory) ? (raw as BubbleCategory) : 'standby';
+      const lines = dialogue.lines[cat];
+      const text = lines && lines.length > 0 ? lines[0]! : '';
+      if (text) {
+        bubbleView.show(text, bubbleOptions);
+        reportBubble({ category: cat, trigger: 'simulate', lineIndex: 0 });
+        log(`simulate-bubble category=${cat}`);
+      }
     } else if (evt.type === 'video-status') {
       const active = evt.active === true;
       const mode = String(evt.mode || (pack.video?.mode ?? 'background'));
@@ -294,6 +326,7 @@ async function boot(): Promise<void> {
         rt.layout = layout;
         rt.renderer = renderer;
         bubbleView.setLayout(layout);
+        levelUpView?.setLayout(layout);
         reportReady({ renderer: rt.kind, packId: pack.id, viewport: [window.innerWidth, window.innerHeight], rect: layout, dpr: window.devicePixelRatio });
         // 0fps（空闲/锁屏/遮挡/暂停）重建后也要画出首帧，避免静态画面空白
         renderFrame(performance.now());

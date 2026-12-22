@@ -58,6 +58,8 @@ final class StageController: NSObject, NSApplicationDelegate, NSMenuDelegate {
   var durationTimer: Timer?
   var simClickTimer: Timer?
   var simClickRemaining = 0
+  var simulateAgentTimer: Timer?
+  var simulateBubbleTimer: Timer?
   var remoteNavTimer: Timer?
   var hitTickCounter = 0
   var stateTickCounter = 0
@@ -194,6 +196,19 @@ final class StageController: NSObject, NSApplicationDelegate, NSMenuDelegate {
         self?.stages.values.first?.attemptRemoteNavigationForTest()
       }
     }
+    // 迭代 7：壁纸视觉层测试钩子（模拟 Agent 状态 / 模拟气泡分类），不经过 socket、不注入 OS 输入
+    if options.simulateAgentState != nil {
+      simulateAgentTimer = Timer.scheduledTimer(withTimeInterval: max(0.2, options.simulateAgentDelay), repeats: false) { [weak self] _ in
+        self?.injectSimulatedAgent()
+      }
+    }
+    if let cat = options.simulateBubbleCategory {
+      simulateBubbleTimer = Timer.scheduledTimer(withTimeInterval: max(0.2, options.simulateBubbleDelay), repeats: false) { [weak self] _ in
+        guard let self = self else { return }
+        self.logEvent("simulate-bubble", ["category": cat, "windows": self.stages.count])
+        for s in self.stages.values { s.sendHostEvent(["type": "simulate-bubble", "category": cat]) }
+      }
+    }
     if options.openSettings || options.settingsSelfTest {
       DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { [weak self] in self?.openSettingsAction() }
     }
@@ -274,6 +289,34 @@ final class StageController: NSObject, NSApplicationDelegate, NSMenuDelegate {
     agentAggregate = host.currentAggregate()
   }
 
+  /// 测试钩子（--simulate-agent）：向聚合状态注入模拟 Agent 状态（应用内状态，不经过 socket/文件、不注入 OS 输入）。
+  private func injectSimulatedAgent() {
+    guard let raw = options.simulateAgentState else { return }
+    let state = AgentState(rawValue: raw) ?? .idle
+    let count = max(1, min(99, options.simulateAgentCount))
+    let sessions = max(1, min(99, options.simulateAgentSessions ?? count))
+    let label = options.simulateAgentLabel
+    let agg: AggregatedAgentState
+    if state == .idle {
+      agg = AggregatedAgentState()
+    } else {
+      agg = AggregatedAgentState(
+        state: state,
+        activeCount: count,
+        sessionCount: sessions,
+        label: label,
+        summary: nil,
+        updatedAt: Int(Date().timeIntervalSince1970 * 1000),
+        topSource: options.simulateAgentSource,
+        topSession: "simulated",
+        topProject: "demo",
+        topTool: state == .running_tool ? label : nil
+      )
+    }
+    logEvent("simulate-agent", ["state": state.rawValue, "count": count, "sessions": sessions, "label": label, "source": options.simulateAgentSource])
+    handleAgentAggregate(agg)
+  }
+
   private func handleAgentAggregate(_ agg: AggregatedAgentState) {
     let prev = agentAggregate
     agentAggregate = agg
@@ -333,6 +376,9 @@ final class StageController: NSObject, NSApplicationDelegate, NSMenuDelegate {
     cfg.wallpaperTheme = theme.id
     userConfig = configStore.save(cfg)
     for stage in stages.values { stage.applyTheme(theme) }
+    // 主题强调色联动：向渲染层推送新的 themeAccent（气泡/HUD/升级卡/爱心 200ms 过渡）
+    let themeState = currentStateDict()
+    for stage in stages.values { stage.pushState(themeState) }
     logEvent("wallpaper-theme-changed", [
       "themeId": theme.id,
       "themeName": theme.name,
@@ -718,6 +764,10 @@ final class StageController: NSObject, NSApplicationDelegate, NSMenuDelegate {
       "agentActiveCount": agentAggregate.activeCount,
       "agentLabel": agentAggregate.label,
       "agentSeq": agentSeq,
+      "agentTool": agentAggregate.topTool ?? "",
+      "agentSource": agentAggregate.topSource,
+      "agentSessionCount": agentAggregate.sessionCount,
+      "themeAccent": String(format: "#%06X", activeTheme.uiAccentHex),
     ]
     if let s = agentAggregate.summary, !s.isEmpty { dict["agentSummary"] = s }
     return dict
@@ -1012,6 +1062,17 @@ final class StageController: NSObject, NSApplicationDelegate, NSMenuDelegate {
     logEvent("click", ["x": x, "y": y, "display": stage.displayID])
     if let gain = affectionStore?.addClick() {
       logAffectionGain(gain)
+      // 点击涨好感反馈（+N 浮字）与升级卡数据（当前等级进度）随事件推给渲染层
+      let gainEvent: [String: Any] = [
+        "type": "affection-gain",
+        "gained": gain.gained,
+        "level": gain.level,
+        "xpInLevel": gain.xpInLevel,
+        "xpNeeded": gain.xpNeeded,
+        "x": x,
+        "y": y,
+      ]
+      for s in stages.values { s.sendHostEvent(gainEvent) }
       if gain.leveledUp { handleLevelUp(gain, stage: stage) }
       updateMenu()
     }
@@ -1077,6 +1138,8 @@ final class StageController: NSObject, NSApplicationDelegate, NSMenuDelegate {
     wallpaperSelftestTimer?.invalidate()
     wallpaperSelftestTimer = nil
     simClickTimer?.invalidate()
+    simulateAgentTimer?.invalidate()
+    simulateBubbleTimer?.invalidate()
     remoteNavTimer?.invalidate()
     hitTimer?.invalidate()
     stateTimer?.invalidate()
@@ -1584,7 +1647,13 @@ final class StageController: NSObject, NSApplicationDelegate, NSMenuDelegate {
   private func handleLevelUp(_ gain: AffectionGain, stage: StageView? = nil) {
     logEvent("affection-levelup", ["menuSummary": affectionMenuSummary(), "level": gain.level, "previousLevel": gain.previousLevel, "totalXp": gain.totalXP])
     for s in stages.values {
-      s.sendHostEvent(["type": "level-up", "level": gain.level])
+      s.sendHostEvent([
+        "type": "level-up",
+        "level": gain.level,
+        "xpInLevel": gain.xpInLevel,
+        "xpNeeded": gain.xpNeeded,
+        "totalXP": gain.totalXP,
+      ])
     }
   }
 

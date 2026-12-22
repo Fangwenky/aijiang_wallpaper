@@ -100,6 +100,8 @@ export interface RendererConfig {
   dialogueOverride?: unknown;
   /** 角色包内 dialogue.json 内容（由宿主读取注入，避免 WebView fetch 触碰 CSP connect-src 'none'） */
   dialoguePack?: unknown;
+  /** 当前壁纸主题强调色（#RRGGBB，极光 #6EE7D3 / 樱色 #FF9FB8）；渲染层写入 --accent 联动气泡/HUD/升级卡 */
+  themeAccent?: string;
 }
 
 export interface HostState {
@@ -117,6 +119,14 @@ export interface HostState {
   agentLabel?: string;
   agentSummary?: string;
   agentSeq?: number;
+  /** 最高优先级会话的工具名（如 Bash），HUD「正在执行 Bash」优先使用 */
+  agentTool?: string;
+  /** 最高优先级会话的来源（claude-code / codex …），HUD 右侧次级标注 */
+  agentSource?: string;
+  /** 聚合器活跃会话数（多会话时 HUD 显示「· N 个任务」） */
+  agentSessionCount?: number;
+  /** 当前壁纸主题强调色（#RRGGBB） */
+  themeAccent?: string;
 }
 
 export interface ReadyInfo {

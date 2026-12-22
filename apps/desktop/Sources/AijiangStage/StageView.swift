@@ -95,6 +95,7 @@ final class StageView: NSObject, WKScriptMessageHandler, WKNavigationDelegate, W
       "packSource": pack.source,
       "packBase": packBase,
       "packManifest": pack.manifest,
+      "themeAccent": String(format: "#%06X", theme.uiAccentHex),
     ]
     if let pr = options.pixiResolution { boot["pixiResolution"] = pr }
     if let cr = options.canvasResolution { boot["canvasResolution"] = cr }

@@ -65,6 +65,15 @@ struct LaunchOptions {
   var settingsPage: String?
   var menuSelfTest = false
   var showMenu = false
+  // 迭代 7：壁纸视觉层（HUD / 气泡 / 升级卡）应用内测试钩子（不注入 OS 输入、不新建窗口）
+  var simulateAgentState: String?
+  var simulateAgentDelay: Double = 2.0
+  var simulateAgentLabel: String = ""
+  var simulateAgentSource: String = "claude-code"
+  var simulateAgentCount: Int = 1
+  var simulateAgentSessions: Int?
+  var simulateBubbleCategory: String?
+  var simulateBubbleDelay: Double = 2.5
 
   static func parse(_ argv: [String]) -> LaunchOptions {
     var o = LaunchOptions()
@@ -150,6 +159,18 @@ struct LaunchOptions {
         if let v = takeValue(inline).flatMap(Int.init) { o.onboardingStep = max(0, min(4, v)) }
       case "menu-selftest": o.menuSelfTest = true
       case "show-menu": o.showMenu = true
+      case "simulate-agent": o.simulateAgentState = takeValue(inline)
+      case "simulate-agent-delay":
+        if let v = takeValue(inline).flatMap(Double.init) { o.simulateAgentDelay = max(0.2, min(60, v)) }
+      case "simulate-agent-label": o.simulateAgentLabel = takeValue(inline) ?? ""
+      case "simulate-agent-source": o.simulateAgentSource = takeValue(inline) ?? "claude-code"
+      case "simulate-agent-count":
+        if let v = takeValue(inline).flatMap(Int.init) { o.simulateAgentCount = max(1, min(99, v)) }
+      case "simulate-agent-sessions":
+        if let v = takeValue(inline).flatMap(Int.init) { o.simulateAgentSessions = max(1, min(99, v)) }
+      case "simulate-bubble": o.simulateBubbleCategory = takeValue(inline)
+      case "simulate-bubble-delay":
+        if let v = takeValue(inline).flatMap(Double.init) { o.simulateBubbleDelay = max(0.2, min(60, v)) }
       case "wallpaper-mode": o.wallpaperMode = (takeValue(inline) ?? "self-drawn").lowercased()
       case "wallpaper-theme": o.wallpaperTheme = takeValue(inline)
       case "wallpaper-selftest": o.wallpaperSelfTest = true
