@@ -22,7 +22,7 @@
 | 停用/退出/崩溃后是否还原本机原壁纸 | **通过**：正常退出、停用开关（SIGUSR1 等价托盘菜单）、`kill -9` 三条路径后截图与基线像素差 **0.000**、残留窗口 0、残留进程 0；系统壁纸 Store Index.plist md5 前后一致（`35af534bdf21ea2bd40ed4800ed77dc3`），未写任何壁纸文件 | §3.4 |
 | 性能：Electron 是否满足硬预算（CPU ≤8%、内存 ≤300MB） | **不满足**。30fps 待机：CPU 9.60%（Activity Monitor 口径，超 19%）、内存 365MB（超 22%）；**空透明窗口下限即 305MB**，已超 300MB 预算。CPU 9.6% 中命中轮询约 1%；空闲 1fps 0.98%、遮挡/暂停 0.06%（应用指标口径） | §3.5 |
 | 性能：原生 Swift + WKWebView 对比原型 | **满足**：同一渲染页 30fps：CPU 7.75%（≤8%，余量小）、内存 122MB（远低于 300MB），实测帧率 29.9fps | §3.6 |
-| 外壳是否需要切换 | **建议切换**舞台外壳为「原生 Swift 舞台进程 + WKWebView 渲染」（ADR-0002 状态 Proposed）。Electron 在内存硬约束下不可达；若用户接受放宽到内存 ≥450MB 且接受 CPU 优化后复测，可保留 Electron | [ADR-0002](../adr/0002-shell-electron-vs-native-wkwebview.md) |
+| 外壳是否需要切换 | **已确认切换**（2026-12-22）为「原生 Swift 舞台进程 + WKWebView 渲染」（ADR-0002 Accepted）。Electron 在内存硬约束下不可达；后续渲染 spike（[wkwebview-render-spike.md](wkwebview-render-spike.md)）确认 WebGL/PixiJS 可用、透明视频改走原生 AVPlayerLayer + HEVC alpha、WebGL CPU 待 v0.1 优化 | [ADR-0002](../adr/0002-shell-electron-vs-native-wkwebview.md) |
 | P3 自绘壁纸层 | 可行（桌面层不透明窗口可覆盖系统壁纸且图标仍在其上），但按已定决定**不采用为默认/回退** | §3.3 |
 
 ---
@@ -247,7 +247,7 @@
 - **GPU 隔离占用与电池功耗/续航**：无 root、无法拔电；只有整机 `ioreg` Device Utilization 噪声值。PLAN 的「GPU ≤ 15%」与「耗电」需在后续用 `powermetrics`/Instruments 实测。
 - **OS 级鼠标点击分发**：无辅助功能权限，仅验证 `ignoreMouseEvents` 状态切换与渲染层 handler 存在。
 - **托盘菜单实际点击 / 全局快捷键实际按键**：注册成功、代码路径由 SIGUSR1 等价触发验证；真实 UI 交互未点。
-- **WKWebView 兼容性**：WebGL/WebGPU、透明 WebM(VP9 alpha)、音频、Live2D/Spine 运行时均未验证；Canvas2D 占位渲染之外的渲染器表现未知。原生原型的命中测试、停用、托盘未实现。
+- **WKWebView 渲染兼容性（后续 spike 已覆盖一部分，2026-12-22）**：WebGL2 + PixiJS 可用、HEVC with alpha 由原生 AVPlayerLayer 透明播放、WKWebView 页内 `<video>` 需用户手势且不支持 VP9 alpha WebM（详见 `docs/research/wkwebview-render-spike.md`）。仍未验证：WebGPU 渲染、真实 PixiJS 角色运行时性能、音频实际出声、Live2D/Spine 运行时、10 分钟长测；原生原型的命中测试、停用、托盘未实现。
 - **Tauri 2 性能数字**：未建原型，属于推测（与 WKWebView 同引擎，预计与原生同量级）。
 - **macOS 系统行为契约**：依赖 `kCGDesktopWindowLevel` 邻域层级与非公开窗口行为（Spaces/Mission Control/全屏），系统升级可能改变。
 
@@ -255,7 +255,7 @@
 
 ## 6. 风险与后续
 
-1. **外壳切换风险**：原生 + WKWebView 满足预算，但会失去 Electron 的渲染一致性（Chromium 统一版本、PixiJS/Live2D 兼容已知）。v0.1 前必须先做「WKWebView + PixiJS(WebGL) + 透明 WebM」兼容 spike；失败则回退 Electron 并请用户决定是否放宽内存预算（建议 ≥450 MB）或接受 CPU 约 9.6%（或先用 WebGL 渲染器复测）。
+1. **外壳切换风险（已确认切换并完成 spike）**：原生 + WKWebView 满足内存预算，但 WebGL 呈现链路 CPU 偏高（spike 约 11–13%，裸最小页 11.19%）且页内 `<video>` 不能自动播放、VP9 alpha 不支持；应对：透明视频改原生 AVPlayerLayer + HEVC alpha，WebGL CPU 作为 v0.1 首要优化项复测。若优化后仍无法满足 ≤8%，回退 Electron 需用户决定是否放宽内存预算（建议 ≥450 MB）或接受 CPU 约 9.6%。详见 `docs/research/wkwebview-render-spike.md`。
 2. **CPU 预算余量**：两种外壳在 Canvas2D 占位下都接近 8%；正式渲染器应使用 WebGL（PixiJS）+ 静态零重绘 + 遮挡/锁屏/空闲彻底停 rAF（原型已验证空闲 1fps 用定时器可降至 0.98%）。
 3. **锁屏/睡眠/Stage Manager** 需人工按 §5 清单补测并记入 v0.1 验收。
 4. **显示变化去抖**与 **`setAlwaysOnTop(false)` 重置层级** 两个平台坑必须写进平台适配层实现与测试。

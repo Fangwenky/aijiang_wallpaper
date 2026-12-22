@@ -1,0 +1,255 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>AI 酱 · WKWebView 渲染兼容性 spike</title>
+<style>
+  html, body { margin: 0; width: 100%; height: 100%; background: transparent; overflow: hidden; }
+  #stage { position: absolute; inset: 0; }
+  #stage canvas { display: block; position: absolute; left: 0; top: 0; }
+  #videoLayer { position: absolute; left: 50%; top: 50%; width: 340px; height: 340px; transform: translate(-50%, -50%); pointer-events: none; }
+  #videoLayer video { width: 100%; height: 100%; display: block; background: transparent; }
+  #bubble { display: none; position: absolute; left: 20px; top: 16px; padding: 8px 14px; border-radius: 12px;
+    background: rgba(255,255,255,.92); color: #222; font: 600 16px -apple-system, sans-serif; box-shadow: 0 2px 10px rgba(0,0,0,.25); }
+</style>
+</head>
+<body>
+<div id="stage"></div>
+<div id="videoLayer"></div>
+<div id="bubble"></div>
+<script src="assets/pixi.min.js"></script>
+<script>
+(function () {
+  var q = new URLSearchParams(location.search);
+  var scene = q.get('scene') || 'both';
+  var videoKind = q.get('video') || 'webm';
+  var fpsTarget = Number(q.get('fps') || '30');
+  var post = function (o) {
+    try { if (window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.m0) window.webkit.messageHandlers.m0.postMessage(o); } catch (e) {}
+  };
+  function log() {
+    var m = Array.prototype.map.call(arguments, function (x) { return typeof x === 'string' ? x : JSON.stringify(x); }).join(' ');
+    post({ type: 'log', message: m });
+  }
+  window.addEventListener('error', function (e) { post({ type: 'error', message: 'window.onerror: ' + e.message + ' @' + e.filename + ':' + e.lineno }); });
+  window.addEventListener('unhandledrejection', function (e) { post({ type: 'error', message: 'unhandledrejection: ' + (e.reason && e.reason.stack || e.reason) }); });
+  ['error', 'warn'].forEach(function (k) {
+    var orig = console[k];
+    console[k] = function () { post({ type: 'console-' + k, message: Array.prototype.map.call(arguments, String).join(' ') }); return orig.apply(console, arguments); };
+  });
+
+  var pixiFrames = 0, videoFrames = 0, rafFrames = 0;
+  var lastReport = performance.now(), lastPixi = 0, lastVideo = 0;
+  var videoEl = null;
+
+  function reportTick(now) {
+    var dt = (now - lastReport) / 1000;
+    if (dt >= 1) {
+      var pixiFps = (pixiFrames - lastPixi) / dt;
+      var videoFps = (videoFrames - lastVideo) / dt;
+      lastPixi = pixiFrames; lastVideo = videoFrames; lastReport = now;
+      post({
+        type: 'fps', scene: scene, pixiFps: Number(pixiFps.toFixed(1)), videoFps: Number(videoFps.toFixed(1)),
+        pixiFrames: pixiFrames, videoFrames: videoFrames, rafFrames: rafFrames,
+        hidden: document.hidden, visibility: document.visibilityState,
+        videoTime: videoEl ? Number(videoEl.currentTime.toFixed(2)) : -1
+      });
+    }
+  }
+  function rafTicker() { requestAnimationFrame(function (ts) { rafFrames++; reportTick(performance.now()); rafTicker(); }); }
+
+  async function capabilityReport() {
+    var caps = { ua: navigator.userAgent, dpr: window.devicePixelRatio, screen: [screen.width, screen.height], languages: navigator.languages };
+    try {
+      var c = document.createElement('canvas');
+      var gl2 = c.getContext('webgl2');
+      var gl = gl2 || c.getContext('webgl');
+      caps.webgl2 = !!gl2; caps.webgl1 = !!gl;
+      if (gl) {
+        var ext = gl.getExtension('WEBGL_debug_renderer_info');
+        caps.glVendor = ext ? gl.getParameter(ext.UNMASKED_VENDOR_WEBGL) : gl.getParameter(gl.VENDOR);
+        caps.glRenderer = ext ? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER);
+        caps.glVersion = gl.getParameter(gl.VERSION);
+        caps.glMaxTexture = gl.getParameter(gl.MAX_TEXTURE_SIZE);
+        caps.glMaxRenderbuffer = gl.getParameter(gl.MAX_RENDERBUFFER_SIZE);
+        caps.glExtensions = (gl.getSupportedExtensions() || []).length;
+      }
+    } catch (e) { caps.webglError = String(e); }
+    caps.webgpu = !!navigator.gpu;
+    if (navigator.gpu) {
+      try {
+        var ad = await navigator.gpu.requestAdapter();
+        caps.webgpuAdapter = !!ad;
+        if (ad && ad.info) caps.webgpuInfo = { vendor: ad.info.vendor, architecture: ad.info.architecture, device: ad.info.device, description: ad.info.description };
+      } catch (e) { caps.webgpuError = String(e); }
+    }
+    var v = document.createElement('video');
+    caps.canPlayType = {
+      webmVp9: v.canPlayType('video/webm; codecs="vp9"'),
+      webmVp8: v.canPlayType('video/webm; codecs="vp8"'),
+      webmAv1: v.canPlayType('video/webm; codecs="av01.0.05M.08"'),
+      mp4H264: v.canPlayType('video/mp4; codecs="avc1.42E01E"'),
+      mp4Hevc: v.canPlayType('video/mp4; codecs="hvc1"')
+    };
+    try {
+      caps.mediaSource = {
+        vp9: !!(window.MediaSource && MediaSource.isTypeSupported('video/webm; codecs="vp9"')),
+        hevc: !!(window.MediaSource && MediaSource.isTypeSupported('video/mp4; codecs="hvc1"'))
+      };
+    } catch (e) { caps.mediaSourceError = String(e); }
+    caps.videoDecoder = typeof VideoDecoder !== 'undefined';
+    caps.audioDecoder = typeof AudioDecoder !== 'undefined';
+    caps.offscreenCanvas = typeof OffscreenCanvas !== 'undefined';
+    caps.rvfc = typeof HTMLVideoElement !== 'undefined' && 'requestVideoFrameCallback' in HTMLVideoElement.prototype;
+    caps.createImageBitmap = typeof createImageBitmap !== 'undefined';
+    try {
+      var ac = new (window.AudioContext || window.webkitAudioContext)();
+      caps.audio = ac.state; if (ac.close) ac.close().catch(function () {});
+    } catch (e) { caps.audioError = String(e); }
+    post({ type: 'capabilities', caps: caps });
+  }
+
+  var pixiApp = null;
+  async function startWebGL() {
+    if (!window.PIXI) throw new Error('PIXI global not found');
+    var app = new PIXI.Application();
+    var smallCanvas = q.get('canvas') === 'small';
+    var w = smallCanvas ? 400 : window.innerWidth, h = smallCanvas ? 500 : window.innerHeight;
+    await app.init({
+      width: w, height: h, backgroundAlpha: 0, antialias: true,
+      resolution: window.devicePixelRatio || 1, autoDensity: true,
+      preference: 'webgl', autoStart: false
+    });
+    if (smallCanvas) { app.canvas.style.left = (window.innerWidth - w) + 'px'; app.canvas.style.top = (window.innerHeight - h) + 'px'; }
+    var kind = app.renderer && app.renderer.gl ? 'webgl' : 'other';
+    var rinfo = { kind: kind, ctor: app.renderer && app.renderer.constructor && app.renderer.constructor.name };
+    try {
+      var gl = app.renderer.gl;
+      if (gl) {
+        var ext = gl.getExtension('WEBGL_debug_renderer_info');
+        rinfo.renderer = ext ? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER);
+        rinfo.version = gl.getParameter(gl.VERSION);
+      }
+    } catch (e) { rinfo.error = String(e); }
+    post({ type: 'renderer', renderer: rinfo });
+
+    document.getElementById('stage').appendChild(app.canvas);
+    var cols = [0xff7eb3, 0x7ec8ff, 0xffd27e, 0xb58cff, 0x7effc0];
+    var textures = [];
+    for (var i = 0; i < cols.length; i++) {
+      var g = new PIXI.Graphics();
+      g.circle(0, 0, 26).fill(cols[i]);
+      g.circle(0, -8, 16).fill(0xffffff, 0.55);
+      textures.push(app.renderer.generateTexture(g));
+    }
+    var sprCount = Number(q.get('count') || (smallCanvas ? 24 : 48));
+    var sprites = [];
+    for (var j = 0; j < sprCount; j++) {
+      var s = new PIXI.Sprite(textures[j % textures.length]);
+      s.anchor.set(0.5);
+      s.alpha = 0.88;
+      app.stage.addChild(s);
+      sprites.push(s);
+    }
+    var t0 = performance.now();
+    var last = 0;
+    var frameInterval = 1000 / fpsTarget;
+    function loop(ts) {
+      requestAnimationFrame(loop);
+      if (ts - last < frameInterval - 4) return;
+      last = ts;
+      var t = (ts - t0) / 1000;
+      for (var k = 0; k < sprites.length; k++) {
+        var sp = sprites[k];
+        var ph = t * (0.6 + (k % 5) * 0.12) + k;
+        sp.x = (w / 2) + Math.cos(ph) * (w * 0.33) * (0.5 + (k % 3) * 0.2);
+        sp.y = (h / 2) + Math.sin(ph * 1.3) * (h * 0.33) * (0.5 + (k % 4) * 0.15);
+        sp.rotation = ph * 0.3;
+        sp.scale.set(0.8 + 0.2 * Math.sin(ph * 2));
+      }
+      app.renderer.render(app.stage);
+      pixiFrames++;
+    }
+    requestAnimationFrame(loop);
+    pixiApp = app;
+  }
+
+  async function startVideo() {
+    var src = videoKind === 'mp4' ? 'assets/spinner-alpha.mp4' : 'assets/spinner-alpha.webm';
+    var layer = document.getElementById('videoLayer');
+    var v = document.createElement('video');
+    videoEl = v;
+    v.muted = true; v.defaultMuted = true; v.loop = true; v.playsInline = true; v.autoplay = true; v.preload = 'auto';
+    v.setAttribute('muted', ''); v.setAttribute('playsinline', ''); v.setAttribute('autoplay', ''); v.setAttribute('loop', '');
+    v.style.background = 'transparent';
+    v.src = src;
+    layer.appendChild(v);
+    function ev(name, extra) { post(Object.assign({ type: 'video-event', event: name, src: src }, extra || {})); }
+    v.addEventListener('loadedmetadata', function () { ev('loadedmetadata', { w: v.videoWidth, h: v.videoHeight, duration: Number(v.duration.toFixed(2)) }); });
+    v.addEventListener('loadeddata', function () { ev('loadeddata', { readyState: v.readyState }); });
+    v.addEventListener('canplay', function () { ev('canplay'); });
+    v.addEventListener('playing', function () { ev('playing'); });
+    v.addEventListener('stalled', function () { ev('stalled'); });
+    v.addEventListener('suspend', function () { ev('suspend'); });
+    v.addEventListener('error', function () { ev('error', { code: v.error && v.error.code, message: v.error && v.error.message }); });
+    try { await v.play(); ev('play-resolved'); } catch (e) { ev('play-rejected', { message: String(e) }); }
+    // WKWebView 要求用户手势才能播放；点击后重试（spike 用宿主合成点击触发）
+    window.addEventListener('click', function () { ev('click-received'); v.play().then(function () { ev('click-play-resolved'); }).catch(function (err) { ev('click-play-rejected', { message: String(err) }); }); });
+
+    if ('requestVideoFrameCallback' in v) {
+      var vf = function () { videoFrames++; if (v.requestVideoFrameCallback) v.requestVideoFrameCallback(vf); };
+      v.requestVideoFrameCallback(vf);
+    }
+    // 1.5s 后做帧 alpha 探针：把视频帧画到 2D canvas 读 alpha
+    setTimeout(function () {
+      try {
+        var c = document.createElement('canvas'); c.width = 128; c.height = 128;
+        var ctx = c.getContext('2d', { willReadFrequently: true });
+        ctx.clearRect(0, 0, 128, 128);
+        ctx.drawImage(v, 0, 0, 128, 128);
+        var corner = Array.from(ctx.getImageData(2, 2, 1, 1).data);
+        var center = Array.from(ctx.getImageData(64, 64, 1, 1).data);
+        var d = ctx.getImageData(0, 0, 128, 128).data;
+        var opaque = 0, total = 0, transparent = 0;
+        for (var i = 3; i < d.length; i += 4) { total++; if (d[i] > 128) opaque++; else if (d[i] < 16) transparent++; }
+        post({ type: 'video-alpha-canvas', src: src, corner: corner, center: center, opaqueFraction: Number((opaque / total).toFixed(3)), transparentFraction: Number((transparent / total).toFixed(3)), readyState: v.readyState, videoWidth: v.videoWidth, paused: v.paused, currentTime: Number(v.currentTime.toFixed(2)) });
+      } catch (e) { post({ type: 'video-alpha-canvas', src: src, error: String(e) }); }
+    }, 1500);
+    // 若 rVFC 不可用，则用 rAF 估算视频是否在推进
+    if (!('requestVideoFrameCallback' in v)) {
+      var lastT = -1, sameCount = 0;
+      setInterval(function () {
+        if (v.currentTime === lastT) sameCount++; else { sameCount = 0; lastT = v.currentTime; }
+        if (sameCount >= 2) post({ type: 'video-event', event: 'time-stalled', currentTime: Number(v.currentTime.toFixed(2)), paused: v.paused });
+      }, 1000);
+    }
+  }
+
+  function addBubble() {
+    var b = document.getElementById('bubble');
+    b.style.display = 'block';
+    b.textContent = 'WebGL + 透明视频 spike 中…';
+  }
+
+  window.addEventListener('load', async function () {
+    post({ type: 'loaded', scene: scene, videoKind: videoKind, fpsTarget: fpsTarget, viewport: [window.innerWidth, window.innerHeight], dpr: window.devicePixelRatio });
+    await capabilityReport();
+    rafTicker();
+    try {
+      if (scene === 'webgl' || scene === 'both') await startWebGL();
+      if (scene === 'video' || scene === 'both') await startVideo();
+      if (scene === 'both') addBubble();
+      post({ type: 'scene-started', scene: scene });
+    } catch (e) {
+      post({ type: 'error', message: 'scene start failed: ' + (e && e.stack || e) });
+    }
+    setInterval(function () {
+      post({ type: 'status', scene: scene, visibility: document.visibilityState, rafFrames: rafFrames, pixiFrames: pixiFrames, videoFrames: videoFrames,
+             heap: performance.memory ? performance.memory.usedJSHeapSize : null,
+             videoTime: videoEl ? Number(videoEl.currentTime.toFixed(2)) : -1 });
+    }, 5000);
+  });
+})();
+</script>
+</body>
+</html>

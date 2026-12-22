@@ -26,3 +26,9 @@ prototypes/**/tools/bin/
 # 编译出的原生对比原型二进制
 prototypes/**/m0-native
 
+# 编译出的 WKWebView spike 二进制与生成的临时素材（可用 generate-assets.sh 重建）
+prototypes/**/m0-spike
+prototypes/**/web/assets/*.webm
+prototypes/**/web/assets/*.mp4
+prototypes/**/web/assets/pixi.min.js
+prototypes/**/web/assets/PIXI-LICENSE.txt

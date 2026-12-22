@@ -1,0 +1,30 @@
+<!doctype html><html><head><meta charset="utf-8"><style>html,body{margin:0;width:100%;height:100%;background:transparent;overflow:hidden}canvas{position:absolute;left:0;top:0}</style></head><body>
+<canvas id="c" width="800" height="1000"></canvas>
+<script>
+function post(o){ try{ window.webkit.messageHandlers.m0.postMessage(o); }catch(e){} }
+var c = document.getElementById('c');
+c.style.width='400px'; c.style.height='500px';
+var gl = c.getContext('webgl2', { alpha: true, antialias: true, premultipliedAlpha: true, preserveDrawingBuffer: false });
+if (!gl) { post({type:'error', message:'no webgl2'}); }
+post({type:'log', message:'glmin webgl2=' + !!gl});
+var vs = 'attribute vec2 p; uniform float t; void main(){ float s=0.35; float cs=cos(t), sn=sin(t); gl_Position=vec4((vec2(p.x*cs-p.y*sn, p.x*sn+p.y*cs))*s + vec2(0.4,0.2), 0.0, 1.0); }';
+var fs = 'precision mediump float; uniform float t; void main(){ gl_FragColor=vec4(1.0, 0.5+0.3*sin(t), 0.8, 1.0); }';
+function sh(type, src){ var s=gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); return s; }
+var prog=gl.createProgram(); gl.attachShader(prog, sh(gl.VERTEX_SHADER, vs)); gl.attachShader(prog, sh(gl.FRAGMENT_SHADER, fs)); gl.linkProgram(prog); gl.useProgram(prog);
+var buf=gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, buf); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1,-1, 1,-1, -1,1, 1,1]), gl.STATIC_DRAW);
+var loc=gl.getAttribLocation(prog,'p'); gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc,2,gl.FLOAT,false,0,0);
+var uni=gl.getUniformLocation(prog,'t');
+var frames=0, lastReport=performance.now(), lastFrames=0, last=0;
+function loop(ts){
+  requestAnimationFrame(loop);
+  if (ts-last < 1000/30 - 4) return;
+  last=ts;
+  var t=ts/1000;
+  gl.viewport(0,0,800,1000); gl.clearColor(0,0,0,0); gl.clear(gl.COLOR_BUFFER_BIT);
+  gl.uniform1f(uni,t); gl.drawArrays(gl.TRIANGLE_STRIP,0,4);
+  frames++;
+  var now=performance.now();
+  if (now-lastReport>=1000){ post({type:'fps', scene:'glmin', pixiFps:Number(((frames-lastFrames)/((now-lastReport)/1000)).toFixed(1)), rafFrames:frames, hidden:document.hidden}); lastFrames=frames; lastReport=now; }
+}
+requestAnimationFrame(loop);
+</script></body></html>

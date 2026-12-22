@@ -1,0 +1,31 @@
+<!doctype html><html><head><meta charset="utf-8"><style>html,body{margin:0;width:100%;height:100%;background:transparent;overflow:hidden}video{position:absolute;left:50%;top:50%;width:320px;height:320px;transform:translate(-50%,-50%);background:transparent}</style></head><body>
+<video id="v" autoplay muted loop playsinline preload="auto"></video>
+<script>
+function post(o){ try{ window.webkit.messageHandlers.m0.postMessage(o); }catch(e){} }
+var q = new URLSearchParams(location.search);
+var kind = q.get('video') || 'mp4';
+var src = kind === 'webm' ? 'assets/spinner-alpha.webm' : 'assets/spinner-alpha.mp4';
+var v = document.getElementById('v');
+v.src = src;
+['loadedmetadata','loadeddata','canplay','playing','play','pause','error','stalled','waiting','emptied','ended'].forEach(function(ev){
+  v.addEventListener(ev, function(){ post({type:'video-event', event:ev, src:src, readyState:v.readyState, paused:v.paused, t:Number(v.currentTime.toFixed(2)), err: v.error ? {code:v.error.code, message:v.error.message} : null}); });
+});
+post({type:'video-event', event:'element-created', src:src, autoplay:v.autoplay, muted:v.muted, defaultMuted:v.defaultMuted, paused:v.paused});
+var tries = 0;
+setTimeout(function(){ v.play().then(function(){ post({type:'video-event', event:'explicit-play-resolved'}); }).catch(function(e){ post({type:'video-event', event:'explicit-play-rejected', message:String(e)}); }); }, 1200);
+window.addEventListener('click', function(){
+  post({type:'video-event', event:'click-received'});
+  v.play().then(function(){ post({type:'video-event', event:'click-play-resolved'}); }).catch(function(e){ post({type:'video-event', event:'click-play-rejected', message:String(e)}); });
+});
+// alpha canvas probe (same-origin http only)
+setTimeout(function(){
+  try {
+    var c = document.createElement('canvas'); c.width=128; c.height=128;
+    var ctx = c.getContext('2d', {willReadFrequently:true});
+    ctx.clearRect(0,0,128,128); ctx.drawImage(v,0,0,128,128);
+    var d = ctx.getImageData(0,0,128,128).data; var opaque=0, transparent=0, total=0;
+    for (var i=3;i<d.length;i+=4){ total++; if (d[i]>128) opaque++; else if (d[i]<16) transparent++; }
+    post({type:'video-alpha-canvas', src:src, opaqueFraction:Number((opaque/total).toFixed(3)), transparentFraction:Number((transparent/total).toFixed(3)), corner:Array.from(ctx.getImageData(2,2,1,1).data), center:Array.from(ctx.getImageData(64,64,1,1).data), paused:v.paused, t:Number(v.currentTime.toFixed(2))});
+  } catch(e) { post({type:'video-alpha-canvas', src:src, error:String(e)}); }
+}, 3500);
+</script></body></html>

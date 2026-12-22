@@ -1,7 +1,8 @@
 # AI 酱壁纸引擎 · 项目规划
 
-> 状态：规划稿 v2（2026-12-22）。已记录用户拍板的五项决定（MIT、性能优先、桌面动态壁纸且停用/退出还原本机原壁纸、安全验收项、仅 GitHub Releases 分发），详见第 8 节。
-> M0 技术预研已完成（2026-12-22）：实测报告 [docs/research/m0-macos-window.md](research/m0-macos-window.md)，ADR 见 [docs/adr/](adr/)。M0 结论：桌面层窗口策略通过；Electron 未满足性能硬预算（CPU 9.6%、内存 365 MB，空窗口下限 305 MB），原生 Swift + WKWebView 对比原型达标（CPU 7.75%、内存 122 MB）→ ADR-0002 推荐切换外壳（Proposed，待用户确认）。
+> 状态：规划稿 v3（2026-12-22）。已记录用户拍板的五项决定（MIT、性能优先、桌面动态壁纸且停用/退出还原本机原壁纸、安全验收项、仅 GitHub Releases 分发），详见第 8 节。
+> M0 技术预研已完成（2026-12-22）：实测报告 [docs/research/m0-macos-window.md](research/m0-macos-window.md)，ADR 见 [docs/adr/](adr/)。M0 结论：桌面层窗口策略通过；Electron 未满足性能硬预算（CPU 9.6%、内存 365 MB，空窗口下限 305 MB），原生 Swift + WKWebView 对比原型达标（CPU 7.75%、内存 122 MB）。
+> **外壳已确认切换原生 Swift 舞台进程 + WKWebView**（2026-12-22 用户答复「接受切换原生」，[ADR-0002](adr/0002-shell-electron-vs-native-wkwebview.md) Accepted）。渲染兼容性 spike 已完成（[docs/research/wkwebview-render-spike.md](research/wkwebview-render-spike.md)）：WebGL2 + PixiJS 可用、内存达标；透明视频定为原生 `AVPlayerLayer` + HEVC with alpha（页内 `<video>` 需手势、VP9 alpha 不支持）；**WebGL 呈现链路 CPU 约 11–13%，列为 v0.1 首要优化项**。
 > 目标平台：macOS（arm64，开发机 macOS 27）
 > 仓库：https://github.com/Fangwenky/aijiang_wallpaper
 
@@ -134,6 +135,7 @@
    - P2：置顶透明浮窗 + 全屏可见，验证 accessory 激活策略与菜单栏/设置窗口共存。
    - P3：自绘壁纸层（路径 B）只做可行性验证，不投入完整实现。
 3. M0 产出测试矩阵与结论后，再锁定窗口策略进入 MVP。若路径 A 在 macOS 27 上出现不可接受的闪烁、掉帧或被系统回收，**不得**改用路径 B 接管系统壁纸（违反原壁纸底线）；回退顺序为：原生舞台进程 + Web 渲染 > Tauri 2 > 置顶浮窗（需用户确认改变默认模式）。
+4. **外壳已于 2026-12-22 定为首选的原生 Swift 舞台进程 + WKWebView（ADR-0002 Accepted）**；Electron 原型作为对照与回退保留。
 
 ### 2.4 Windows 何时纳入
 
@@ -145,7 +147,7 @@
 
 ## 3. 技术选型与总体架构
 
-### 3.1 客户端外壳：Electron（推荐） vs Tauri 2
+### 3.1 客户端外壳：已定原生 Swift 舞台进程 + WKWebView（2026-12-22）
 
 | 维度 | Electron | Tauri 2 |
 | --- | --- | --- |
@@ -156,17 +158,20 @@
 | 包体与内存 | 较大（Chromium 运行时） | 更小 |
 | 生态与排错 | 最成熟，桌面宠物/透明悬浮窗案例多 | 较新，桌面宠物案例也有但少 |
 
-**M0 实测结论（2026-12-22）：Electron 45 未满足性能硬预算**（30fps 待机 CPU 9.60% > 8%、内存 365 MB > 300 MB；空透明窗口下限即 305 MB），同渲染页的原生 Swift + WKWebView 原型达标（CPU 7.75%、内存 122 MB、29.9fps）。**ADR-0002 推荐切换舞台外壳为原生 Swift 舞台进程 + WKWebView 渲染（Proposed，待用户确认）**；若用户选择保留 Electron，需显式放宽内存预算。详见 `docs/adr/0002-shell-electron-vs-native-wkwebview.md` 与 `docs/research/m0-macos-window.md`。
+**外壳已定（2026-12-22 用户确认，ADR-0002 Accepted）：原生 Swift 舞台进程 + WKWebView 渲染。**
 
-**原规划结论：MVP 选 Electron + TypeScript，但外壳选择以 M0 实测数据为条件**（用户已确认性能为硬约束）。核心理由是「动态角色渲染 + 透明窗口 + 快速迭代」比包体大小更重要；内存/耗电先通过渲染策略与可见性降频控制。M0 必须在 macOS 27 上实测 Electron 透明桌面层窗口的 CPU/GPU/内存/耗电，与 2.2 的硬性预算逐项对比：达标则锁定 Electron；明显不达标则 M0 报告必须附带 Tauri 2 或「原生 Swift 舞台进程 + Web 渲染」的对比原型数据与切换建议，并记录 ADR（见 `docs/adr/`）。
+- M0 实测：Electron 45 未满足性能硬预算（30fps 待机 CPU 9.60% > 8%、内存 365 MB > 300 MB；空透明窗口下限即 305 MB）；同渲染页的原生 Swift + WKWebView 原型达标（CPU 7.75%、内存 122 MB、29.9fps）。用户答复「接受切换原生」。
+- 分工：Web 渲染层（TypeScript / PixiJS / 角色包 / 设置面板 Web 资产）保留；宿主（窗口、菜单栏、快捷键、存储、连接器 Host、生命周期）用 Swift 实现；两边通过同一 `window.m0` 桥接契约共享渲染层（原生侧用 `WKScriptMessageHandler` + 受限 `evaluateJavaScript`）。Electron 原型保留为对照与回退实现。
+- 渲染兼容性 spike（`docs/research/wkwebview-render-spike.md`）：WebGL2 + PixiJS 可用、透明合成正确、内存 139–224 MB 达标；**WebGL 呈现链路 CPU 约 11–13%（裸最小页 11.19%）超 8% 预算 → v0.1 必须带真实角色运行时优化并复测，不得默认放宽预算**；WKWebView 页内 `<video>` 不能自动播放且 VP9 alpha WebM 不支持透明 → 透明视频由原生 `AVPlayerLayer` 承载 HEVC with alpha（`.mp4`/`hvc1`），无需手势，且比页内 `<video>` 更省（15.70% vs 20.18% CPU、170.3 vs 223.9 MB）。
+- 参考：`docs/adr/0002-shell-electron-vs-native-wkwebview.md`、`docs/research/m0-macos-window.md`、`docs/research/wkwebview-render-spike.md`。
 
 ### 3.2 角色渲染与动画格式
 
-- **渲染层**：PixiJS（WebGL/WebGPU 2D 渲染，MIT 许可）+ 自研轻量角色运行时。
+- **渲染层**：PixiJS（WebGL 2D 渲染，MIT 许可；spike 已确认 WKWebView 中 WebGL2 + PixiJS 可用，CPU 开销须在 v0.1 优化并复测）+ 自研轻量角色运行时；透明视频层由 Swift 宿主的原生 `AVPlayerLayer` 承载。
 - **默认开放格式「AI酱角色包」（Aijiang Character Pack）**：
   - `character.json`：角色元信息、默认尺寸、锚点、表情/动作表、声线/台词包引用；
   - 分层素材：身体、眼睛（睁/闭/半闭）、嘴型、头发、饰品等 PNG/WebP 分层图；
-  - 动作：参数驱动（呼吸、摇摆、眨眼、视线跟随、点击反馈）+ 可选序列帧 / APNG / WebM 透明视频（需实测 Chromium 对 VP9 alpha 的支持）；
+  - 动作：参数驱动（呼吸、摇摆、眨眼、视线跟随、点击反馈）+ 可选序列帧 / APNG；可选透明视频使用 **HEVC with alpha（`.mp4`/`hvc1`）**，由原生 `AVPlayerLayer` 承载（spike 实测：WKWebView 页内 `<video>` 不能自动播放，VP9 alpha WebM 的 alpha 通道不被支持，HEVC alpha 由 AVPlayerLayer 无需手势即可正确透明播放）；
   - 一个角色包 = 一个文件夹，可整体导入/导出/分享。
 - **Live2D（已定，按建议执行；用户未单独答复此问）**：**不内置 Cubism SDK 与 Core**。Live2D 官方许可说明：正式发行使用 Cubism SDK 制作的内容需要取得 SDK 发行许可（个人/小规模发行商可能免除，但「可扩展性应用程序」需单独审查与合同）；本引擎允许用户加载任意模型，是否被认定为可扩展性应用需与 Live2D 确认。因此 Live2D 作为 v1.0 的**可选适配器**：由用户自行取得并放置 Cubism SDK for Web 运行时，引擎只加载用户提供的模型，不随仓库/安装包分发 SDK。适配器接口先预留。
 - **Spine**：Spine Runtimes 需要 Spine 编辑器许可，同样**不内置**，仅预留适配器。
@@ -177,18 +182,21 @@
 
 ```
 ┌──────────────────────────────────────────────────────────────┐
-│ apps/desktop (Electron Main Process)                         │
-│  ├─ StageManager   每显示器一个舞台窗口（桌面层/浮窗）        │
-│  ├─ SettingsWindow 设置面板（普通窗口）                       │
-│  ├─ Tray / 菜单栏图标 / 全局快捷键                             │
-│  ├─ Kernel         事件总线 · 模块宿主 · 生命周期 · 调度器      │
+│ apps/desktop (原生 Swift 舞台宿主 + WKWebView 渲染)            │
+│  ├─ StageManager   每显示器一个舞台窗口（桌面层/浮窗，AppKit）  │
+│  ├─ VideoLayer     透明视频层（AVPlayerLayer，HEVC alpha）      │
+│  ├─ SettingsWindow 设置面板（普通窗口 / WKWebView）             │
+│  ├─ Tray / 菜单栏图标 / 全局快捷键                              │
+│  ├─ Kernel         事件总线 · 模块宿主 · 生命周期 · 调度器       │
 │  ├─ Storage        config.json · SQLite · 角色包目录            │
-│  └─ ConnectorHost  Unix Socket 服务 · 状态文件监听             │
+│  └─ ConnectorHost  Unix Socket 服务 · 状态文件监听              │
 └───────────────┬──────────────────────────────┬───────────────┘
-                │ IPC (contextBridge, typed)   │ 本地只读/写入协议
+                │ window.m0 桥接               │ 本地只读/写入协议
+                │ (WKScriptMessageHandler +    │
+                │  受限 evaluateJavaScript)     │
 ┌───────────────▼──────────────┐   ┌───────────▼───────────────┐
-│ 舞台渲染进程 (每窗口)          │   │ apps/agent-cli            │
-│  PixiJS 角色运行时             │   │  aijiang-agent emit ...   │
+│ 舞台 WKWebView（每窗口）        │   │ apps/agent-cli            │
+│  PixiJS 角色运行时              │   │  aijiang-agent emit ...   │
 │  状态机/动画/气泡/台词          │   │  aijiang-agent mcp        │
 └───────────────┬──────────────┘   └───────────▲───────────────┘
                 │ 事件                           │ Hook / MCP / CLI
@@ -201,10 +209,11 @@
 
 **进程与边界**：
 
-- **Main Process**：唯一拥有系统能力的进程；创建窗口、读存储、起 Unix Socket、调度模块；不直接渲染角色。
-- **舞台窗口（Renderer）**：纯 UI/渲染，通过 preload 暴露的 typed API 与主进程通信；`contextIsolation: true`、`nodeIntegration: false`、`sandbox: true`。
-- **设置窗口**：普通 React 应用，读写配置走主进程 IPC。
-- **`aijiang-agent` CLI**：独立小二进制/Node 脚本（或随应用分发的可执行文件），被 Agent Hook 调用，把事件发到 Unix Socket 或写入状态文件；同时提供 `mcp` 子命令作为 MCP Server。
+- **舞台宿主（Swift / AppKit）**：唯一拥有系统能力的进程；创建窗口、读存储、起 Unix Socket、调度模块、合成透明视频层；不直接渲染角色像素。
+- **舞台 WKWebView（Web 渲染层）**：纯 UI/渲染，只加载本地打包内容；仅通过 `window.m0` 桥接（`WKScriptMessageHandler` 白名单消息 + 受限 `evaluateJavaScript`）与宿主通信；Web 内容运行在 WebKit 的沙箱化 WebContent 进程内，无原生能力（不暴露文件/命令执行）。Electron 对照组用等价 preload 桥接（`contextIsolation: true`、`nodeIntegration: false`、`sandbox: true`）。
+- **透明视频层**：Swift 宿主的 `AVPlayerLayer`（HEVC with alpha mp4），与 WebView 分层合成，不经页内 `<video>`。
+- **设置窗口**：普通 React 应用，读写配置走宿主桥接。
+- **`aijiang-agent` CLI**：独立小二进制/脚本（或随应用分发的可执行文件），被 Agent Hook 调用，把事件发到 Unix Socket 或写入状态文件；同时提供 `mcp` 子命令作为 MCP Server。
 - **不暴露公网端口**：所有连接器通信只走本机 Unix Domain Socket（权限 0600）或 `~/.aijiang/agents/` 状态文件。
 
 ### 3.4 状态机
@@ -236,16 +245,16 @@
 ### 3.6 本地存储
 
 - 配置：`~/Library/Application Support/Aijiang/config.json`（用户可编辑，带 schema 校验与迁移版本号）。
-- 数据：`~/Library/Application Support/Aijiang/aijiang.db`（SQLite，建议 better-sqlite3 或 Node 内置 `node:sqlite`，视 Electron 版本而定）存好感度、事件历史、日程完成记录、台词解锁状态。
+- 数据：`~/Library/Application Support/Aijiang/aijiang.db`（SQLite，Swift 侧用 SQLite3/GRDB 或独立本地支撑进程）存好感度、事件历史、日程完成记录、台词解锁状态。
 - 角色包：`~/Library/Application Support/Aijiang/characters/<pack-id>/`；用户自备素材也放这里，不进仓库。
 - 运行时连接器目录：`~/.aijiang/agents/*.json` 与 `~/.aijiang/run/aijiang.sock`。
-- 密钥（LLM API Key 等）：只存 macOS Keychain（`safeStorage` / keytar 类方案），不写配置文件、不进日志。
+- 密钥（LLM API Key 等）：只存 macOS Keychain（Swift Keychain API 或等价封装；Electron 对照组用 `safeStorage`/keytar），不写配置文件、不进日志。
 
 ### 3.7 设置面板
 
 - 入口：菜单栏图标 →「设置」；角色右键菜单 →「设置」/「切换角色」/「暂停」。
 - 页面：角色与外观（角色包、大小、位置、渲染模式、帧率）、模块（开关 + 自动表单）、好感度（等级、互动记录、重置）、Agent 连接器（各工具接入状态、一键复制 Hook 配置、隐私选项）、隐私与数据（本地数据目录、清空、导出）、关于/更新。
-- 技术：React + TypeScript + Vite；与主进程通过 preload 的 typed IPC 通信。
+- 技术：React + TypeScript + Vite，在 WKWebView 或独立窗口渲染；与宿主通过 `window.m0` typed 桥接通信。
 
 ---
 
@@ -255,11 +264,11 @@
 
 | 模块 | 优先级 | 输入 | 输出 | 依赖 |
 | --- | --- | --- | --- | --- |
-| M0 角色舞台与角色包 | P0 | 角色包目录、窗口/屏幕事件、用户配置 | 渲染中的角色、动画/表情状态、位置与尺寸 | Electron/PixiJS；窗口平台适配层；角色包 schema |
+| M0 角色舞台与角色包 | P0 | 角色包目录、窗口/屏幕事件、用户配置 | 渲染中的角色、动画/表情状态、位置与尺寸 | Swift 舞台宿主 + WKWebView/PixiJS（+ AVPlayerLayer 透明视频）；窗口平台适配层；角色包 schema |
 | M1 气泡对话 / 偶尔说话 | P0 | 状态事件、时间、空闲状态、台词模板、可选 LLM 响应 | 气泡文本、显示时长、触发动画/表情、写事件历史 | 状态机；本地台词包；可选 LLM 适配器 + Keychain |
 | M2 好感度（基础） | P0 | 互动事件、陪伴时长、Agent 任务完成/失败事件 | 经验值、等级、解锁台词汇总、面板展示 | SQLite 存储；事件总线；M1 |
 | M3 Agent 连接器 | P0（核心） | Agent Hook / CLI / MCP / 状态文件事件 | 角色工作状态（思考/执行/等待确认/完成/报错）、气泡提示、好感度事件 | ConnectorHost Unix Socket；agent-cli；各工具适配器；M0/M1/M2 |
-| M4 设置面板与菜单栏 | P0 | 配置 schema、运行状态 | 配置读写、模块开关、连接器状态、一键接入指引 | Electron 窗口、IPC、React |
+| M4 设置面板与菜单栏 | P0 | 配置 schema、运行状态 | 配置读写、模块开关、连接器状态、一键接入指引 | 原生菜单栏/设置窗口、window.m0 桥接、React |
 | M5 活动与日程 | P1 | 时间/日程配置、系统空闲时间、用户互动 | 角色活动动画与台词、番茄钟/提醒通知、日程完成记录 | M0 状态机；powerMonitor；M1 |
 | M6 桌宠互动 | P1 | 鼠标点击/拖拽/悬停、喂食等操作 | 状态切换、台词、好感度增量、角色位置保存 | M0 命中测试；M2 |
 | M7 LLM 对话增强 | P1 | 用户问题/点击、角色人设 prompt、上下文摘要 | 角色回应台词/气泡（可配合 TTS） | 用户自备 OpenAI 兼容 API；Keychain；M1 |
@@ -335,8 +344,9 @@
 
 - 窗口策略（ADR-0001，Accepted）：桌面层透明窗口可行（Electron `type:'desktop'` 层级 -2147483624，在系统壁纸之上、Finder 桌面图标 -2147483603 之下）；图标与普通窗口在角色之上；全屏应用中桌面层不可见且自动暂停；置顶浮窗（层级 3）可在全屏应用之上显示；多显示器（虚拟屏 3200×2000@1x）建窗/移除正常；Mission Control 保持显示；Stage Manager、真实锁屏/睡眠唤醒、显示桌面未实测（列入剩余项）。
 - 原壁纸恢复：停用、正常退出、`kill -9` 后截图与基线逐像素一致，壁纸 Store 文件 md5 未变；残留窗口 0、进程 0。
-- 性能（外部 cputime / RSS 口径）：Electron 30fps CPU 9.60%、内存 365 MB（空窗口 305 MB）；空闲 1fps 0.98%、模拟锁屏 0.38%、全屏遮挡 0.06%；原生 Swift+WKWebView 30fps CPU 7.75%、内存 122 MB → **推荐切换外壳（ADR-0002，待用户确认）**。
-- 剩余待人工补测：真实锁屏/合盖睡眠唤醒、Stage Manager、显示桌面、真实鼠标点击、物理外接屏、GPU 隔离占用与电池功耗；WKWebView 的 WebGL/透明视频/Live2D 兼容性 spike。
+- 性能（外部 cputime / RSS 口径）：Electron 30fps CPU 9.60%、内存 365 MB（空窗口 305 MB）；空闲 1fps 0.98%、模拟锁屏 0.38%、全屏遮挡 0.06%；原生 Swift+WKWebView 30fps CPU 7.75%、内存 122 MB → **用户已确认切换外壳（ADR-0002 Accepted，原生 Swift 舞台进程 + WKWebView）**。
+- 渲染兼容性 spike（`docs/research/wkwebview-render-spike.md`，2026-12-22）：WebGL2 + PixiJS 可用（Apple GPU、30fps、透明合成正确）；WebGPU adapter / WebCodecs / OffscreenCanvas / rVFC 可用；内存 139–224 MB（≤300 MB）。**WebGL 呈现链路 CPU 约 11–13%（裸 WebGL 最小页 11.19%）> 8% 预算 → 列为 v0.1 首要优化与复测项**。WKWebView 页内 `<video>` 自动播放被手势策略拦截（一次点击后可播）；VP9 alpha WebM 不支持透明；HEVC with alpha 由原生 `AVPlayerLayer` 无需手势正确透明播放（同场景 15.70% vs 页内 `<video>` 20.18% CPU、170.3 vs 223.9 MB）。
+- 剩余待人工补测：真实锁屏/合盖睡眠唤醒、Stage Manager、显示桌面、真实鼠标点击、物理外接屏、GPU 隔离占用与电池功耗；v0.1 专项：真实 PixiJS 角色运行时的 CPU 优化复测、AVPlayerLayer 场景 VideoToolbox 辅助进程 CPU、10 分钟长测、Live2D/Spine 兼容性。
 
 ### v0.1 MVP（M0 之后，预计 3–4 个迭代）
 
@@ -344,7 +354,7 @@
 
 包含：
 - 桌面层角色舞台（单显示器、单角色、默认原创占位角色包）；
-- 角色包加载（自研格式：分层图 + 参数动画；至少支持一种序列帧/视频格式）；
+- 角色包加载（自研格式：分层图 + 参数动画；至少支持一种序列帧/视频格式；透明视频格式为 HEVC with alpha mp4，由原生 AVPlayerLayer 承载）；
 - 本地气泡说话（台词包 + 冷却与频率控制，不依赖任何在线服务）；
 - 基础好感度（互动/陪伴/Agent 任务完成积累经验与升级，SQLite 持久化）；
 - Agent 连接器：`aijiang-agent` CLI + Unix Socket + Claude Code hooks 适配器 + 通用状态文件监听 + 舞台状态映射与气泡；
@@ -357,7 +367,7 @@
 - 安装后 3 步内接入 Claude Code（复制 Hook 配置或一键写入），Agent 执行工具时壁纸角色在 1 秒内切换状态；
 - 关闭 Agent 后状态在 TTL 内自动回落待机；
 - 不抢焦点、不挡桌面图标点击、不因角色存在影响正常鼠标操作；
-- 待机 CPU ≤ 8%、稳定内存 ≤ 300 MB（M0 设定预算），锁屏/遮挡/空闲时暂停渲染；
+- 待机 CPU ≤ 8%、稳定内存 ≤ 300 MB（M0 设定预算，以真实角色运行时复测）；锁屏/遮挡/空闲时暂停渲染；spike 显示 WebGL 呈现链路当前约 11–13%，必须优化达标，若无法达标需提交用户决定调整帧率/预算或回退方案；
 - 满足 7.4 全部「安全验收项」；
 - 停用、退出、崩溃后桌面为本机原壁纸；
 - 断网可用（全部 MVP 功能本地运行）。
@@ -395,9 +405,10 @@ aijiang_wallpaper/
 │  └─ research/               # M0 测试矩阵与调研报告
 ├─ prototypes/                # M0 预研原型（不属于产品代码）
 │  ├─ m0-electron/            # Electron 桌面层/浮窗/自绘壁纸原型 + 测量工具
-│  └─ m0-native-wkwebview/    # 原生 Swift + WKWebView 对比原型
+│  ├─ m0-native-wkwebview/    # 原生 Swift + WKWebView 对比原型
+│  └─ m0-wkwebview-spike/     # WKWebView 渲染兼容性 spike（PixiJS WebGL + 透明视频）
 ├─ apps/
-│  ├─ desktop/                # 桌面外壳（Electron 或原生 Swift 舞台进程，待 ADR-0002 确认）
+│  ├─ desktop/                # 桌面外壳（原生 Swift 舞台进程 + WKWebView；ADR-0002 Accepted）
 │  └─ agent-cli/              # aijiang-agent：emit / mcp / 状态文件工具
 ├─ packages/
 │  ├─ core/                   # 内核：事件总线、状态机、调度、模块契约
@@ -413,15 +424,15 @@ aijiang_wallpaper/
 └─ .gitignore
 ```
 
-> 当前仓库处于 M0 完成、待外壳确认阶段：仓库包含 `README.md`、`docs/PLAN.md`、`LICENSE`、`.gitignore`、M0 原型 `prototypes/m0-electron/` 与 `prototypes/m0-native-wkwebview/`、`docs/research/`（报告与证据）与 `docs/adr/`；正式实现目录待 ADR-0002 确认后按需创建，避免空目录占位。
+> 当前仓库处于 M0 完成、外壳已确认（原生 Swift 舞台进程 + WKWebView）与渲染 spike 完成阶段：仓库包含 `README.md`、`docs/PLAN.md`、`LICENSE`、`.gitignore`、原型 `prototypes/m0-electron/`、`prototypes/m0-native-wkwebview/`、`prototypes/m0-wkwebview-spike/`、`docs/research/`（报告、spike 报告与证据）与 `docs/adr/`；正式实现目录在 v0.1 启动时创建，避免空目录占位。
 
 ### 6.2 开发约定
 
-- **语言与工具链**：TypeScript（strict）、pnpm workspace、Vite、Electron；格式与 lint 在初始化实现时确定（建议 ESLint + Prettier）。
+- **语言与工具链**：Swift（舞台宿主，AppKit/WKWebView/AVFoundation）+ TypeScript（strict，Web 渲染层与模块）+ pnpm workspace + Vite；格式与 lint 在初始化实现时确定（建议 swift-format + ESLint + Prettier）。
 - **测试**：`packages/core` 状态机与模块逻辑用 Vitest 单测；舞台窗口与连接器用集成测试；性能用固定场景脚本测量并记录。
 - **提交规范**：Conventional Commits（`feat:`、`fix:`、`docs:`、`chore:`、`refactor:` 等）；默认分支 `main`；功能分支合并前自检。
 - **文档**：架构与关键取舍写 ADR 放 `docs/adr/`；调研与实测数据放 `docs/research/`；README 保持「简介 / 功能 / 当前状态 / 路线图」四段及时更新。
-- **安全边界**：渲染进程 `contextIsolation: true`、`nodeIntegration: false`、`sandbox: true`；禁止 `remote` 内容；连接器仅本地通信；密钥只进 Keychain；日志脱敏。
+- **安全边界**：舞台 WebView 只加载本地打包内容，禁止远程页面/iframe；原生侧桥接用 `WKScriptMessageHandler` 白名单 + 受限 `evaluateJavaScript`，Web 内容无原生能力（Electron 对照组用 `contextIsolation: true`、`nodeIntegration: false`、`sandbox: true`）；连接器仅本地通信；密钥只进 Keychain；日志脱敏。
 - **素材纪律**：仓库内禁止提交任何受版权保护的角色素材、模型、字体、音频；默认占位角色由项目原创；`resources/characters/` 仅保留原创内容。
 - **决策留痕**：窗口层级、渲染格式、外壳选型等高风险决策必须有 M0 实测数据支撑，不凭经验断言。
 
@@ -474,8 +485,8 @@ aijiang_wallpaper/
 
 | # | 验收项 | 检查方式 |
 | --- | --- | --- |
-| S1 | 舞台渲染进程 `contextIsolation: true`、`sandbox: true`、`nodeIntegration: false`；设置/舞台窗口均不加载远程内容，禁止 `webview`/远程 `iframe`，CSP 仅允许本地资源 | 检查 `BrowserWindow` 选项与 preload 暴露面；开发期断言 + 代码评审清单 |
-| S2 | 渲染进程只能通过 preload `contextBridge` 暴露的最小 typed API 与主进程通信；不暴露 `ipcRenderer` 原始对象、不暴露任意文件/命令执行能力 | 审查 preload 导出；M0 原型自带最小 API |
+| S1 | 舞台渲染进程隔离：原生方案下 Web 内容仅运行在 WKWebView 的沙箱化 WebContent 进程，只加载本地打包内容（file:// 或内置本地 scheme），禁止远程导航/远程 `iframe`，CSP 仅允许本地资源；Electron 对照组要求 `contextIsolation: true`、`sandbox: true`、`nodeIntegration: false` | 检查 WKWebView 配置/导航委托（或 `BrowserWindow` 选项）、CSP 与资源加载清单；开发期断言 + 代码评审清单 |
+| S2 | 渲染进程只能通过最小 typed 桥接与宿主通信：原生方案用 `window.m0`（`WKScriptMessageHandler` 白名单消息 + 受限 `evaluateJavaScript`），不暴露任意文件/命令执行能力；Electron 对照组用 preload `contextBridge`，不暴露 `ipcRenderer` 原始对象 | 审查桥接导出/消息白名单；原型自带最小 API |
 | S3 | 连接器只走本机 Unix Domain Socket（文件权限 0600，位于用户目录 `~/.aijiang/run/`）和用户目录状态文件（`~/.aijiang/agents/`，目录权限 0700）；**不开放任何网络端口**（不监听 TCP/UDP），不连接外部地址（更新检查除外，且默认关闭/需用户操作） | 启动后用 `lsof -i -P | grep -i aijiang` / `netstat` 确认无监听端口；检查 socket 文件权限 |
 | S4 | LLM API Key 等密钥只存 macOS Keychain（`safeStorage` 加密后存 Keychain / 系统钥匙串），不写配置文件、不进日志、不出现在崩溃报告中 | 代码检查 + 全盘搜索配置目录确认无明文 Key |
 | S5 | 默认无遥测、无崩溃上报、无网络请求；最小采集（只采集状态枚举、工具名、项目目录名、时间戳），`summary`/完整路径默认关闭；日志脱敏 | 断网运行全功能可用；抓包/检查网络代码；审阅字段白名单 |
@@ -492,10 +503,10 @@ aijiang_wallpaper/
 | --- | --- | --- |
 | 桌面层窗口依赖系统窗口层级行为，macOS 升级可能失效 | 角色不可见/层级错误 | M0 在 macOS 27 实测；平台适配层隔离；准备路径 C/B 回退 |
 | Stage Manager / 全屏 / Spaces 行为不确定 | 角色在某些场景消失或错位 | M0 测试矩阵覆盖；提供模式切换 |
-| Electron 内存/耗电偏高 | 续航与体验 | 可见性降频 + 性能预算；v1.0 评估 Tauri/原生混合 |
+| WKWebView WebGL 呈现链路 CPU 偏高（spike 约 11–13%，裸最小页 11.19%） | 待机 CPU 超 8% 预算 | v0.1 首要优化项：静态零重绘/空闲降帧、精简每帧 WebGL 调用与纹理切换、评估 Canvas2D/DOM 混合；优化后复测，仍不达标由用户决定调整待机帧率/预算或回退方案 |
 | Agent 工具接口变动 | 连接器失效 | 适配器隔离 + 通用状态文件/CLI 兜底 + 版本检测 |
 | 版权/授权争议 | 下架或法律风险 | 不内置素材；用户自备；Live2D 仅适配器；举报下架机制 |
-| 透明窗口渲染兼容性问题（WebM alpha 等） | 角色包显示异常 | M0 验证格式支持；分层 PNG + 参数动画作为保底 |
+| WKWebView 媒体兼容性（页内 `<video>` 手势限制、VP9 alpha 不支持） | 透明视频无法按原方案播放 | spike 已定：透明视频由原生 AVPlayerLayer 承载 HEVC alpha（`.mp4`/`hvc1`）；分层 PNG + 参数动画为必选默认格式 |
 
 ---
 
@@ -511,6 +522,7 @@ aijiang_wallpaper/
    - 性能优先是用户的明确要求：保留并强化 2.2 的性能预算（待机 CPU 平均 ≤ 8%、稳定内存 ≤ 300 MB、遮挡/锁屏/空闲/电池供电时降帧或暂停），并把 7.3 改为硬约束。
    - M0 必须用实测数据驱动选型：在 macOS 27（arm64）上测 Electron 透明桌面层窗口的单角色 30 fps CPU/GPU/内存/耗电。
    - 若 Electron 透明窗口实测明显不达标（优化后仍超出预算，或电池耗电不可接受）：M0 报告必须给出 **Tauri 2** 或 **原生 Swift 舞台进程 + Web 渲染** 的对比原型与切换建议，并写入 ADR（`docs/adr/`）。达标则锁定 Electron 并记录结论。
+  - **2026-12-22 用户确认切换**：基于上述 M0 实测，用户答复「接受切换原生」→ ADR-0002 改为 Accepted，默认实现路径为原生 Swift 舞台进程 + WKWebView；Electron 保留为对照与回退。渲染兼容性 spike 见 `docs/research/wkwebview-render-spike.md`（WebGL/PixiJS 可用；透明视频走原生 AVPlayerLayer + HEVC alpha；WebGL CPU 待 v0.1 优化）。
 
 3. **默认显示模式：桌面动态壁纸（桌面层透明窗口，路径 A）为默认（已定）**
    - 置顶透明浮窗保留为 v0.2 可选「陪伴模式」，自绘壁纸层仅做 M0 可行性预研、不作默认与回退默认。

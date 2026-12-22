@@ -1,0 +1,282 @@
+{
+  "generatedAt": "2026-12-22",
+  "host": {
+    "os": "macOS 27.0 (Build 26A428)",
+    "arch": "arm64",
+    "screen": "1512x982@2x",
+    "window": "860x700@2x (spike), floating level 3 + backdrop for visual tests, backdrop excluded from perf runs"
+  },
+  "method": "外部 cputime 差分（100%=1 核）+ 进程树 RSS + 新出现的 WebKit XPC 进程（WebContent/GPU/Networking）；间隔 3s；每个场景 60s（glmin 45s）。绝对 CPU 与系统整体负载有关，仅用于 spike 内部与 M0 基线量级对比。",
+  "runs": {
+    "webgl-spike": {
+      "samples": 20,
+      "durationSec": 57,
+      "cpuPercentMean": 13.37,
+      "cpuPercentMax": 16.03,
+      "rssMBMean": 165.6,
+      "rssMBMax": 193.2,
+      "fpsMean": 29.9,
+      "processes": {
+        "com.apple.WebKit.WebContent": {
+          "cpuMean": 7.45,
+          "rssMBMean": 59.2
+        },
+        "m0-spike": {
+          "cpuMean": 3.29,
+          "rssMBMean": 64.9
+        },
+        "com.apple.WebKit.GPU": {
+          "cpuMean": 2.64,
+          "rssMBMean": 28.0
+        },
+        "com.apple.WebKit.Networking": {
+          "cpuMean": 0.0,
+          "rssMBMean": 13.5
+        }
+      }
+    },
+    "webgl-small": {
+      "samples": 20,
+      "durationSec": 57,
+      "cpuPercentMean": 12.97,
+      "cpuPercentMax": 17.0,
+      "rssMBMean": 168.8,
+      "rssMBMax": 193.3,
+      "fpsMean": 29.9,
+      "processes": {
+        "com.apple.WebKit.WebContent": {
+          "cpuMean": 7.06,
+          "rssMBMean": 61.1
+        },
+        "m0-spike": {
+          "cpuMean": 3.12,
+          "rssMBMean": 65.7
+        },
+        "com.apple.WebKit.GPU": {
+          "cpuMean": 2.78,
+          "rssMBMean": 27.9
+        },
+        "com.apple.WebKit.Networking": {
+          "cpuMean": 0.0,
+          "rssMBMean": 14.0
+        }
+      }
+    },
+    "glmin": {
+      "samples": 15,
+      "durationSec": 42,
+      "cpuPercentMean": 11.19,
+      "cpuPercentMax": 11.8,
+      "rssMBMean": 138.8,
+      "rssMBMax": 140.6,
+      "fpsMean": 30.0,
+      "processes": {
+        "com.apple.WebKit.WebContent": {
+          "cpuMean": 5.06,
+          "rssMBMean": 28.0
+        },
+        "m0-spike": {
+          "cpuMean": 3.31,
+          "rssMBMean": 70.3
+        },
+        "com.apple.WebKit.GPU": {
+          "cpuMean": 2.79,
+          "rssMBMean": 25.3
+        },
+        "com.apple.WebKit.Networking": {
+          "cpuMean": 0.02,
+          "rssMBMean": 15.2
+        }
+      }
+    },
+    "both-spike": {
+      "samples": 20,
+      "durationSec": 57,
+      "cpuPercentMean": 20.18,
+      "cpuPercentMax": 21.25,
+      "rssMBMean": 223.9,
+      "rssMBMax": 228.7,
+      "fpsMean": 29.9,
+      "processes": {
+        "com.apple.WebKit.WebContent": {
+          "cpuMean": 9.43,
+          "rssMBMean": 76.4
+        },
+        "com.apple.WebKit.GPU": {
+          "cpuMean": 7.31,
+          "rssMBMean": 42.6
+        },
+        "m0-spike": {
+          "cpuMean": 3.42,
+          "rssMBMean": 89.8
+        },
+        "com.apple.WebKit.Networking": {
+          "cpuMean": 0.02,
+          "rssMBMean": 15.2
+        }
+      },
+      "videoFpsMean": 25.5
+    },
+    "webgl-avnative": {
+      "samples": 20,
+      "durationSec": 57,
+      "cpuPercentMean": 15.7,
+      "cpuPercentMax": 18.66,
+      "rssMBMean": 170.3,
+      "rssMBMax": 198.8,
+      "fpsMean": 29.9,
+      "processes": {
+        "com.apple.WebKit.WebContent": {
+          "cpuMean": 7.54,
+          "rssMBMean": 58.1
+        },
+        "m0-spike": {
+          "cpuMean": 5.56,
+          "rssMBMean": 71.2
+        },
+        "com.apple.WebKit.GPU": {
+          "cpuMean": 2.57,
+          "rssMBMean": 27.7
+        },
+        "com.apple.WebKit.Networking": {
+          "cpuMean": 0.02,
+          "rssMBMean": 13.3
+        }
+      },
+      "avPlayer": {
+        "ticks": 70,
+        "timeMin": 0.78,
+        "timeMax": 3.78,
+        "loops": 17,
+        "statuses": [
+          1
+        ]
+      }
+    }
+  },
+  "baselineM0": {
+    "nativeCanvas2D_1512x982": {
+      "cpuPercentMean": 7.73,
+      "rssMBMean": 123.6,
+      "fpsMean": 29.9,
+      "source": "docs/research/m0-macos-window.md §3.6（本次未重测）"
+    }
+  },
+  "capabilities": {
+    "glExtensions": 36,
+    "screen": [
+      1512,
+      982
+    ],
+    "glMaxTexture": 16384,
+    "dpr": 2,
+    "webgpuAdapter": true,
+    "webgpuInfo": {
+      "vendor": "apple",
+      "device": "apple",
+      "architecture": "apple",
+      "description": "apple"
+    },
+    "glRenderer": "Apple GPU",
+    "glVersion": "WebGL 2.0",
+    "webgpu": true,
+    "webgl2": true,
+    "glMaxRenderbuffer": 16384,
+    "ua": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko)",
+    "createImageBitmap": true,
+    "audioDecoder": true,
+    "offscreenCanvas": true,
+    "videoDecoder": true,
+    "audio": "suspended",
+    "webgl1": true,
+    "rvfc": true,
+    "glVendor": "Apple Inc.",
+    "canPlayType": {
+      "webmVp9": "probably",
+      "mp4H264": "probably",
+      "webmAv1": "probably",
+      "webmVp8": "probably",
+      "mp4Hevc": "probably"
+    },
+    "languages": [
+      "zh-CN"
+    ],
+    "mediaSource": {
+      "vp9": true,
+      "hevc": true
+    }
+  },
+  "compatibility": {
+    "webgl2": {
+      "supported": true,
+      "renderer": {
+        "renderer": "Apple GPU",
+        "kind": "webgl",
+        "ctor": "X1",
+        "version": "WebGL 2.0"
+      },
+      "note": "PixiJS 8.24.0 WebGL 渲染器；WebGL2 可用，WebGPU adapter 也可用（未测渲染）"
+    },
+    "webgpu": {
+      "adapterAvailable": true,
+      "info": {
+        "vendor": "apple",
+        "device": "apple",
+        "architecture": "apple",
+        "description": "apple"
+      },
+      "tested": false
+    },
+    "videoElementAutoplay": {
+      "autoplayWithoutGesture": false,
+      "error": "NotAllowedError",
+      "config": "WKWebViewConfiguration.mediaTypesRequiringUserActionForPlayback = []、muted、autoplay 属性；macOS 27 仍要求用户手势（合成 NSWindow 点击后 play() 成功）"
+    },
+    "videoElementHevcAlpha": {
+      "playsAfterGesture": true,
+      "alphaPreserved": true,
+      "evidence": "18-wkwebview-hevc-alpha-video.jpg / av-mp4-region.png"
+    },
+    "videoElementVp9AlphaWebm": {
+      "playsAfterGesture": true,
+      "alphaPreserved": false,
+      "note": "alpha 通道被忽略，透明区域渲染为不透明粉色矩形",
+      "evidence": "17-wkwebview-vp9-alpha-opaque.jpg"
+    },
+    "avplayerLayerHevcAlpha": {
+      "playsWithoutGesture": true,
+      "alphaPreserved": true,
+      "loop": true,
+      "note": "AVQueuePlayer + AVPlayerLooper + AVPlayerLayer 透明子窗口；无需手势，循环 4s 视频正常（70s 内 17 次回绕）",
+      "evidence": "16-wkwebview-hevc-alpha-avplayerlayer.jpg"
+    },
+    "apis": {
+      "webCodecsVideoDecoder": true,
+      "offscreenCanvas": true,
+      "requestVideoFrameCallback": true,
+      "audioContextState": "suspended",
+      "canPlayType": {
+        "webmVp9": "probably",
+        "mp4H264": "probably",
+        "webmAv1": "probably",
+        "webmVp8": "probably",
+        "mp4Hevc": "probably"
+      },
+      "dpr": 2,
+      "userAgent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko)"
+    },
+    "unsupportedOrUntested": [
+      "VP9 alpha WebM 透明通道",
+      "WebGL/WebGPU 在真实 PixiJS 角色运行时上的 CPU 预算",
+      "音频实际出声",
+      "Live2D / Spine 运行时",
+      "WebCodecs 解码 VP9 alpha",
+      "长时（>10 分钟）WebGL 泄漏"
+    ]
+  },
+  "limitations": [
+    "AVPlayerLayer 场景的 CPU 只统计 app 进程树 + WebKit XPC 进程，未包含 VideoToolbox / 系统媒体解码辅助进程（若存在）",
+    "每个场景在用户前台有其他应用运行时测量（浮层窗口可见），属于待机可见口径",
+    "WebGL 场景为 48 个动态 Sprite（PixiJS WebGL，全窗口 860×700@2x）或 24 个（小画布 400×500@2x），不是正式角色运行时"
+  ]
+}
