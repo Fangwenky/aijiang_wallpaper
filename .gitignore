@@ -6,6 +6,8 @@ node_modules/
 dist/
 out/
 build/
+.build/
+.swiftpm/
 release/
 
 # 日志与临时文件
@@ -16,8 +18,10 @@ release/
 
 # 本地角色包与用户数据（禁止提交受版权保护素材）
 *.aijiang-pack/
-resources/characters/*/
+resources/characters/*
 !resources/characters/.gitkeep
+!resources/characters/aijiang-original-default/
+!resources/characters/aijiang-original-default/**
 
 # M0 原型本地运行产物（stats/日志/截图/编译出的辅助工具）
 prototypes/**/artifacts/

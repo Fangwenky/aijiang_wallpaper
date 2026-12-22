@@ -1,0 +1,132 @@
+import type { HostState, ReadyInfo, RendererConfig } from './types';
+
+export interface FpsReport {
+  fps: number;
+  frames: number;
+  targetFps: number;
+  reason: string;
+  hidden: boolean;
+}
+
+export interface ClickReport {
+  x: number;
+  y: number;
+}
+
+// 宿主通过 WKUserScript 注入的 window.m0 只有三个入口：post（白名单消息上报）、
+// getConfig（只读配置）、onState（订阅宿主状态）。渲染层不接触任何原生能力。
+interface NativeBridge {
+  post(body: Record<string, unknown>): void;
+  getConfig(): Promise<RendererConfig>;
+  onState(cb: (state: Partial<HostState>) => void): void;
+}
+
+interface HostSideBridge {
+  setState(json: string): void;
+  event(json: string): void;
+}
+
+declare global {
+  interface Window {
+    m0?: NativeBridge;
+    m0Host?: HostSideBridge;
+    __AIJIANG_BOOTSTRAP__?: RendererConfig;
+  }
+}
+
+const stateListeners: Array<(state: Partial<HostState>) => void> = [];
+const eventListeners: Array<(evt: Record<string, unknown>) => void> = [];
+
+if (typeof window !== 'undefined' && !window.m0Host) {
+  window.m0Host = {
+    setState(json: string) {
+      try {
+        const parsed = JSON.parse(json) as Partial<HostState>;
+        for (const cb of stateListeners) cb(parsed);
+      } catch (e) {
+        console.error('m0Host.setState parse error', e);
+      }
+    },
+    event(json: string) {
+      dispatchHostEvent(json);
+    },
+  };
+}
+
+export function onHostEvent(cb: (evt: Record<string, unknown>) => void): void {
+  eventListeners.push(cb);
+}
+
+function dispatchHostEvent(json: string): void {
+  try {
+    const parsed = JSON.parse(json) as Record<string, unknown>;
+    for (const cb of eventListeners) cb(parsed);
+  } catch {
+    /* ignore */
+  }
+}
+
+if (typeof window !== 'undefined') {
+  // 宿主 shim 的 m0Host.event 通过 CustomEvent 投递（渲染层不接触任何原生对象）
+  window.addEventListener('aijiang-host-event', (e) => {
+    const detail = (e as CustomEvent).detail;
+    if (typeof detail === 'string') dispatchHostEvent(detail);
+  });
+}
+
+function post(type: string, payload: Record<string, unknown>): void {
+  const native = window.m0;
+  if (native && typeof native.post === 'function') {
+    try {
+      native.post({ type, ...payload });
+    } catch {
+      /* 宿主退出后忽略 */
+    }
+    return;
+  }
+  if (type === 'error' || type === 'log') console.debug('[m0-mock]', type, payload);
+}
+
+export function bridgePresent(): boolean {
+  return typeof window.m0 !== 'undefined';
+}
+
+export async function getConfig(): Promise<RendererConfig> {
+  if (window.__AIJIANG_BOOTSTRAP__) return window.__AIJIANG_BOOTSTRAP__;
+  if (window.m0?.getConfig) return window.m0.getConfig();
+  const q = new URLSearchParams(location.search);
+  return {
+    version: 'dev',
+    renderer: (q.get('renderer') as RendererConfig['renderer']) || 'auto',
+    fps: Number(q.get('fps') || '30'),
+    idleSec: 60,
+    layout: q.get('layout') || 'default',
+    packId: 'aijiang-original-default',
+    packBase: q.get('packBase') || '../characters/aijiang-original-default/',
+  };
+}
+
+export function reportReady(info: ReadyInfo): void {
+  post('ready', { ...info });
+}
+
+export function reportFps(info: FpsReport): void {
+  post('fps', { ...info });
+}
+
+export function reportClick(info: ClickReport): void {
+  post('click', { ...info });
+}
+
+export function reportError(message: string): void {
+  post('error', { message: String(message).slice(0, 400) });
+}
+
+export function log(message: string): void {
+  post('log', { message: String(message).slice(0, 400) });
+}
+
+export function onState(cb: (state: Partial<HostState>) => void): void {
+  stateListeners.push(cb);
+  if (window.m0?.onState) window.m0.onState(cb);
+}

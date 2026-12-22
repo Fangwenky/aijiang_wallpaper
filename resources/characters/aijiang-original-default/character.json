@@ -1,0 +1,122 @@
+{
+  "format": "aijiang-character",
+  "formatVersion": 1,
+  "id": "aijiang-original-default",
+  "name": "AI 酱（原创占位角色）",
+  "version": "0.1.0",
+  "license": "CC0-1.0",
+  "author": "AI 酱壁纸引擎项目（CoreGraphics 程序绘制，原创占位）",
+  "description": "项目原创占位角色：扁平几何风格，分层 PNG + 参数动画（呼吸、眨眼、摇摆、点击反馈）。不包含任何第三方版权形象或素材。",
+  "canvas": {
+    "width": 600,
+    "height": 760
+  },
+  "anchor": {
+    "x": 0.5,
+    "y": 0.947
+  },
+  "layers": [
+    {
+      "id": "shadow",
+      "z": 0,
+      "src": "layers/00-shadow.png",
+      "motion": {
+        "breathe": 0,
+        "sway": 0
+      }
+    },
+    {
+      "id": "back-hair",
+      "z": 10,
+      "src": "layers/10-back-hair.png",
+      "motion": {
+        "breathe": 0.5,
+        "sway": 0.85
+      }
+    },
+    {
+      "id": "body",
+      "z": 20,
+      "src": "layers/20-body.png",
+      "motion": {
+        "breathe": 0.4,
+        "sway": 0.25
+      }
+    },
+    {
+      "id": "head",
+      "z": 30,
+      "src": "layers/30-head.png",
+      "motion": {
+        "breathe": 1,
+        "sway": 0.3
+      }
+    },
+    {
+      "id": "face-details",
+      "z": 35,
+      "src": "layers/35-face-details.png",
+      "motion": {
+        "breathe": 1,
+        "sway": 0.3
+      }
+    },
+    {
+      "id": "eyes",
+      "z": 40,
+      "variants": {
+        "open": "layers/40-eyes-open.png",
+        "closed": "layers/40-eyes-closed.png"
+      },
+      "defaultVariant": "open",
+      "motion": {
+        "breathe": 1,
+        "sway": 0.3,
+        "blink": true
+      }
+    },
+    {
+      "id": "front-hair",
+      "z": 50,
+      "src": "layers/50-front-hair.png",
+      "motion": {
+        "breathe": 1,
+        "sway": 0.45
+      }
+    },
+    {
+      "id": "halo",
+      "z": 60,
+      "src": "layers/60-halo.png",
+      "motion": {
+        "breathe": 0.85,
+        "sway": 0.95
+      }
+    }
+  ],
+  "motions": {
+    "breathing": {
+      "cycleMs": 4200,
+      "translateYPx": 4,
+      "scaleY": 0.008
+    },
+    "sway": {
+      "cycleMs": 5600,
+      "translateXPx": 3,
+      "rotateDeg": 0.7
+    },
+    "blink": {
+      "minIntervalMs": 2600,
+      "maxIntervalMs": 5600,
+      "durationMs": 140,
+      "doubleChance": 0.22
+    },
+    "click": {
+      "durationMs": 640,
+      "hopPx": 16,
+      "squash": 0.055,
+      "cooldownMs": 350,
+      "heartMs": 760
+    }
+  }
+}

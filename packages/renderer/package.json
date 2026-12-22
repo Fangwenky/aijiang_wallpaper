@@ -1,0 +1,22 @@
+{
+  "name": "@aijiang/renderer",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "AI 酱舞台 Web 渲染层：角色包加载器、分层 PNG 参数动画、命中掩码、PixiJS/Canvas2D/CSS 合成后端",
+  "scripts": {
+    "build": "vite build && node ../../scripts/postbuild-renderer.mjs",
+    "dev": "vite --port 5173",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "pixi.js": "8.24.0"
+  },
+  "devDependencies": {
+    "@types/node": "26.6.12",
+    "typescript": "7.1.2",
+    "vite": "8.4.5",
+    "vitest": "5.1.2"
+  }
+}

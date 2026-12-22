@@ -1,0 +1,327 @@
+import Cocoa
+import WebKit
+
+struct HitMask {
+  let x: Double
+  let y: Double
+  let w: Double
+  let h: Double
+  let maskW: Int
+  let maskH: Int
+  let bits: Data
+
+  func hit(cssX: Double, cssY: Double) -> Bool {
+    guard w > 0, h > 0, maskW > 0, maskH > 0 else { return false }
+    let lx = (cssX - x) / w
+    let ly = (cssY - y) / h
+    guard lx >= 0, lx < 1, ly >= 0, ly < 1 else { return false }
+    let mx = min(maskW - 1, max(0, Int(lx * Double(maskW))))
+    let my = min(maskH - 1, max(0, Int(ly * Double(maskH))))
+    let idx = my * maskW + mx
+    let byte = idx >> 3
+    guard byte < bits.count else { return false }
+    return (bits[byte] & (1 << (idx & 7))) != 0
+  }
+}
+
+final class WeakScriptHandler: NSObject, WKScriptMessageHandler {
+  weak var target: WKScriptMessageHandler?
+  init(_ target: WKScriptMessageHandler) {
+    self.target = target
+  }
+  func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage) {
+    target?.userContentController(userContentController, didReceive: message)
+  }
+}
+
+func jsStringLiteral(_ s: String) -> String {
+  let data = try? JSONSerialization.data(withJSONObject: [s], options: [])
+  let arr = data.flatMap { String(data: $0, encoding: .utf8) } ?? "[]"
+  return String(arr.dropFirst().dropLast())
+}
+
+/// 单个显示器对应的舞台：窗口 + WKWebView + 桥接 + 命中掩码。
+final class StageView: NSObject, WKScriptMessageHandler, WKNavigationDelegate, WKUIDelegate {
+  let id = UUID()
+  let screen: NSScreen
+  let displayID: CGDirectDisplayID
+  let window: StageWindow
+  let webView: WKWebView
+  let stageDir: URL
+  let indexURL: URL
+  let pageURL: URL
+  private let schemeHandler: StageSchemeHandler
+  weak var controller: StageController?
+
+  var hitMask: HitMask?
+  var cursorInside = false
+  var occlusionVisible = true
+  private(set) var rendererKind = "unknown"
+  private(set) var ready = false
+  private(set) var packID: String
+  private let verbose: Bool
+
+  init(controller: StageController, screen: NSScreen, stageDir: URL, pack: CharacterPackInfo, rendererSetting: String, fps: Int, idleSec: Int, layout: String, level: String, options: LaunchOptions) {
+    self.controller = controller
+    self.screen = screen
+    self.displayID = (screen.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber)?.uint32Value ?? 0
+    self.stageDir = stageDir
+    self.indexURL = stageDir.appendingPathComponent("renderer", isDirectory: true).appendingPathComponent("index.html")
+    self.pageURL = URL(string: "\(StageSchemeHandler.scheme)://\(StageSchemeHandler.host)/renderer/index.html")!
+    self.schemeHandler = StageSchemeHandler(stageDir: stageDir)
+    self.window = StageWindow(frame: screen.frame, floating: level == "floating")
+    self.packID = pack.id
+    self.verbose = options.verbose
+
+    var boot: [String: Any] = [
+      "version": StageInfo.version,
+      "renderer": rendererSetting,
+      "fps": max(1, min(60, fps)),
+      "idleSec": max(1, idleSec),
+      "layout": layout,
+      "packId": pack.id,
+      "packBase": "../characters/\(pack.dirName)/",
+      "packManifest": pack.manifest,
+    ]
+    if let pr = options.pixiResolution { boot["pixiResolution"] = pr }
+    if let cr = options.canvasResolution { boot["canvasResolution"] = cr }
+    let bootData = (try? JSONSerialization.data(withJSONObject: boot, options: [.sortedKeys])) ?? Data("{}".utf8)
+    let bootString = String(data: bootData, encoding: .utf8) ?? "{}"
+    let bootLiteral = jsStringLiteral(bootString)
+
+    let shim = """
+    (function () {
+      var listeners = [];
+      var boot = JSON.parse(\(bootLiteral));
+      window.__AIJIANG_BOOTSTRAP__ = boot;
+      window.m0 = {
+        post: function (body) {
+          try { window.webkit.messageHandlers.m0.postMessage(body); } catch (e) {}
+        },
+        getConfig: function () { return Promise.resolve(boot); },
+        onState: function (cb) { listeners.push(cb); }
+      };
+      window.m0Host = {
+        setState: function (json) {
+          try {
+            var s = JSON.parse(json);
+            for (var i = 0; i < listeners.length; i++) listeners[i](s);
+          } catch (e) {}
+        },
+        event: function (json) {
+          try {
+            window.dispatchEvent(new CustomEvent('aijiang-host-event', { detail: json }));
+          } catch (e) {}
+        }
+      };
+    })();
+    """
+
+    let cfg = WKWebViewConfiguration()
+    cfg.websiteDataStore = .nonPersistent()
+    cfg.setURLSchemeHandler(schemeHandler, forURLScheme: StageSchemeHandler.scheme)
+    cfg.defaultWebpagePreferences.allowsContentJavaScript = true
+    cfg.preferences.javaScriptCanOpenWindowsAutomatically = false
+    // 页内媒体默认保持最严格（需要用户手势）；透明视频按 ADR-0002 由宿主 AVPlayerLayer 承载。
+    cfg.mediaTypesRequiringUserActionForPlayback = .all
+    let ucc = cfg.userContentController
+    ucc.addUserScript(WKUserScript(source: shim, injectionTime: .atDocumentStart, forMainFrameOnly: true))
+    self.webView = WKWebView(frame: window.contentView?.bounds ?? screen.frame, configuration: cfg)
+
+    super.init()
+
+    ucc.add(WeakScriptHandler(self), name: "m0")
+
+    webView.autoresizingMask = [.width, .height]
+    webView.navigationDelegate = self
+    webView.uiDelegate = self
+    webView.allowsBackForwardNavigationGestures = false
+    webView.allowsLinkPreview = false
+    // 透明背景：WKWebView 在 macOS 上需要关闭 drawsBackground（与 M0/spike 验证一致）
+    webView.setValue(false, forKey: "drawsBackground")
+    webView.underPageBackgroundColor = .clear
+    window.contentView?.addSubview(webView)
+
+    // 显示后显式按屏幕 frame 校正 bounds（M0 坑：桌面层窗口首次显示偶发内缩）
+    window.orderFrontRegardless()
+    window.setFrame(screen.frame, display: true)
+    window.ignoresMouseEvents = true
+    window.acceptsMouseMovedEvents = false
+
+    if FileManager.default.fileExists(atPath: indexURL.path) {
+      webView.load(URLRequest(url: pageURL))
+    } else {
+      controller.logEvent("error", ["message": "renderer index.html missing", "path": indexURL.path])
+    }
+  }
+
+  func pushState(_ state: [String: Any]) {
+    guard ready else { return }
+    guard let data = try? JSONSerialization.data(withJSONObject: state, options: [.sortedKeys]),
+          let json = String(data: data, encoding: .utf8) else { return }
+    let js = "window.m0Host && window.m0Host.setState(\(jsStringLiteral(json)));"
+    webView.evaluateJavaScript(js, completionHandler: nil)
+  }
+
+  func sendHostEvent(_ event: [String: Any]) {
+    guard ready else { return }
+    guard let data = try? JSONSerialization.data(withJSONObject: event, options: [.sortedKeys]),
+          let json = String(data: data, encoding: .utf8) else { return }
+    let js = "window.m0Host && window.m0Host.event(\(jsStringLiteral(json)));"
+    webView.evaluateJavaScript(js, completionHandler: nil)
+  }
+
+  /// 测试钩子：向 WebView 发送合成鼠标点击（与 M0 spike 相同方式；不绕过系统事件权限限制）。
+  func sendSyntheticClick(cssX: Double, cssY: Double) {
+    window.ignoresMouseEvents = false
+    let p = NSPoint(x: cssX, y: Double(window.frame.height) - cssY)
+    let t = ProcessInfo.processInfo.systemUptime
+    if let down = NSEvent.mouseEvent(with: .leftMouseDown, location: p, modifierFlags: [], timestamp: t,
+                                     windowNumber: window.windowNumber, context: nil, eventNumber: 1, clickCount: 1, pressure: 1),
+       let up = NSEvent.mouseEvent(with: .leftMouseUp, location: p, modifierFlags: [], timestamp: t + 0.05,
+                                   windowNumber: window.windowNumber, context: nil, eventNumber: 2, clickCount: 1, pressure: 0) {
+      window.sendEvent(down)
+      window.sendEvent(up)
+      controller?.logEvent("simclick-sent", ["x": cssX, "y": cssY, "display": displayID])
+    }
+  }
+
+  func attemptRemoteNavigationForTest() {
+    guard let url = URL(string: "https://example.com/ai-jiang-remote-nav-test") else { return }
+    controller?.logEvent("remote-nav-test-start", ["url": url.absoluteString])
+    webView.load(URLRequest(url: url))
+  }
+
+  @discardableResult
+  func setIgnoresMouse(_ ignore: Bool) -> Bool {
+    if window.ignoresMouseEvents != ignore {
+      window.ignoresMouseEvents = ignore
+      return true
+    }
+    return false
+  }
+
+  func refreshOcclusion() -> Bool {
+    let visible = window.occlusionState.contains(.visible)
+    let changed = visible != occlusionVisible
+    occlusionVisible = visible
+    return changed
+  }
+
+  func destroy() {
+    webView.stopLoading()
+    webView.navigationDelegate = nil
+    webView.uiDelegate = nil
+    let ucc = webView.configuration.userContentController
+    ucc.removeAllUserScripts()
+    ucc.removeScriptMessageHandler(forName: "m0")
+    webView.removeFromSuperview()
+    window.orderOut(nil)
+    window.close()
+    hitMask = nil
+    ready = false
+    cursorInside = false
+  }
+
+  // MARK: - WKScriptMessageHandler（白名单桥接，S2）
+
+  func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage) {
+    guard message.name == "m0" else { return }
+    guard let body = message.body as? [String: Any], let type = body["type"] as? String else {
+      controller?.logEvent("message-blocked", ["reason": "malformed"])
+      return
+    }
+    guard let raw = try? JSONSerialization.data(withJSONObject: body), raw.count <= 64 * 1024 else {
+      controller?.logEvent("message-blocked", ["reason": "too-large"])
+      return
+    }
+    guard StageInfo.allowedMessageTypes.contains(type) else {
+      controller?.logEvent("message-blocked", ["reason": "type", "messageType": type])
+      return
+    }
+    switch type {
+    case "ready":
+      ready = true
+      if let r = body["renderer"] as? String { rendererKind = r }
+      if let p = body["packId"] as? String { packID = p }
+      controller?.stageDidBecomeReady(self, body: body)
+    case "fps":
+      let fps = (body["fps"] as? NSNumber)?.intValue ?? 0
+      let frames = (body["frames"] as? NSNumber)?.intValue ?? 0
+      let target = (body["targetFps"] as? NSNumber)?.intValue ?? 0
+      let reason = (body["reason"] as? String) ?? ""
+      let hidden = (body["hidden"] as? Bool) ?? false
+      controller?.stageDidReportFps(self, fps: fps, frames: frames, rendererTarget: target, rendererReason: reason, hidden: hidden)
+    case "click":
+      let x = (body["x"] as? NSNumber)?.doubleValue ?? 0
+      let y = (body["y"] as? NSNumber)?.doubleValue ?? 0
+      controller?.stageDidClick(self, x: x, y: y)
+    case "log":
+      if let msg = body["message"] as? String {
+        controller?.logEvent("renderer-log", ["message": String(msg.prefix(500)), "display": displayID])
+        if verbose { print("[renderer] \(msg)") }
+      }
+    case "error":
+      if let msg = body["message"] as? String {
+        controller?.logEvent("renderer-error", ["message": String(msg.prefix(500)), "display": displayID])
+      }
+    default:
+      break
+    }
+  }
+
+  // MARK: - 导航策略：仅允许本地舞台 index.html（S1）
+
+  func webView(_ webView: WKWebView, decidePolicyFor navigationAction: WKNavigationAction, decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
+    guard let url = navigationAction.request.url else {
+      decisionHandler(.cancel)
+      return
+    }
+    let isMainFrame = navigationAction.targetFrame?.isMainFrame ?? false
+    let isLocalStage = url.scheme == StageSchemeHandler.scheme && url.host == StageSchemeHandler.host && url.path == "/renderer/index.html" && url.query == nil
+    if isMainFrame && isLocalStage {
+      decisionHandler(.allow)
+    } else {
+      controller?.logEvent("navigation-blocked", ["url": String(url.absoluteString.prefix(300)), "mainFrame": isMainFrame, "display": displayID])
+      decisionHandler(.cancel)
+    }
+  }
+
+  func webView(_ webView: WKWebView, decidePolicyFor navigationResponse: WKNavigationResponse, decisionHandler: @escaping (WKNavigationResponsePolicy) -> Void) {
+    if navigationResponse.isForMainFrame, let url = navigationResponse.response.url, url.scheme != StageSchemeHandler.scheme {
+      decisionHandler(.cancel)
+      return
+    }
+    decisionHandler(.allow)
+  }
+
+  func webView(_ webView: WKWebView, createWebViewWith configuration: WKWebViewConfiguration, for navigationAction: WKNavigationAction, windowFeatures: WKWindowFeatures) -> WKWebView? {
+    controller?.logEvent("popup-blocked", ["display": displayID])
+    return nil
+  }
+
+  func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
+    controller?.logEvent("webcontent-terminated", ["display": displayID])
+    ready = false
+    hitMask = nil
+    DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { [weak self] in
+      guard let self = self else { return }
+      self.webView.load(URLRequest(url: self.pageURL))
+    }
+  }
+
+  func webView(_ webView: WKWebView, runJavaScriptAlertPanelWithMessage message: String, initiatedByFrame frame: WKFrameInfo, completionHandler: @escaping () -> Void) {
+    controller?.logEvent("dialog-blocked", ["kind": "alert", "display": displayID])
+    completionHandler()
+  }
+
+  func webView(_ webView: WKWebView, runJavaScriptConfirmPanelWithMessage message: String, initiatedByFrame frame: WKFrameInfo, completionHandler: @escaping (Bool) -> Void) {
+    controller?.logEvent("dialog-blocked", ["kind": "confirm", "display": displayID])
+    completionHandler(false)
+  }
+
+  func webView(_ webView: WKWebView, runJavaScriptTextInputPanelWithPrompt prompt: String, defaultText: String?, initiatedByFrame frame: WKFrameInfo, completionHandler: @escaping (String?) -> Void) {
+    controller?.logEvent("dialog-blocked", ["kind": "prompt", "display": displayID])
+    completionHandler(nil)
+  }
+}

@@ -3,6 +3,7 @@
 > 状态：规划稿 v3（2026-12-22）。已记录用户拍板的五项决定（MIT、性能优先、桌面动态壁纸且停用/退出还原本机原壁纸、安全验收项、仅 GitHub Releases 分发），详见第 8 节。
 > M0 技术预研已完成（2026-12-22）：实测报告 [docs/research/m0-macos-window.md](research/m0-macos-window.md)，ADR 见 [docs/adr/](adr/)。M0 结论：桌面层窗口策略通过；Electron 未满足性能硬预算（CPU 9.6%、内存 365 MB，空窗口下限 305 MB），原生 Swift + WKWebView 对比原型达标（CPU 7.75%、内存 122 MB）。
 > **外壳已确认切换原生 Swift 舞台进程 + WKWebView**（2026-12-22 用户答复「接受切换原生」，[ADR-0002](adr/0002-shell-electron-vs-native-wkwebview.md) Accepted）。渲染兼容性 spike 已完成（[docs/research/wkwebview-render-spike.md](research/wkwebview-render-spike.md)）：WebGL2 + PixiJS 可用、内存达标；透明视频定为原生 `AVPlayerLayer` + HEVC with alpha（页内 `<video>` 需手势、VP9 alpha 不支持）；**WebGL 呈现链路 CPU 约 11–13%，列为 v0.1 首要优化项**。
+> **v0.1 迭代 1 已完成（2026-12-22）**：原生 Swift 舞台宿主 + WKWebView 渲染层、原创占位角色包（分层 PNG 参数动画）、性能达标（默认 CSS 合成后端待机 30fps CPU 约 5.1%、内存 ~137–175 MB；PixiJS WebGL 12.2% / Canvas2D 8.26% 超预算 → [ADR-0003](adr/0003-renderer-backend-and-render-path.md) 改默认 CSS，未放宽预算），详见 [docs/research/v0.1-iter1-stage.md](research/v0.1-iter1-stage.md)。透明视频播放（AVPlayerLayer + HEVC alpha）推迟到下一迭代。
 > 目标平台：macOS（arm64，开发机 macOS 27）
 > 仓库：https://github.com/Fangwenky/aijiang_wallpaper
 
@@ -167,7 +168,7 @@
 
 ### 3.2 角色渲染与动画格式
 
-- **渲染层**：PixiJS（WebGL 2D 渲染，MIT 许可；spike 已确认 WKWebView 中 WebGL2 + PixiJS 可用，CPU 开销须在 v0.1 优化并复测）+ 自研轻量角色运行时；透明视频层由 Swift 宿主的原生 `AVPlayerLayer` 承载。
+- **渲染层**：自研轻量角色运行时 + 可插拔渲染后端。**v0.1 迭代 1 实测后默认改为 CSS 合成后端**（分层 `<img>` 仅更新动层 transform，待机 CPU ~5.1%，见 ADR-0003）；PixiJS（WebGL 2D 渲染，MIT 许可）保留为可选后端（`--renderer pixi`，实测待机 CPU 12.2% 超 8% 预算），Canvas2D 为 `--renderer canvas`（实测 8.26%，略超）；透明视频层由 Swift 宿主的原生 `AVPlayerLayer` 承载（v0.1 迭代 1 仅定义并校验 `video` 字段，播放实现推迟到下一迭代）。
 - **默认开放格式「AI酱角色包」（Aijiang Character Pack）**：
   - `character.json`：角色元信息、默认尺寸、锚点、表情/动作表、声线/台词包引用；
   - 分层素材：身体、眼睛（睁/闭/半闭）、嘴型、头发、饰品等 PNG/WebP 分层图；
@@ -372,6 +373,14 @@
 - 停用、退出、崩溃后桌面为本机原壁纸；
 - 断网可用（全部 MVP 功能本地运行）。
 
+**v0.1 迭代 1 进展（2026-12-22，已完成）**
+
+- 完成「舞台外壳 + 角色舞台 + 性能过关」：原生 Swift 桌面层舞台宿主（每屏一窗、alpha 命中与鼠标穿透、遮挡/锁屏/空闲/电池降帧、多显示器增删与几何校正、菜单栏图标 + 全局快捷键 ⌥⌘D/⌥⌘P、停用销毁窗口、正常/异常退出清理）+ WKWebView 共享渲染层（TS + Vite；CSS 合成默认 / PixiJS WebGL / Canvas2D 三后端）+ 原创占位角色包（`resources/characters/aijiang-original-default/`，9 张程序绘制分层 PNG，CC0-1.0，格式 v1 见 `docs/character-pack-format.md`）。
+- 性能过关（外部 cputime 口径，主屏 1512×982@2x，单角色）：待机 30fps CSS 60 s CPU 5.09%（max 5.57%）/ RSS 137.0 MB / fps 30.6，10 分钟长测 CPU 4.96% / RSS 127.3 MB / fps 30.6；空闲 0fps 0.34%；遮挡 0.23%；模拟锁屏 0.24%；停用 0%；电池 15fps 4.27%。PixiJS WebGL 12.20%、Canvas2D 8.26% 均未作为默认，未放宽预算（ADR-0003）。
+- 原壁纸恢复实测通过（停用 / 正常退出 / `kill -9`：无 AI 酱窗口、无残留进程、壁纸 Store md5 一致）；远程导航拦截、无网络端口、依赖审计 0 漏洞；S1–S9 本轮范围内核对见报告。
+- 未完成/推迟：透明视频 HEVC alpha 原生 `AVPlayerLayer` 播放（下一迭代，格式字段已定义并校验）；真实锁屏/睡眠唤醒、Stage Manager、显示桌面、物理外接屏、GPU 隔离占用与电池功耗（待人工/后续补测）；气泡台词、好感度、Agent 连接器、设置面板属后续迭代。
+- 报告：[docs/research/v0.1-iter1-stage.md](research/v0.1-iter1-stage.md)；决策：[docs/adr/0003-renderer-backend-and-render-path.md](adr/0003-renderer-backend-and-render-path.md)。
+
 ### v0.2
 
 - 活动与日程模块（待机活动、番茄钟、定时提醒、空闲感知）；
@@ -424,7 +433,7 @@ aijiang_wallpaper/
 └─ .gitignore
 ```
 
-> 当前仓库处于 M0 完成、外壳已确认（原生 Swift 舞台进程 + WKWebView）与渲染 spike 完成阶段：仓库包含 `README.md`、`docs/PLAN.md`、`LICENSE`、`.gitignore`、原型 `prototypes/m0-electron/`、`prototypes/m0-native-wkwebview/`、`prototypes/m0-wkwebview-spike/`、`docs/research/`（报告、spike 报告与证据）与 `docs/adr/`；正式实现目录在 v0.1 启动时创建，避免空目录占位。
+> 当前仓库处于 v0.1 迭代 1 完成阶段：除 M0 原型与文档外，已建立正式实现目录 `apps/desktop/`（Swift SPM 可执行 `AijiangStage`，`Sources/AijiangStage/*.swift` 为宿主源码，`Info.plist`）、`packages/renderer/`（TS + Vite，`src/character/` 角色包与动画、`src/renderers/` 三后端、`tests/` 单测）、`resources/characters/aijiang-original-default/`（原创默认角色包）、`scripts/`（构建脚本 `build-renderer.sh` / `build-app.sh` / `build-all.sh` / `run-stage.sh`、角色素材生成 `generate-character.swift`、性能采样 `perf/measure.py`、`tools/` 测试辅助）与根 `package.json` / `pnpm-workspace.yaml` / `pnpm-lock.yaml`。`packages/core/`、`apps/agent-cli/`、`packages/connector-protocol/`、`packages/modules/`、`packages/shared/` 等目录在后续迭代创建，不提前占位。
 
 ### 6.2 开发约定
 
@@ -503,7 +512,7 @@ aijiang_wallpaper/
 | --- | --- | --- |
 | 桌面层窗口依赖系统窗口层级行为，macOS 升级可能失效 | 角色不可见/层级错误 | M0 在 macOS 27 实测；平台适配层隔离；准备路径 C/B 回退 |
 | Stage Manager / 全屏 / Spaces 行为不确定 | 角色在某些场景消失或错位 | M0 测试矩阵覆盖；提供模式切换 |
-| WKWebView WebGL 呈现链路 CPU 偏高（spike 约 11–13%，裸最小页 11.19%） | 待机 CPU 超 8% 预算 | v0.1 首要优化项：静态零重绘/空闲降帧、精简每帧 WebGL 调用与纹理切换、评估 Canvas2D/DOM 混合；优化后复测，仍不达标由用户决定调整待机帧率/预算或回退方案 |
+| WKWebView WebGL 呈现链路 CPU 偏高（spike 约 11–13%，裸最小页 11.19%） | 待机 CPU 超 8% 预算 | **v0.1 迭代 1 已处置**：真实角色运行时复测 PixiJS WebGL 12.20%、Canvas2D 8.26%、CSS 合成后端 5.02–5.16% → 默认改为 CSS 合成后端并保留 PixiJS 可选，未放宽预算（ADR-0003）。若后续为特效/Live2D 回到 WebGL，需重新做性能验收。 |
 | Agent 工具接口变动 | 连接器失效 | 适配器隔离 + 通用状态文件/CLI 兜底 + 版本检测 |
 | 版权/授权争议 | 下架或法律风险 | 不内置素材；用户自备；Live2D 仅适配器；举报下架机制 |
 | WKWebView 媒体兼容性（页内 `<video>` 手势限制、VP9 alpha 不支持） | 透明视频无法按原方案播放 | spike 已定：透明视频由原生 AVPlayerLayer 承载 HEVC alpha（`.mp4`/`hvc1`）；分层 PNG + 参数动画为必选默认格式 |

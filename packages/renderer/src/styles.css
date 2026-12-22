@@ -1,0 +1,76 @@
+html,
+body {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: transparent;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+#stage-root {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+}
+
+.character-box {
+  position: absolute;
+  display: block;
+  background: transparent;
+}
+
+.character-root {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.character-root .layer {
+  position: absolute;
+  inset: 0;
+  transform-origin: 50% 94.7%;
+}
+
+.character-root .layer img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  -webkit-user-drag: none;
+  pointer-events: none;
+}
+
+.click-heart {
+  position: fixed;
+  width: 24px;
+  height: 24px;
+  pointer-events: none;
+  z-index: 9999;
+  filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.25));
+}
+
+.click-heart::before,
+.click-heart::after {
+  content: '';
+  position: absolute;
+  width: 13px;
+  height: 21px;
+  background: #ff7aa2;
+  border-radius: 12px 12px 0 0;
+}
+
+.click-heart::before {
+  left: 10px;
+  transform: rotate(-45deg);
+  transform-origin: 0 100%;
+}
+
+.click-heart::after {
+  left: 1px;
+  transform: rotate(45deg);
+  transform-origin: 100% 100%;
+}

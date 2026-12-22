@@ -1,0 +1,841 @@
+import Cocoa
+import Carbon.HIToolbox
+
+struct CharacterPackInfo {
+  let id: String
+  let name: String
+  let dirName: String
+  let manifest: [String: Any]
+}
+
+/// 舞台总控：每显示器窗口生命周期、状态机（待机/空闲/遮挡/锁屏/电池/暂停/停用）、
+/// 光标命中穿透、菜单栏与全局快捷键、显示器变化去抖、退出/停用清理。
+final class StageController: NSObject, NSApplicationDelegate, NSMenuDelegate {
+  let options: LaunchOptions
+  let configStore = ConfigStore()
+  var userConfig: UserConfig
+  let stats: StatsLogger
+
+  var stageDir: URL = URL(fileURLWithPath: FileManager.default.currentDirectoryPath)
+  var packs: [CharacterPackInfo] = []
+  var activePack: CharacterPackInfo?
+
+  var stages: [CGDirectDisplayID: StageView] = [:]
+  var stageOrder: [CGDirectDisplayID] = []
+  var screenSignature = ""
+  var debounceWork: DispatchWorkItem?
+
+  // 状态位
+  var disabled = false
+  var paused = false
+  var locked = false
+  var simulatedLock = false
+  var sleeping = false
+  var idle = false
+  var simulatedBattery = false
+  var battery = false
+  var lowPowerMode = false
+  var batteryPercent: Int?
+  var boostUntil = Date.distantPast
+  var reason = "standby"
+  var targetFps = 30
+  var lastStateLoggedKey = ""
+
+  // 定时器
+  var hitTimer: Timer?
+  var stateTimer: Timer?
+  var idleTimer: Timer?
+  var durationTimer: Timer?
+  var simClickTimer: Timer?
+  var remoteNavTimer: Timer?
+  var hitTickCounter = 0
+  var stateTickCounter = 0
+  var mouseMonitor: Any?
+  var lastCursorLocation = CGPoint(x: -1e9, y: -1e9)
+  var lastHitFps = -1
+
+  // 菜单栏 / 快捷键 / 通知
+  var statusItem: NSStatusItem?
+  var statusSummaryItem: NSMenuItem?
+  var pauseItem: NSMenuItem?
+  var disableItem: NSMenuItem?
+  var characterMenu: NSMenu?
+  let hotKeys = HotKeyManager()
+  var signalSources: [DispatchSourceSignal] = []
+  var occlusionObservers: [NSObjectProtocol] = []
+  var workspaceObservers: [NSObjectProtocol] = []
+  var lockObservers: [NSObjectProtocol] = []
+  var cleanedUp = false
+  var isQuitting = false
+
+  init(options: LaunchOptions) {
+    self.options = options
+    self.userConfig = configStore.load()
+    self.stats = StatsLogger(path: options.statsPath)
+    super.init()
+  }
+
+  // MARK: - 启动
+
+  func applicationDidFinishLaunching(_ notification: Notification) {
+    NSApp.setActivationPolicy(.accessory)
+    stageDir = resolveStageDir()
+    guard FileManager.default.fileExists(atPath: stageDir.appendingPathComponent("renderer/index.html").path) else {
+      FileHandle.standardError.write("stage dir missing renderer/index.html: \(stageDir.path)\n".data(using: .utf8)!)
+      exit(2)
+    }
+    discoverPacks()
+    guard let pack = resolveActivePack() else {
+      FileHandle.standardError.write("no character packs found in \(stageDir.appendingPathComponent("characters").path)\n".data(using: .utf8)!)
+      exit(2)
+    }
+    activePack = pack
+
+    let power = currentPowerInfo()
+    battery = power.onBattery
+    lowPowerMode = power.lowPowerMode
+    batteryPercent = power.percent
+    simulatedBattery = options.simulateBattery
+    simulatedLock = options.simulateLock
+    disabled = options.startDisabled
+
+    writeMeta()
+    setupSignals()
+    setupObservers()
+    setupTimers()
+    if !options.noTray { setupMenuBar() }
+    if !options.noHotkeys { setupHotKeys() }
+
+    if disabled {
+      logEvent("start-disabled")
+    } else {
+      createAllWindows()
+    }
+    updateMenu()
+
+    if let d = options.duration {
+      durationTimer = Timer.scheduledTimer(withTimeInterval: max(0.5, d), repeats: false) { [weak self] _ in
+        self?.logEvent("duration-reached", ["seconds": d])
+        self?.quitGracefully()
+      }
+    }
+    if let d = options.simClickDelay {
+      simClickTimer = Timer.scheduledTimer(withTimeInterval: max(0.3, d), repeats: false) { [weak self] _ in
+        guard let self = self, let stage = self.stages.values.first else { return }
+        let cssX = (stage.hitMask?.x ?? 0) + (stage.hitMask?.w ?? 200) / 2
+        let cssY = (stage.hitMask?.y ?? 0) + (stage.hitMask?.h ?? 200) * 0.45
+        stage.sendSyntheticClick(cssX: cssX, cssY: cssY)
+      }
+    }
+    if let d = options.remoteNavTestDelay {
+      remoteNavTimer = Timer.scheduledTimer(withTimeInterval: max(0.5, d), repeats: false) { [weak self] _ in
+        self?.stages.values.first?.attemptRemoteNavigationForTest()
+      }
+    }
+  }
+
+  func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+    .terminateNow
+  }
+
+  func applicationWillTerminate(_ notification: Notification) {
+    logEvent("will-terminate")
+    cleanup()
+  }
+
+  // MARK: - 路径与角色包
+
+  private func resolveStageDir() -> URL {
+    let fm = FileManager.default
+    if let s = options.stageDir { return URL(fileURLWithPath: s, isDirectory: true) }
+    if let env = ProcessInfo.processInfo.environment["AIJIANG_STAGE_DIR"], !env.isEmpty {
+      return URL(fileURLWithPath: env, isDirectory: true)
+    }
+    if let res = Bundle.main.resourceURL {
+      let bundled = res.appendingPathComponent("stage", isDirectory: true)
+      if fm.fileExists(atPath: bundled.appendingPathComponent("renderer/index.html").path) { return bundled }
+    }
+    var candidates: [URL] = []
+    let cwd = URL(fileURLWithPath: fm.currentDirectoryPath, isDirectory: true)
+    candidates.append(cwd.appendingPathComponent("build/stage", isDirectory: true))
+    let exe = URL(fileURLWithPath: CommandLine.arguments[0]).resolvingSymlinksInPath()
+    var cur = exe.deletingLastPathComponent()
+    for _ in 0..<8 {
+      candidates.append(cur.appendingPathComponent("build/stage", isDirectory: true))
+      cur = cur.deletingLastPathComponent()
+    }
+    let srcDir = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
+    candidates.append(srcDir.deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent().appendingPathComponent("build/stage", isDirectory: true))
+    for c in candidates where fm.fileExists(atPath: c.appendingPathComponent("renderer/index.html").path) {
+      return c
+    }
+    return candidates[0]
+  }
+
+  private func discoverPacks() {
+    let charsDir = stageDir.appendingPathComponent("characters", isDirectory: true)
+    guard let entries = try? FileManager.default.contentsOfDirectory(at: charsDir, includingPropertiesForKeys: [.isDirectoryKey], options: [.skipsHiddenFiles]) else { return }
+    var found: [CharacterPackInfo] = []
+    for dir in entries {
+      let manifestURL = dir.appendingPathComponent("character.json")
+      guard let data = try? Data(contentsOf: manifestURL),
+            let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+            obj["format"] as? String == "aijiang-character",
+            (obj["formatVersion"] as? Int) == 1 else { continue }
+      let id = (obj["id"] as? String) ?? dir.lastPathComponent
+      let name = (obj["name"] as? String) ?? id
+      found.append(CharacterPackInfo(id: id, name: name, dirName: dir.lastPathComponent, manifest: obj))
+    }
+    packs = found.sorted { $0.id < $1.id }
+  }
+
+  private func resolveActivePack() -> CharacterPackInfo? {
+    let requested = options.character ?? userConfig.characterPack
+    if let req = requested {
+      if let hit = packs.first(where: { $0.id == req || $0.dirName == req }) { return hit }
+      logEvent("warning", ["message": "character pack not found, fallback to default", "requested": req])
+    }
+    if let def = packs.first(where: { $0.id == "aijiang-original-default" }) { return def }
+    return packs.first
+  }
+
+  private func rendererSetting() -> String {
+    let r = options.renderer ?? userConfig.renderer ?? "auto"
+    let allowed: Set<String> = ["auto", "pixi", "canvas", "css"]
+    return allowed.contains(r) ? r : "auto"
+  }
+
+  // MARK: - 窗口生命周期
+
+  private func selectedScreens() -> [NSScreen] {
+    let all = NSScreen.screens
+    guard let filter = options.displayFilter else { return all }
+    if filter == "main" {
+      if let main = NSScreen.main,
+         let id = (main.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber)?.uint32Value,
+         let hit = all.first(where: { ($0.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber)?.uint32Value == id }) {
+        return [hit]
+      }
+      return Array(all.prefix(1))
+    }
+    guard let id = UInt32(filter) else { return all }
+    let matched = all.filter { ($0.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber)?.uint32Value == id }
+    return matched.isEmpty ? all : matched
+  }
+
+  private func screenSignature(_ screens: [NSScreen]) -> String {
+    screens.compactMap { s -> String? in
+      let id = (s.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber)?.uint32Value ?? 0
+      return "\(id):\(Int(s.frame.origin.x)),\(Int(s.frame.origin.y)),\(Int(s.frame.width)),\(Int(s.frame.height)):\(s.backingScaleFactor)"
+    }.sorted().joined(separator: "|")
+  }
+
+  private func createAllWindows() {
+    guard !disabled, stages.isEmpty else { return }
+    let screens = selectedScreens()
+    screenSignature = screenSignature(screens)
+    guard let pack = activePack else { return }
+    for screen in screens {
+      let stage = StageView(controller: self, screen: screen, stageDir: stageDir, pack: pack,
+                            rendererSetting: rendererSetting(), fps: options.fps, idleSec: options.idleSec,
+                            layout: options.layout, level: options.level, options: options)
+      stages[stage.displayID] = stage
+      stageOrder.append(stage.displayID)
+      let token = NotificationCenter.default.addObserver(forName: NSWindow.didChangeOcclusionStateNotification, object: stage.window, queue: .main) { [weak self, weak stage] _ in
+        guard let self = self, let stage = stage else { return }
+        if stage.refreshOcclusion() {
+          self.logEvent("occlusion", ["visible": stage.occlusionVisible, "display": stage.displayID])
+          self.updateState()
+        }
+      }
+      occlusionObservers.append(token)
+      logEvent("window-shown", [
+        "display": stage.displayID,
+        "frame": NSStringFromRect(screen.frame),
+        "level": Int(stage.window.level.rawValue),
+        "backingScale": screen.backingScaleFactor,
+        "pack": pack.id,
+        "rendererRequested": rendererSetting(),
+      ])
+    }
+    DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { [weak self] in
+      _ = self?.refreshOcclusionAll(log: true, silent: true)
+      self?.updateState(force: true)
+    }
+    updateState(force: true)
+  }
+
+  private func destroyAllStages() {
+    for token in occlusionObservers { NotificationCenter.default.removeObserver(token) }
+    occlusionObservers.removeAll()
+    for id in stageOrder {
+      if let stage = stages[id] {
+        logEvent("window-destroyed", ["display": id])
+        stage.destroy()
+      }
+    }
+    stages.removeAll()
+    stageOrder.removeAll()
+  }
+
+  private func rebuildAllWindows() {
+    guard !disabled else { return }
+    destroyAllStages()
+    createAllWindows()
+  }
+
+  private func refreshOcclusionAll(log: Bool, silent: Bool = false) -> Bool {
+    if options.ignoreOcclusion {
+      for stage in stages.values {
+        if !stage.occlusionVisible {
+          stage.occlusionVisible = true
+          if log && !silent { logEvent("occlusion", ["visible": true, "display": stage.displayID, "forced": true]) }
+        }
+      }
+      return false
+    }
+    var any = false
+    for stage in stages.values {
+      if stage.refreshOcclusion() {
+        any = true
+        if log && !silent {
+          logEvent("occlusion", ["visible": stage.occlusionVisible, "display": stage.displayID])
+        }
+      }
+    }
+    return any
+  }
+
+  // MARK: - 状态机
+
+  private func computeSnapshot() -> (reason: String, fps: Int) {
+    if disabled { return ("disabled", 0) }
+    if paused { return ("paused", 0) }
+    if locked || simulatedLock || sleeping { return ("locked", 0) }
+    if !options.ignoreOcclusion && !stages.isEmpty && !stages.values.contains(where: { $0.occlusionVisible }) { return ("occluded", 0) }
+    let base = max(1, min(60, options.fps))
+    let batteryActive = !options.ignoreBattery && (battery || simulatedBattery || lowPowerMode)
+    let effectiveBase = batteryActive ? min(15, base) : base
+    if Date() < boostUntil { return ("standby", base) }
+    if idle { return ("idle", 0) }
+    if batteryActive { return ("battery", effectiveBase) }
+    return ("standby", base)
+  }
+
+  private func currentStateDict() -> [String: Any] {
+    [
+      "targetFps": targetFps,
+      "reason": reason,
+      "paused": paused,
+      "locked": locked || simulatedLock || sleeping,
+      "idle": idle,
+      "occluded": reason == "occluded",
+      "battery": battery || simulatedBattery || lowPowerMode,
+      "disabled": disabled,
+    ]
+  }
+
+  private func updateState(force: Bool = false) {
+    let snap = computeSnapshot()
+    let key = "\(snap.reason):\(snap.fps)"
+    if key != lastStateLoggedKey || force {
+      let prev = lastStateLoggedKey
+      reason = snap.reason
+      targetFps = snap.fps
+      lastStateLoggedKey = key
+      if targetFps == 0 {
+        for stage in stages.values {
+          stage.cursorInside = false
+          _ = stage.setIgnoresMouse(true)
+        }
+      }
+      if prev != key || force {
+        logEvent("state", [
+          "reason": reason,
+          "targetFps": targetFps,
+          "paused": paused,
+          "locked": locked || simulatedLock || sleeping,
+          "idle": idle,
+          "battery": battery || simulatedBattery || lowPowerMode,
+          "windows": stages.count,
+        ])
+      }
+      let dict = currentStateDict()
+      for stage in stages.values { stage.pushState(dict) }
+      updateMenu()
+    }
+  }
+
+  // MARK: - 定时器
+
+  private func setupTimers() {
+    // 命中测试改成事件驱动：全局鼠标移动监听 + 4Hz 安全兜底（仅在光标位置变化时计算）。
+    // 光标静止时不再 20Hz 唤醒主线程，降低宿主常驻 CPU。
+    mouseMonitor = NSEvent.addGlobalMonitorForEvents(matching: [.mouseMoved, .leftMouseDragged, .rightMouseDragged, .leftMouseDown, .rightMouseDown, .scrollWheel]) { [weak self] _ in
+      self?.hitTick()
+    }
+    let hit = Timer(timeInterval: 0.25, repeats: true) { [weak self] _ in self?.hitTick() }
+    let state = Timer(timeInterval: 1.0, repeats: true) { [weak self] _ in self?.stateTick() }
+    let idle = Timer(timeInterval: 1.0, repeats: true) { [weak self] _ in self?.idleTick() }
+    hitTimer = hit
+    stateTimer = state
+    idleTimer = idle
+    RunLoop.main.add(hit, forMode: .common)
+    RunLoop.main.add(state, forMode: .common)
+    RunLoop.main.add(idle, forMode: .common)
+  }
+
+  /// 光标命中测试：宿主本地 alpha 掩码查表，只在光标移动/状态变化时计算，不唤醒 WebContent。
+  private func hitTick(force: Bool = false) {
+    guard !disabled, !stages.isEmpty else { return }
+    let snap = computeSnapshot()
+    if snap.fps == 0 {
+      for stage in stages.values where stage.setIgnoresMouse(true) {
+        stage.cursorInside = false
+      }
+      lastHitFps = 0
+      return
+    }
+    let loc = NSEvent.mouseLocation
+    if !force && loc == lastCursorLocation && snap.fps == lastHitFps {
+      return
+    }
+    lastCursorLocation = loc
+    lastHitFps = snap.fps
+    var anyHitEdge = false
+    for stage in stages.values {
+      let f = stage.screen.frame
+      let cssX = Double(loc.x - f.minX)
+      let cssY = Double(f.maxY - loc.y)
+      var hit = false
+      if cssX >= 0, cssX < Double(f.width), cssY >= 0, cssY < Double(f.height), let mask = stage.hitMask {
+        hit = mask.hit(cssX: cssX, cssY: cssY)
+      }
+      let wasInside = stage.cursorInside
+      if hit && !wasInside { anyHitEdge = true }
+      let changed = wasInside != hit
+      stage.cursorInside = hit
+      let ignoreChanged = stage.setIgnoresMouse(!hit)
+      if changed {
+        logEvent("hit", ["hit": hit, "cssX": Int(cssX), "cssY": Int(cssY), "display": stage.displayID])
+      } else if ignoreChanged && options.verbose {
+        logEvent("hit-window", ["ignore": !hit, "display": stage.displayID])
+      }
+    }
+    if anyHitEdge {
+      // 光标进入角色区域时短暂回到待机帧率（不无限续期，允许静止后正常进入空闲）
+      boostUntil = Date().addingTimeInterval(3.0)
+      updateState()
+    }
+  }
+
+  private func idleTick() {
+    let idleSeconds = CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: CGEventType(rawValue: ~0)!)
+    let nowIdle = idleSeconds >= Double(max(1, options.idleSec))
+    if nowIdle != idle {
+      idle = nowIdle
+      logEvent("idle", ["idle": idle, "idleSeconds": Int(idleSeconds)])
+    }
+    updateState()
+  }
+
+  private func stateTick() {
+    stateTickCounter += 1
+    if stateTickCounter % 5 == 0 {
+      let p = currentPowerInfo()
+      if p.onBattery != battery || p.lowPowerMode != lowPowerMode || p.percent != batteryPercent {
+        battery = p.onBattery
+        lowPowerMode = p.lowPowerMode
+        batteryPercent = p.percent
+        logEvent("power", ["onBattery": battery, "lowPowerMode": lowPowerMode, "percent": batteryPercent ?? -1])
+      }
+    }
+    if refreshOcclusionAll(log: true) { updateState() }
+    updateState()
+    if stateTickCounter % 5 == 0 {
+      stats.write("sample", [
+        "label": options.label,
+        "disabled": disabled,
+        "windows": stages.count,
+        "targetFps": targetFps,
+        "reason": reason,
+        "paused": paused,
+        "locked": locked || simulatedLock || sleeping,
+        "idle": idle,
+        "battery": battery || simulatedBattery || lowPowerMode,
+        "occludedWindows": stages.values.filter { !$0.occlusionVisible }.count,
+        "visibleWindows": stages.values.filter { $0.occlusionVisible }.count,
+        "hit": stages.values.contains { $0.cursorInside },
+        "renderer": stages.values.first?.rendererKind ?? "none",
+        "pack": activePack?.id ?? "",
+      ])
+    }
+  }
+
+  // MARK: - 通知（显示器 / 睡眠 / 锁屏）
+
+  private func setupObservers() {
+    NotificationCenter.default.addObserver(self, selector: #selector(screenParametersChanged), name: NSApplication.didChangeScreenParametersNotification, object: nil)
+    let wc = NSWorkspace.shared.notificationCenter
+    workspaceObservers.append(wc.addObserver(forName: NSWorkspace.willSleepNotification, object: nil, queue: .main) { [weak self] _ in
+      guard let self = self else { return }
+      self.sleeping = true
+      self.logEvent("sleep")
+      self.updateState(force: true)
+    })
+    workspaceObservers.append(wc.addObserver(forName: NSWorkspace.didWakeNotification, object: nil, queue: .main) { [weak self] _ in
+      guard let self = self else { return }
+      self.sleeping = false
+      self.logEvent("wake")
+      DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { [weak self] in
+        guard let self = self else { return }
+        if !self.disabled {
+          let sig = self.screenSignature(self.selectedScreens())
+          if sig != self.screenSignature {
+            self.logEvent("display-metrics-changed", ["source": "wake"])
+            self.rebuildAllWindows()
+          } else {
+            for stage in self.stages.values {
+              stage.window.setFrame(stage.screen.frame, display: true)
+            }
+            _ = self.refreshOcclusionAll(log: true)
+          }
+        }
+        self.updateState(force: true)
+      }
+    })
+    let dc = DistributedNotificationCenter.default()
+    lockObservers.append(dc.addObserver(forName: NSNotification.Name("com.apple.screenIsLocked"), object: nil, queue: .main) { [weak self] _ in
+      guard let self = self else { return }
+      self.locked = true
+      self.logEvent("lock-screen")
+      self.updateState(force: true)
+    })
+    lockObservers.append(dc.addObserver(forName: NSNotification.Name("com.apple.screenIsUnlocked"), object: nil, queue: .main) { [weak self] _ in
+      guard let self = self else { return }
+      self.locked = false
+      self.logEvent("unlock-screen")
+      _ = self.refreshOcclusionAll(log: true)
+      self.updateState(force: true)
+    })
+  }
+
+  @objc private func screenParametersChanged() {
+    debounceWork?.cancel()
+    let work = DispatchWorkItem { [weak self] in self?.handleScreenParametersChanged() }
+    debounceWork = work
+    DispatchQueue.main.asyncAfter(deadline: .now() + 0.4, execute: work)
+  }
+
+  private func handleScreenParametersChanged() {
+    let sig = screenSignature(selectedScreens())
+    if sig == screenSignature {
+      // M0 坑：创建桌面层窗口会误触发一次 display-metrics-changed，按显示器签名去抖忽略
+      if options.verbose { logEvent("display-metrics-ignored") }
+      return
+    }
+    logEvent("display-metrics-changed", ["signature": sig, "disabled": disabled])
+    if disabled {
+      screenSignature = sig
+      return
+    }
+    rebuildAllWindows()
+  }
+
+  // MARK: - Stage 回调
+
+  func stageDidBecomeReady(_ stage: StageView, body: [String: Any]) {
+    logEvent("ready", [
+      "display": stage.displayID,
+      "renderer": body["renderer"] ?? "",
+      "packId": body["packId"] ?? "",
+      "viewport": body["viewport"] ?? [],
+      "dpr": body["dpr"] ?? 0,
+      "rect": body["rect"] ?? [:],
+    ])
+    if let rect = body["rect"] as? [String: Any],
+       let x = (rect["left"] as? NSNumber)?.doubleValue,
+       let y = (rect["top"] as? NSNumber)?.doubleValue,
+       let w = (rect["width"] as? NSNumber)?.doubleValue,
+       let h = (rect["height"] as? NSNumber)?.doubleValue {
+      if let pack = activePack {
+        let packDir = stageDir.appendingPathComponent("characters").appendingPathComponent(pack.dirName)
+        if let mask = HitMaskBuilder.build(pack: pack, packDir: packDir, rectX: x, rectY: y, rectW: w, rectH: h) {
+          stage.hitMask = mask
+          logEvent("hitmask-ready", ["x": x, "y": y, "w": w, "h": h, "maskW": mask.maskW, "maskH": mask.maskH, "display": stage.displayID])
+        }
+      }
+    }
+    _ = refreshOcclusionAll(log: false)
+    stage.pushState(currentStateDict())
+    updateState()
+    hitTick(force: true)
+  }
+
+  func stageDidReportFps(_ stage: StageView, fps: Int, frames: Int, rendererTarget: Int, rendererReason: String, hidden: Bool) {
+    stats.write("fps", [
+      "fps": fps,
+      "frames": frames,
+      "rendererTarget": rendererTarget,
+      "rendererReason": rendererReason,
+      "hidden": hidden,
+      "targetFps": targetFps,
+      "reason": reason,
+      "display": stage.displayID,
+      "occluded": !stage.occlusionVisible,
+      "windows": stages.count,
+      "renderer": stage.rendererKind,
+    ])
+  }
+
+  func stageDidClick(_ stage: StageView, x: Double, y: Double) {
+    boostUntil = Date().addingTimeInterval(5.0)
+    logEvent("click", ["x": x, "y": y, "display": stage.displayID])
+    updateState()
+  }
+
+  // MARK: - 暂停 / 停用 / 退出
+
+  @objc func togglePause() {
+    paused.toggle()
+    logEvent(paused ? "pause" : "resume", ["paused": paused])
+    updateState(force: true)
+  }
+
+  @objc func toggleDisabledAction() {
+    toggleDisabled()
+  }
+
+  func toggleDisabled() {
+    if disabled {
+      disabled = false
+      logEvent("enable", ["windows": 0])
+      createAllWindows()
+    } else {
+      disabled = true
+      let count = stages.count
+      destroyAllStages()
+      logEvent("disable", ["windowsDestroyed": count, "windowsRemaining": stages.count])
+      paused = false
+      updateState(force: true)
+    }
+    updateMenu()
+  }
+
+  func toggleSimulatedLock() {
+    simulatedLock.toggle()
+    logEvent("simulate-lock", ["locked": simulatedLock])
+    updateState(force: true)
+  }
+
+  @objc func quitAction() {
+    quitGracefully()
+  }
+
+  func quitGracefully() {
+    guard !isQuitting else { return }
+    isQuitting = true
+    logEvent("quit", ["graceful": true])
+    cleanup()
+    NSApp.terminate(nil)
+  }
+
+  func cleanup() {
+    guard !cleanedUp else { return }
+    cleanedUp = true
+    durationTimer?.invalidate()
+    simClickTimer?.invalidate()
+    remoteNavTimer?.invalidate()
+    hitTimer?.invalidate()
+    stateTimer?.invalidate()
+    idleTimer?.invalidate()
+    if let m = mouseMonitor {
+      NSEvent.removeMonitor(m)
+      mouseMonitor = nil
+    }
+    hotKeys.unregisterAll()
+    if let item = statusItem {
+      NSStatusBar.system.removeStatusItem(item)
+      statusItem = nil
+    }
+    for token in occlusionObservers { NotificationCenter.default.removeObserver(token) }
+    occlusionObservers.removeAll()
+    for token in workspaceObservers { NSWorkspace.shared.notificationCenter.removeObserver(token) }
+    workspaceObservers.removeAll()
+    for token in lockObservers { DistributedNotificationCenter.default().removeObserver(token) }
+    lockObservers.removeAll()
+    NotificationCenter.default.removeObserver(self)
+    destroyAllStages()
+    for src in signalSources { src.cancel() }
+    signalSources.removeAll()
+    logEvent("cleanup-done", ["windowsRemaining": stages.count])
+    if options.verbose { print("[stage] cleanup done") }
+  }
+
+  // MARK: - 信号（自动化测试钩子）
+
+  private func setupSignals() {
+    let sigs: [Int32] = [SIGTERM, SIGINT, SIGUSR1, SIGUSR2, SIGHUP]
+    for s in sigs {
+      signal(s, SIG_IGN)
+      let src = DispatchSource.makeSignalSource(signal: s, queue: .main)
+      src.setEventHandler { [weak self] in
+        guard let self = self else { return }
+        switch s {
+        case SIGTERM, SIGINT: self.logEvent("signal", ["signal": s]); self.quitGracefully()
+        case SIGUSR1: self.logEvent("signal", ["signal": "USR1"]); self.toggleDisabled()
+        case SIGUSR2: self.logEvent("signal", ["signal": "USR2"]); self.toggleSimulatedLock()
+        case SIGHUP: self.logEvent("signal", ["signal": "HUP"]); self.togglePause()
+        default: break
+        }
+      }
+      src.resume()
+      signalSources.append(src)
+    }
+  }
+
+  // MARK: - 菜单栏与全局快捷键
+
+  private func setupMenuBar() {
+    let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
+    if let button = item.button {
+      button.image = NSImage(systemSymbolName: "sparkles", accessibilityDescription: "AI 酱壁纸")
+      button.image?.isTemplate = true
+      button.toolTip = "AI 酱壁纸引擎"
+    }
+    let menu = NSMenu()
+    menu.autoenablesItems = false
+    let summary = NSMenuItem(title: "AI 酱壁纸 0.1.0", action: nil, keyEquivalent: "")
+    summary.isEnabled = false
+    menu.addItem(summary)
+
+    let pause = NSMenuItem(title: "暂停动画", action: #selector(togglePause), keyEquivalent: "p")
+    pause.keyEquivalentModifierMask = [.option, .command]
+    pause.target = self
+    menu.addItem(pause)
+
+    let disable = NSMenuItem(title: "停用角色（恢复本机原壁纸）", action: #selector(toggleDisabledAction), keyEquivalent: "d")
+    disable.keyEquivalentModifierMask = [.option, .command]
+    disable.target = self
+    menu.addItem(disable)
+
+    menu.addItem(.separator())
+    let charItem = NSMenuItem(title: "角色", action: nil, keyEquivalent: "")
+    let sub = NSMenu()
+    sub.autoenablesItems = false
+    charItem.submenu = sub
+    menu.addItem(charItem)
+    menu.addItem(.separator())
+
+    let quit = NSMenuItem(title: "退出 AI 酱", action: #selector(quitAction), keyEquivalent: "q")
+    quit.keyEquivalentModifierMask = [.command]
+    quit.target = self
+    menu.addItem(quit)
+
+    item.menu = menu
+    statusItem = item
+    statusSummaryItem = summary
+    pauseItem = pause
+    disableItem = disable
+    characterMenu = sub
+    updateMenu()
+  }
+
+  private func setupHotKeys() {
+    hotKeys.onHotKey = { [weak self] id in
+      guard let self = self else { return }
+      if id == 1 { self.toggleDisabled() } else if id == 2 { self.togglePause() }
+    }
+    let okDisable = hotKeys.register(id: 1, keyCode: UInt32(kVK_ANSI_D), modifiers: UInt32(cmdKey | optionKey))
+    let okPause = hotKeys.register(id: 2, keyCode: UInt32(kVK_ANSI_P), modifiers: UInt32(cmdKey | optionKey))
+    logEvent("hotkeys", ["toggleDisable": okDisable ? "Option+Cmd+D" : "failed", "togglePause": okPause ? "Option+Cmd+P" : "failed"])
+  }
+
+  @objc private func selectCharacter(_ sender: NSMenuItem) {
+    guard let id = sender.representedObject as? String, let pack = packs.first(where: { $0.id == id }) else { return }
+    if pack.id == activePack?.id { return }
+    activePack = pack
+    userConfig.characterPack = pack.id
+    configStore.save(userConfig)
+    logEvent("character-changed", ["packId": pack.id])
+    if !disabled { rebuildAllWindows() }
+    updateMenu()
+  }
+
+  private func reasonLabel() -> String {
+    switch reason {
+    case "standby": return "待机"
+    case "idle": return "空闲"
+    case "occluded": return "被遮挡（已暂停）"
+    case "locked": return "锁屏/睡眠（已暂停）"
+    case "battery": return "电池供电（降帧）"
+    case "paused": return "已暂停"
+    case "disabled": return "已停用"
+    default: return reason
+    }
+  }
+
+  private func updateMenu() {
+    statusSummaryItem?.title = disabled ? "AI 酱壁纸 · 已停用（桌面为原壁纸）" : "AI 酱壁纸 · \(reasonLabel()) · \(targetFps) fps"
+    pauseItem?.title = paused ? "继续动画" : "暂停动画"
+    pauseItem?.state = paused ? .on : .off
+    pauseItem?.isEnabled = !disabled
+    disableItem?.title = disabled ? "启用角色" : "停用角色（恢复本机原壁纸）"
+    disableItem?.state = disabled ? .on : .off
+    guard let sub = characterMenu else { return }
+    sub.removeAllItems()
+    for pack in packs {
+      let mi = NSMenuItem(title: pack.name, action: #selector(selectCharacter(_:)), keyEquivalent: "")
+      mi.target = self
+      mi.representedObject = pack.id
+      mi.state = pack.id == activePack?.id ? .on : .off
+      mi.isEnabled = !disabled
+      sub.addItem(mi)
+    }
+  }
+
+  // MARK: - 统计
+
+  private func writeMeta() {
+    let screens: [[String: Any]] = NSScreen.screens.map { s in
+      let id = (s.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber)?.uint32Value ?? 0
+      return ["id": id, "frame": NSStringFromRect(s.frame), "scale": s.backingScaleFactor]
+    }
+    stats.write("meta", [
+      "version": StageInfo.version,
+      "shell": "native-swift-wkwebview",
+      "label": options.label,
+      "pid": ProcessInfo.processInfo.processIdentifier,
+      "windowLevel": Int(CGWindowLevelForKey(.desktopWindow)) + 1,
+      "desktopWindowLevel": Int(CGWindowLevelForKey(.desktopWindow)),
+      "desktopIconLevel": Int(CGWindowLevelForKey(.desktopIconWindow)),
+      "screens": screens,
+      "stageDir": stageDir.path,
+      "packId": activePack?.id ?? "",
+      "rendererRequested": rendererSetting(),
+      "fps": options.fps,
+      "idleSec": options.idleSec,
+      "pixiResolution": options.pixiResolution ?? 0,
+      "canvasResolution": options.canvasResolution ?? 0,
+      "os": ProcessInfo.processInfo.operatingSystemVersionString,
+      "hitPollHz": 20,
+      "simulatedBattery": simulatedBattery,
+      "simulatedLock": simulatedLock,
+      "startDisabled": disabled,
+      "ignoreBattery": options.ignoreBattery,
+      "ignoreOcclusion": options.ignoreOcclusion,
+      "level": options.level,
+      "displayFilter": options.displayFilter ?? "all",
+    ])
+  }
+
+  func logEvent(_ event: String, _ fields: [String: Any] = [:]) {
+    var dict = fields
+    dict["event"] = event
+    if dict["display"] == nil, !stages.isEmpty { dict["display"] = stageOrder.first ?? 0 }
+    stats.write("event", dict)
+    if options.verbose {
+      print("[stage] \(event) \(fields)")
+    }
+  }
+}

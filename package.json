@@ -1,0 +1,16 @@
+{
+  "name": "aijiang-wallpaper",
+  "private": true,
+  "version": "0.1.0",
+  "description": "AI 酱壁纸引擎 · monorepo（renderer / desktop stage）",
+  "license": "MIT",
+  "packageManager": "pnpm@12.21.0",
+  "scripts": {
+    "build:renderer": "pnpm --dir packages/renderer build",
+    "typecheck": "pnpm --dir packages/renderer typecheck",
+    "test:renderer": "pnpm --dir packages/renderer test",
+    "build:app": "bash scripts/build-app.sh",
+    "build": "bash scripts/build-all.sh",
+    "run": "bash scripts/run-stage.sh"
+  }
+}

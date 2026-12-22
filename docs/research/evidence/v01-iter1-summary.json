@@ -1,0 +1,1146 @@
+{
+ "iteration": "v0.1-iter1",
+ "date": "2026-12-22",
+ "env": {
+  "os": "macOS 27.0 (26A428) arm64",
+  "cpu": "Apple M5 Pro",
+  "display": "built-in Liquid Retina XDR 3024x1964 (logical 1512x982 @2x), single physical display",
+  "power": "battery (battery=true during tests)",
+  "desktop": "user foreground windows covering main display",
+  "measurement": "external ps cputime delta / wall time (100% = 1 core) summed over AijiangStage tree + WebKit XPC spawned during run; RSS = sum of ps rss; fps = renderer draw() reports; via scripts/perf/measure.py"
+ },
+ "baselineNote": "30fps visible-state benchmarks use --level floating (layer 3) + --ignore-battery --ignore-occlusion on main display 1512x982@2x; production desktop level (-2147483622) visibility verified on virtual display 3200x2000@1x",
+ "renderers": {
+  "css": {
+   "label": "css30",
+   "argv": [
+    "./dist/Aijiang.app/Contents/MacOS/AijiangStage",
+    "--level",
+    "floating",
+    "--ignore-battery",
+    "--ignore-occlusion",
+    "--idle-sec",
+    "100000",
+    "--renderer",
+    "css",
+    "--stats",
+    "build/perf/css30-app.jsonl"
+   ],
+   "warmupSec": 5.0,
+   "durationSec": 36.0,
+   "intervalSec": 3.0,
+   "sampledSec": 36.1,
+   "samples": 12,
+   "cpuMean": 5.02,
+   "cpuMax": 5.55,
+   "cpuMin": 4.58,
+   "rssMeanMB": 159.6,
+   "rssMaxMB": 177.2,
+   "rssMinMB": 134.3,
+   "fpsMean": 30.5,
+   "fpsMin": 29,
+   "fpsMax": 31,
+   "targetFps": [
+    30
+   ],
+   "reasons": [
+    "standby"
+   ],
+   "renderers": [
+    "css"
+   ],
+   "statesSeen": [
+    [
+     "standby",
+     30
+    ]
+   ],
+   "perProcessLast": [
+    {
+     "pid": 22818,
+     "cpu": 2.05,
+     "rssMB": 67.5,
+     "comm": "AijiangStage"
+    },
+    {
+     "pid": 22820,
+     "cpu": 0.41,
+     "rssMB": 21.1,
+     "comm": "com.apple.WebKit.GPU"
+    },
+    {
+     "pid": 22821,
+     "cpu": 2.46,
+     "rssMB": 35.6,
+     "comm": "com.apple.WebKit.WebContent"
+    },
+    {
+     "pid": 22822,
+     "cpu": 0.0,
+     "rssMB": 11.7,
+     "comm": "com.apple.WebKit.Networking"
+    }
+   ]
+  },
+  "css60s": {
+   "label": "css30-60s",
+   "argv": [
+    "./dist/Aijiang.app/Contents/MacOS/AijiangStage",
+    "--level",
+    "floating",
+    "--ignore-battery",
+    "--ignore-occlusion",
+    "--idle-sec",
+    "100000",
+    "--renderer",
+    "css",
+    "--stats",
+    "build/perf/css30-60s-app.jsonl"
+   ],
+   "warmupSec": 5.0,
+   "durationSec": 60.0,
+   "intervalSec": 3.0,
+   "sampledSec": 60.1,
+   "samples": 20,
+   "cpuMean": 5.09,
+   "cpuMax": 5.57,
+   "cpuMin": 4.58,
+   "rssMeanMB": 137.0,
+   "rssMaxMB": 146.9,
+   "rssMinMB": 132.1,
+   "fpsMean": 30.6,
+   "fpsMin": 30,
+   "fpsMax": 31,
+   "targetFps": [
+    30
+   ],
+   "reasons": [
+    "standby"
+   ],
+   "renderers": [
+    "css"
+   ],
+   "statesSeen": [
+    [
+     "standby",
+     30
+    ]
+   ],
+   "perProcessLast": [
+    {
+     "pid": 23758,
+     "cpu": 2.07,
+     "rssMB": 68.9,
+     "comm": "AijiangStage"
+    },
+    {
+     "pid": 23760,
+     "cpu": 0.52,
+     "rssMB": 20.7,
+     "comm": "com.apple.WebKit.GPU"
+    },
+    {
+     "pid": 23761,
+     "cpu": 2.07,
+     "rssMB": 35.2,
+     "comm": "com.apple.WebKit.WebContent"
+    },
+    {
+     "pid": 23762,
+     "cpu": 0.0,
+     "rssMB": 7.8,
+     "comm": "com.apple.WebKit.Networking"
+    }
+   ]
+  },
+  "cssOpt": {
+   "label": "css30-opt",
+   "argv": [
+    "./dist/Aijiang.app/Contents/MacOS/AijiangStage",
+    "--level",
+    "floating",
+    "--ignore-battery",
+    "--ignore-occlusion",
+    "--idle-sec",
+    "100000",
+    "--renderer",
+    "css",
+    "--stats",
+    "build/perf/css30-opt-app.jsonl"
+   ],
+   "warmupSec": 5.0,
+   "durationSec": 36.0,
+   "intervalSec": 3.0,
+   "sampledSec": 36.1,
+   "samples": 12,
+   "cpuMean": 5.16,
+   "cpuMax": 6.21,
+   "cpuMin": 4.25,
+   "rssMeanMB": 172.9,
+   "rssMaxMB": 173.7,
+   "rssMinMB": 172.5,
+   "fpsMean": 30.6,
+   "fpsMin": 30,
+   "fpsMax": 31,
+   "targetFps": [
+    30
+   ],
+   "reasons": [
+    "standby"
+   ],
+   "renderers": [
+    "css"
+   ],
+   "statesSeen": [
+    [
+     "standby",
+     30
+    ]
+   ],
+   "perProcessLast": [
+    {
+     "pid": 23685,
+     "cpu": 2.07,
+     "rssMB": 77.2,
+     "comm": "AijiangStage"
+    },
+    {
+     "pid": 23687,
+     "cpu": 0.83,
+     "rssMB": 25.0,
+     "comm": "com.apple.WebKit.GPU"
+    },
+    {
+     "pid": 23688,
+     "cpu": 2.49,
+     "rssMB": 60.5,
+     "comm": "com.apple.WebKit.WebContent"
+    },
+    {
+     "pid": 23689,
+     "cpu": 0.0,
+     "rssMB": 11.0,
+     "comm": "com.apple.WebKit.Networking"
+    }
+   ]
+  },
+  "canvas": {
+   "label": "canvas30",
+   "argv": [
+    "./dist/Aijiang.app/Contents/MacOS/AijiangStage",
+    "--level",
+    "floating",
+    "--ignore-battery",
+    "--ignore-occlusion",
+    "--idle-sec",
+    "100000",
+    "--renderer",
+    "canvas",
+    "--stats",
+    "build/perf/canvas30-app.jsonl"
+   ],
+   "warmupSec": 5.0,
+   "durationSec": 36.0,
+   "intervalSec": 3.0,
+   "sampledSec": 36.1,
+   "samples": 12,
+   "cpuMean": 8.26,
+   "cpuMax": 9.47,
+   "cpuMin": 7.52,
+   "rssMeanMB": 218.6,
+   "rssMaxMB": 223.5,
+   "rssMinMB": 204.8,
+   "fpsMean": 30.5,
+   "fpsMin": 30,
+   "fpsMax": 31,
+   "targetFps": [
+    30
+   ],
+   "reasons": [
+    "standby"
+   ],
+   "renderers": [
+    "canvas"
+   ],
+   "statesSeen": [
+    [
+     "standby",
+     30
+    ]
+   ],
+   "perProcessLast": [
+    {
+     "pid": 23546,
+     "cpu": 2.06,
+     "rssMB": 69.4,
+     "comm": "AijiangStage"
+    },
+    {
+     "pid": 23548,
+     "cpu": 3.72,
+     "rssMB": 66.1,
+     "comm": "com.apple.WebKit.GPU"
+    },
+    {
+     "pid": 23549,
+     "cpu": 2.06,
+     "rssMB": 62.2,
+     "comm": "com.apple.WebKit.WebContent"
+    },
+    {
+     "pid": 23550,
+     "cpu": 0.0,
+     "rssMB": 9.2,
+     "comm": "com.apple.WebKit.Networking"
+    }
+   ]
+  },
+  "pixi": {
+   "label": "pixi30",
+   "argv": [
+    "./dist/Aijiang.app/Contents/MacOS/AijiangStage",
+    "--level",
+    "floating",
+    "--ignore-battery",
+    "--ignore-occlusion",
+    "--idle-sec",
+    "100000",
+    "--renderer",
+    "pixi",
+    "--stats",
+    "build/perf/pixi30-app.jsonl"
+   ],
+   "warmupSec": 5.0,
+   "durationSec": 36.0,
+   "intervalSec": 3.0,
+   "sampledSec": 36.1,
+   "samples": 12,
+   "cpuMean": 12.2,
+   "cpuMax": 13.76,
+   "cpuMin": 8.66,
+   "rssMeanMB": 183.7,
+   "rssMaxMB": 187.5,
+   "rssMinMB": 182.3,
+   "fpsMean": 30.5,
+   "fpsMin": 30,
+   "fpsMax": 31,
+   "targetFps": [
+    30
+   ],
+   "reasons": [
+    "standby"
+   ],
+   "renderers": [
+    "pixi"
+   ],
+   "statesSeen": [
+    [
+     "standby",
+     30
+    ]
+   ],
+   "perProcessLast": [
+    {
+     "pid": 23520,
+     "cpu": 2.89,
+     "rssMB": 71.5,
+     "comm": "AijiangStage"
+    },
+    {
+     "pid": 23522,
+     "cpu": 2.47,
+     "rssMB": 29.3,
+     "comm": "com.apple.WebKit.GPU"
+    },
+    {
+     "pid": 23523,
+     "cpu": 3.3,
+     "rssMB": 73.8,
+     "comm": "com.apple.WebKit.WebContent"
+    },
+    {
+     "pid": 23524,
+     "cpu": 0.0,
+     "rssMB": 11.0,
+     "comm": "com.apple.WebKit.Networking"
+    }
+   ]
+  }
+ },
+ "states": {
+  "standby30_60s": {
+   "label": "css30-60s",
+   "argv": [
+    "./dist/Aijiang.app/Contents/MacOS/AijiangStage",
+    "--level",
+    "floating",
+    "--ignore-battery",
+    "--ignore-occlusion",
+    "--idle-sec",
+    "100000",
+    "--renderer",
+    "css",
+    "--stats",
+    "build/perf/css30-60s-app.jsonl"
+   ],
+   "warmupSec": 5.0,
+   "durationSec": 60.0,
+   "intervalSec": 3.0,
+   "sampledSec": 60.1,
+   "samples": 20,
+   "cpuMean": 5.09,
+   "cpuMax": 5.57,
+   "cpuMin": 4.58,
+   "rssMeanMB": 137.0,
+   "rssMaxMB": 146.9,
+   "rssMinMB": 132.1,
+   "fpsMean": 30.6,
+   "fpsMin": 30,
+   "fpsMax": 31,
+   "targetFps": [
+    30
+   ],
+   "reasons": [
+    "standby"
+   ],
+   "renderers": [
+    "css"
+   ],
+   "statesSeen": [
+    [
+     "standby",
+     30
+    ]
+   ],
+   "perProcessLast": [
+    {
+     "pid": 23758,
+     "cpu": 2.07,
+     "rssMB": 68.9,
+     "comm": "AijiangStage"
+    },
+    {
+     "pid": 23760,
+     "cpu": 0.52,
+     "rssMB": 20.7,
+     "comm": "com.apple.WebKit.GPU"
+    },
+    {
+     "pid": 23761,
+     "cpu": 2.07,
+     "rssMB": 35.2,
+     "comm": "com.apple.WebKit.WebContent"
+    },
+    {
+     "pid": 23762,
+     "cpu": 0.0,
+     "rssMB": 7.8,
+     "comm": "com.apple.WebKit.Networking"
+    }
+   ]
+  },
+  "idle": {
+   "label": "idle0fps",
+   "argv": [
+    "./dist/Aijiang.app/Contents/MacOS/AijiangStage",
+    "--level",
+    "floating",
+    "--ignore-battery",
+    "--ignore-occlusion",
+    "--idle-sec",
+    "2",
+    "--renderer",
+    "css",
+    "--stats",
+    "build/perf/idle0fps-app.jsonl"
+   ],
+   "warmupSec": 5.0,
+   "durationSec": 36.0,
+   "intervalSec": 3.0,
+   "sampledSec": 36.0,
+   "samples": 12,
+   "cpuMean": 0.34,
+   "cpuMax": 0.66,
+   "cpuMin": 0.0,
+   "rssMeanMB": 141.0,
+   "rssMaxMB": 166.3,
+   "rssMinMB": 119.6,
+   "fpsMean": 0,
+   "fpsMin": 0,
+   "fpsMax": 0,
+   "targetFps": [
+    0
+   ],
+   "reasons": [
+    "idle"
+   ],
+   "renderers": [
+    "css"
+   ],
+   "statesSeen": [
+    [
+     "idle",
+     0
+    ]
+   ],
+   "perProcessLast": [
+    {
+     "pid": 24931,
+     "cpu": 0.0,
+     "rssMB": 62.8,
+     "comm": "AijiangStage"
+    },
+    {
+     "pid": 24940,
+     "cpu": 0.0,
+     "rssMB": 19.7,
+     "comm": "com.apple.WebKit.GPU"
+    },
+    {
+     "pid": 24941,
+     "cpu": 0.41,
+     "rssMB": 29.3,
+     "comm": "com.apple.WebKit.WebContent"
+    },
+    {
+     "pid": 24942,
+     "cpu": 0.0,
+     "rssMB": 8.5,
+     "comm": "com.apple.WebKit.Networking"
+    }
+   ]
+  },
+  "occluded": {
+   "label": "occluded",
+   "argv": [
+    "./dist/Aijiang.app/Contents/MacOS/AijiangStage",
+    "--ignore-battery",
+    "--idle-sec",
+    "100000",
+    "--renderer",
+    "css",
+    "--stats",
+    "build/perf/occluded-app.jsonl"
+   ],
+   "warmupSec": 5.0,
+   "durationSec": 36.0,
+   "intervalSec": 3.0,
+   "sampledSec": 36.1,
+   "samples": 12,
+   "cpuMean": 0.23,
+   "cpuMax": 0.8,
+   "cpuMin": 0.0,
+   "rssMeanMB": 138.6,
+   "rssMaxMB": 171.6,
+   "rssMinMB": 112.4,
+   "fpsMean": 0,
+   "fpsMin": 0,
+   "fpsMax": 0,
+   "targetFps": [
+    0
+   ],
+   "reasons": [
+    "occluded"
+   ],
+   "renderers": [
+    "css"
+   ],
+   "statesSeen": [
+    [
+     "occluded",
+     0
+    ]
+   ],
+   "perProcessLast": [
+    {
+     "pid": 23822,
+     "cpu": 0.4,
+     "rssMB": 64.8,
+     "comm": "AijiangStage"
+    },
+    {
+     "pid": 23824,
+     "cpu": 0.0,
+     "rssMB": 16.9,
+     "comm": "com.apple.WebKit.GPU"
+    },
+    {
+     "pid": 23825,
+     "cpu": 0.4,
+     "rssMB": 25.2,
+     "comm": "com.apple.WebKit.WebContent"
+    },
+    {
+     "pid": 23826,
+     "cpu": 0.0,
+     "rssMB": 7.0,
+     "comm": "com.apple.WebKit.Networking"
+    }
+   ]
+  },
+  "locked": {
+   "overall": {
+    "label": "locked",
+    "argv": [
+     "./dist/Aijiang.app/Contents/MacOS/AijiangStage",
+     "--level",
+     "floating",
+     "--ignore-battery",
+     "--ignore-occlusion",
+     "--idle-sec",
+     "100000",
+     "--renderer",
+     "css",
+     "--stats",
+     "build/perf/locked-app.jsonl"
+    ],
+    "warmupSec": 3.0,
+    "durationSec": 34.0,
+    "intervalSec": 2.0,
+    "sampledSec": 34.1,
+    "samples": 17,
+    "cpuMean": 3.24,
+    "cpuMax": 6.31,
+    "cpuMin": 0.0,
+    "rssMeanMB": 168.5,
+    "rssMaxMB": 173.2,
+    "rssMinMB": 137.4,
+    "fpsMean": 19.4,
+    "fpsMin": 0,
+    "fpsMax": 31,
+    "targetFps": [
+     0,
+     30
+    ],
+    "reasons": [
+     "locked",
+     "standby"
+    ],
+    "renderers": [
+     "css"
+    ],
+    "statesSeen": [
+     [
+      "locked",
+      0
+     ],
+     [
+      "standby",
+      30
+     ]
+    ],
+    "perProcessLast": [
+     {
+      "pid": 23869,
+      "cpu": 2.51,
+      "rssMB": 72.5,
+      "comm": "AijiangStage"
+     },
+     {
+      "pid": 23872,
+      "cpu": 2.51,
+      "rssMB": 36.9,
+      "comm": "com.apple.WebKit.WebContent"
+     },
+     {
+      "pid": 23873,
+      "cpu": 0.0,
+      "rssMB": 7.7,
+      "comm": "com.apple.WebKit.Networking"
+     },
+     {
+      "pid": 23871,
+      "cpu": 0.0,
+      "rssMB": 20.4,
+      "comm": "com.apple.WebKit.GPU"
+     }
+    ]
+   },
+   "lockedPeriod": {
+    "windowSec": [
+     13,
+     21
+    ],
+    "samples": 4,
+    "cpuMean": 0.24,
+    "cpuMax": 0.49,
+    "rssMeanMB": 172.4,
+    "rssMaxMB": 172.4
+   }
+  },
+  "disabled": {
+   "overall": {
+    "label": "disabled",
+    "argv": [
+     "./dist/Aijiang.app/Contents/MacOS/AijiangStage",
+     "--level",
+     "floating",
+     "--ignore-battery",
+     "--ignore-occlusion",
+     "--idle-sec",
+     "100000",
+     "--renderer",
+     "css",
+     "--stats",
+     "build/perf/disabled-app.jsonl"
+    ],
+    "warmupSec": 3.0,
+    "durationSec": 34.0,
+    "intervalSec": 2.0,
+    "sampledSec": 34.1,
+    "samples": 17,
+    "cpuMean": 4.03,
+    "cpuMax": 15.53,
+    "cpuMin": 0.0,
+    "rssMeanMB": 141.4,
+    "rssMaxMB": 173.5,
+    "rssMinMB": 90.1,
+    "fpsMean": 30.3,
+    "fpsMin": 30,
+    "fpsMax": 31,
+    "targetFps": [
+     30
+    ],
+    "reasons": [
+     "standby"
+    ],
+    "renderers": [
+     "css"
+    ],
+    "statesSeen": [
+     [
+      "disabled",
+      0
+     ],
+     [
+      "standby",
+      30
+     ]
+    ],
+    "perProcessLast": [
+     {
+      "pid": 23904,
+      "cpu": 1.78,
+      "rssMB": 76.9,
+      "comm": "AijiangStage"
+     },
+     {
+      "pid": 23906,
+      "cpu": 0.0,
+      "rssMB": 20.5,
+      "comm": "com.apple.WebKit.GPU"
+     },
+     {
+      "pid": 23923,
+      "cpu": 2.68,
+      "rssMB": 60.3,
+      "comm": "com.apple.WebKit.WebContent"
+     },
+     {
+      "pid": 23924,
+      "cpu": 0.0,
+      "rssMB": 11.1,
+      "comm": "com.apple.WebKit.Networking"
+     }
+    ]
+   },
+   "disabledPeriod": {
+    "windowSec": [
+     13,
+     21
+    ],
+    "samples": 4,
+    "cpuMean": 0.0,
+    "cpuMax": 0.0,
+    "rssMeanMB": 90.2,
+    "rssMaxMB": 90.2
+   }
+  },
+  "battery": {
+   "label": "battery",
+   "argv": [
+    "./dist/Aijiang.app/Contents/MacOS/AijiangStage",
+    "--level",
+    "floating",
+    "--ignore-occlusion",
+    "--idle-sec",
+    "100000",
+    "--renderer",
+    "css",
+    "--stats",
+    "build/perf/battery-app.jsonl"
+   ],
+   "warmupSec": 4.0,
+   "durationSec": 32.0,
+   "intervalSec": 3.0,
+   "sampledSec": 32.1,
+   "samples": 11,
+   "cpuMean": 4.27,
+   "cpuMax": 4.9,
+   "cpuMin": 3.92,
+   "rssMeanMB": 141.2,
+   "rssMaxMB": 173.4,
+   "rssMinMB": 123.3,
+   "fpsMean": 15.3,
+   "fpsMin": 15,
+   "fpsMax": 16,
+   "targetFps": [
+    15
+   ],
+   "reasons": [
+    "battery"
+   ],
+   "renderers": [
+    "css"
+   ],
+   "statesSeen": [
+    [
+     "battery",
+     15
+    ]
+   ],
+   "perProcessLast": [
+    {
+     "pid": 23938,
+     "cpu": 2.03,
+     "rssMB": 64.7,
+     "comm": "AijiangStage"
+    },
+    {
+     "pid": 23940,
+     "cpu": 0.68,
+     "rssMB": 19.8,
+     "comm": "com.apple.WebKit.GPU"
+    },
+    {
+     "pid": 23941,
+     "cpu": 2.03,
+     "rssMB": 32.4,
+     "comm": "com.apple.WebKit.WebContent"
+    },
+    {
+     "pid": 23942,
+     "cpu": 0.0,
+     "rssMB": 7.3,
+     "comm": "com.apple.WebKit.Networking"
+    }
+   ]
+  }
+ },
+ "controls": {
+  "hitTest": "CGWarpMouseCursorPosition to character (1149,520) -> hit:true; to desktop (80,200) -> hit:false",
+  "signals": "SIGUSR1 disable/enable (window-destroyed, disabled windows=0 -> window-shown standby 30); SIGUSR2 simulate lock/unlock (locked targetFps=0 -> standby 30); SIGHUP pause/resume (paused 0 -> standby 30); SIGTERM graceful quit (cleanup-done windowsRemaining=0, exit 0)",
+  "remoteNav": "test-remote-nav -> navigation-blocked mainFrame=true",
+  "lsof": "no sockets for AijiangStage or WebContent"
+ },
+ "security": {
+  "S1": "pass (WKWebView sandboxed, custom scheme aijiang://stage only, navigation policy blocks remote, strict CSP without unsafe-eval, no remote iframe)",
+  "S2": "pass (typed bridge window.m0/m0Host; web->host whitelist ready/fps/click/log/error <=64KB; no command/file execution)",
+  "S3": "partial (no network ports/sockets verified by lsof; connectors/Unix socket not in this iteration; config dir 0700/file 0600 under ~/Library/Application Support/Aijiang)",
+  "S4": "n/a (no LLM keys or secrets in this iteration)",
+  "S5": "pass (no telemetry/analytics/network code; offline; local stats JSONL only with --stats)",
+  "S6": "pass (pnpm-lock.yaml committed; pnpm audit --prod: No known vulnerabilities found; only pixi.js 8.24.0 npm dep; no third-party binaries)",
+  "S7": "mvp (no auto-update mechanism implemented, as planned)",
+  "S8": "pass (Info.plist has no usage descriptions/permission keys; only window, Carbon hotkeys, IOKit power, WKWebView local loading)",
+  "S9": "pass (disable / SIGTERM / kill -9: 0 AI windows, 0 AijiangStage process, related WebKit XPC pids gone, wallpaper Store Index.plist md5 unchanged 35af534bdf21ea2bd40ed4800ed77dc3, desktop wallpaper windows remain 3)"
+ },
+ "restore": {
+  "wallpaperStoreMd5": {
+   "before": "35af534bdf21ea2bd40ed4800ed77dc3",
+   "after": "35af534bdf21ea2bd40ed4800ed77dc3"
+  },
+  "wallpaperStorePath": "~/Library/Application Support/com.apple.wallpaper/Store/Index.plist",
+  "normalExit": {
+   "aiWindowsWhileRunning": [
+    {
+     "owner": "AI 酱壁纸",
+     "layer": -2147483622,
+     "name": "AI 酱舞台"
+    }
+   ],
+   "exitCode": 0,
+   "aiWindowsAfter": [],
+   "aijiangStagePidsAfter": [],
+   "desktopWallpaperWindowsWhileRunning": 3,
+   "wallpaperMd5After": "35af534bdf21ea2bd40ed4800ed77dc3",
+   "events": [
+    {
+     "event": "hotkeys"
+    },
+    {
+     "event": "window-shown"
+    },
+    {
+     "event": "state",
+     "reason": "standby",
+     "targetFps": 30,
+     "windows": 1
+    },
+    {
+     "event": "state",
+     "reason": "occluded",
+     "targetFps": 0,
+     "windows": 1
+    },
+    {
+     "event": "renderer-log"
+    },
+    {
+     "event": "ready"
+    },
+    {
+     "event": "hitmask-ready"
+    },
+    {
+     "event": "signal"
+    },
+    {
+     "event": "quit"
+    },
+    {
+     "event": "window-destroyed"
+    },
+    {
+     "event": "cleanup-done",
+     "windowsRemaining": 0
+    }
+   ]
+  },
+  "disableEnable": {
+   "aiWindowsWhileRunning": [
+    {
+     "owner": "AI 酱壁纸",
+     "layer": -2147483622,
+     "name": "AI 酱舞台"
+    }
+   ],
+   "aiWindowsWhenDisabled": [],
+   "desktopWallpaperWindowsWhenDisabled": 3,
+   "aiWindowsAfterReenable": [
+    {
+     "owner": "AI 酱壁纸",
+     "layer": -2147483622,
+     "name": "AI 酱舞台"
+    }
+   ],
+   "aiWindowsAfterExit": [],
+   "events": [
+    {
+     "event": "hotkeys"
+    },
+    {
+     "event": "window-shown"
+    },
+    {
+     "event": "state",
+     "reason": "standby",
+     "targetFps": 30,
+     "windows": 1
+    },
+    {
+     "event": "state",
+     "reason": "occluded",
+     "targetFps": 0,
+     "windows": 1
+    },
+    {
+     "event": "renderer-log"
+    },
+    {
+     "event": "ready"
+    },
+    {
+     "event": "hitmask-ready"
+    },
+    {
+     "event": "signal"
+    },
+    {
+     "event": "window-destroyed"
+    },
+    {
+     "event": "disable",
+     "windowsDestroyed": 1,
+     "windowsRemaining": 0
+    },
+    {
+     "event": "state",
+     "reason": "disabled",
+     "targetFps": 0,
+     "windows": 0
+    },
+    {
+     "event": "signal"
+    },
+    {
+     "event": "enable",
+     "windows": 0
+    },
+    {
+     "event": "window-shown"
+    },
+    {
+     "event": "state",
+     "reason": "standby",
+     "targetFps": 30,
+     "windows": 1
+    },
+    {
+     "event": "renderer-log"
+    },
+    {
+     "event": "ready"
+    },
+    {
+     "event": "hitmask-ready"
+    },
+    {
+     "event": "state",
+     "reason": "occluded",
+     "targetFps": 0,
+     "windows": 1
+    },
+    {
+     "event": "state",
+     "reason": "occluded",
+     "targetFps": 0,
+     "windows": 1
+    },
+    {
+     "event": "signal"
+    },
+    {
+     "event": "quit"
+    },
+    {
+     "event": "window-destroyed"
+    },
+    {
+     "event": "cleanup-done",
+     "windowsRemaining": 0
+    }
+   ]
+  },
+  "kill9": {
+   "aiWindowsWhileRunning": [
+    {
+     "owner": "AI 酱壁纸",
+     "layer": -2147483622,
+     "name": "AI 酱舞台"
+    }
+   ],
+   "aiWindowsAfterKill9": [],
+   "aijiangStagePidsAfter": [],
+   "desktopWallpaperWindowsAfterKill9": 3,
+   "wallpaperMd5After": "35af534bdf21ea2bd40ed4800ed77dc3",
+   "events": [
+    {
+     "event": "hotkeys"
+    },
+    {
+     "event": "window-shown"
+    },
+    {
+     "event": "state",
+     "reason": "standby",
+     "targetFps": 30,
+     "windows": 1
+    },
+    {
+     "event": "renderer-log"
+    },
+    {
+     "event": "ready"
+    },
+    {
+     "event": "hitmask-ready"
+    },
+    {
+     "event": "state",
+     "reason": "occluded",
+     "targetFps": 0,
+     "windows": 1
+    },
+    {
+     "event": "state",
+     "reason": "occluded",
+     "targetFps": 0,
+     "windows": 1
+    }
+   ]
+  },
+  "note": "procs lists filtered to AijiangStage pids; system-shared WebKit XPC daemons spawn/exit dynamically (ppid=1); related pids observed gone after exit/kill9 during measurement"
+ },
+ "longTest10min": {
+  "label": "css30-10min",
+  "argv": [
+   "./dist/Aijiang.app/Contents/MacOS/AijiangStage",
+   "--level",
+   "floating",
+   "--ignore-battery",
+   "--ignore-occlusion",
+   "--idle-sec",
+   "100000",
+   "--renderer",
+   "css",
+   "--stats",
+   "build/perf/css30-10min-app.jsonl"
+  ],
+  "warmupSec": 5.0,
+  "durationSec": 600.0,
+  "intervalSec": 5.0,
+  "sampledSec": 600.1,
+  "samples": 119,
+  "cpuMean": 4.96,
+  "cpuMax": 5.74,
+  "cpuMin": 2.38,
+  "rssMeanMB": 127.3,
+  "rssMaxMB": 173.1,
+  "rssMinMB": 111.8,
+  "fpsMean": 30.6,
+  "fpsMin": 29,
+  "fpsMax": 31,
+  "targetFps": [
+   30
+  ],
+  "reasons": [
+   "standby"
+  ],
+  "renderers": [
+   "css"
+  ],
+  "statesSeen": [
+   [
+    "standby",
+    30
+   ]
+  ],
+  "perProcessLast": [
+   {
+    "pid": 24345,
+    "cpu": 1.91,
+    "rssMB": 62.7,
+    "comm": "AijiangStage"
+   },
+   {
+    "pid": 24347,
+    "cpu": 0.32,
+    "rssMB": 18.6,
+    "comm": "com.apple.WebKit.GPU"
+   },
+   {
+    "pid": 24348,
+    "cpu": 2.54,
+    "rssMB": 29.8,
+    "comm": "com.apple.WebKit.WebContent"
+   },
+   {
+    "pid": 24349,
+    "cpu": 0.0,
+    "rssMB": 5.4,
+    "comm": "com.apple.WebKit.Networking"
+   }
+  ]
+ },
+ "wallpaperMd5Now": "35af534bdf21ea2bd40ed4800ed77dc3"
+}
