@@ -455,6 +455,35 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
       "hasGuide": guide.contains("Claude Code 接入（3 步）"), "hasHook": guide.contains("PreToolUse"), "toastOK": copyToastOK,
     ])
 
+    // 10b) 一键复制 Codex 接入指引（notify + 可选 hooks.json）
+    vm.copyCodexCommand()
+    let codexGuide = pb.string(forType: .string) ?? ""
+    restorePasteboard(pb, savedPB)
+    let codexCopyOK = codexGuide.contains("Codex 接入（3 步）") && codexGuide.contains("notify = [")
+      && codexGuide.contains("config.toml") && codexGuide.contains("hooks codex")
+      && codexGuide.contains("agent-turn-complete") && codexGuide.contains("~/.codex/hooks.json")
+    let codexFeedback = vm.toast?.text ?? ""
+    let codexToastOK = codexFeedback.contains("Codex") && vm.codexCopiedFlash
+    log("settings-selftest-copy-codex", [
+      "ok": codexCopyOK && codexToastOK, "length": codexGuide.count, "feedback": codexFeedback,
+      "hasGuide": codexGuide.contains("Codex 接入（3 步）"), "hasNotify": codexGuide.contains("notify = ["),
+      "hasHooks": codexGuide.contains("~/.codex/hooks.json"), "toastOK": codexToastOK,
+    ])
+
+    // 10c) 一键复制通用 MCP / CLI 配置
+    vm.copyMCPConfig()
+    let mcpGuide = pb.string(forType: .string) ?? ""
+    restorePasteboard(pb, savedPB)
+    let mcpCopyOK = mcpGuide.contains("\"mcpServers\"") && mcpGuide.contains("\"args\": [\"mcp\"]")
+      && mcpGuide.contains("aijiang_report_status") && mcpGuide.contains("aijiang_notify_done")
+      && mcpGuide.contains("emit --source my-tool")
+    let mcpFeedback = vm.toast?.text ?? ""
+    let mcpToastOK = mcpFeedback.contains("MCP") && vm.mcpCopiedFlash
+    log("settings-selftest-copy-mcp", [
+      "ok": mcpCopyOK && mcpToastOK, "length": mcpGuide.count, "feedback": mcpFeedback,
+      "hasServers": mcpGuide.contains("mcpServers"), "hasTools": mcpGuide.contains("aijiang_report_status"), "toastOK": mcpToastOK,
+    ])
+
     // 11) 重置好感度：菜单项 action 分发 + 设置按钮，确认弹窗内容经 override 检查（不弹真实模态框）
     var seenAlerts: [[String: Any]] = []
     c.resetConfirmOverride = { alert in

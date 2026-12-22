@@ -21,10 +21,20 @@ public enum ClaudeHookMapper {
     case "PermissionRequest": return .waiting_approval
     case "Notification": return .waiting_approval
     case "Stop", "SubagentStop": return .done
-    case "SessionStart", "SessionEnd": return .idle
+    case "SessionStart", "SessionEnd", "Interrupt": return .idle
     default: return nil
     }
   }
+
+  /// Codex hooks（~/.codex/hooks.json）支持的事件子集（见 Codex hooks 文档：无 Notification，SessionEnd 默认/上限 3s）。
+  public static let codexEvents: [(event: String, state: AgentState, toolMatcher: String?, timeoutSec: Int)] = [
+    ("UserPromptSubmit", .thinking, nil, 5),
+    ("PreToolUse", .running_tool, "*", 5),
+    ("PostToolUse", .thinking, "*", 5),
+    ("PermissionRequest", .waiting_approval, "*", 5),
+    ("Stop", .done, nil, 5),
+    ("SessionEnd", .idle, nil, 3),
+  ]
 
   /// 未显式指定 ttl 时的默认值：done/idle 短 TTL，确保自动回落。
   public static func defaultTTL(for state: AgentState) -> Int {
@@ -60,7 +70,14 @@ public struct ClaudeHookPayload: Equatable, Sendable {
       guard let s = dict[key] as? String, !s.isEmpty else { return nil }
       return s
     }
-    return ClaudeHookPayload(sessionId: str("session_id"), cwd: str("cwd"), toolName: str("tool_name"), eventName: str("hook_event_name"))
+    // Codex hooks / notify 载荷可能用 thread-id/thread_id 作会话标识、type 作事件名；
+    // 其余字段（input-messages、last-assistant-message 等）不在白名单内，一律忽略。
+    return ClaudeHookPayload(
+      sessionId: str("session_id") ?? str("thread-id") ?? str("thread_id"),
+      cwd: str("cwd"),
+      toolName: str("tool_name"),
+      eventName: str("hook_event_name") ?? str("type")
+    )
   }
 }
 
@@ -73,16 +90,16 @@ public enum HookGenerator {
     return "'" + value.replacingOccurrences(of: "'", with: "'\\''") + "'"
   }
 
-  public static func command(agentPath: String, event: String) -> String {
-    "\(shellQuote(agentPath)) emit --source claude-code --event \(event)"
+  public static func command(agentPath: String, event: String, source: String = "claude-code") -> String {
+    "\(shellQuote(agentPath)) emit --source \(shellQuote(source)) --event \(event)"
   }
 
-  public static func claudeCodeConfig(agentPath: String) -> [String: Any] {
+  static func hooksConfig(agentPath: String, source: String, events: [(event: String, state: AgentState, toolMatcher: String?, timeoutSec: Int)]) -> [String: Any] {
     var hooks: [String: Any] = [:]
-    for item in ClaudeHookMapper.supportedEvents {
+    for item in events {
       let hook: [String: Any] = [
         "type": "command",
-        "command": command(agentPath: agentPath, event: item.event),
+        "command": command(agentPath: agentPath, event: item.event, source: source),
         "timeout": item.timeoutSec,
       ]
       var entry: [String: Any] = ["hooks": [hook]]
@@ -90,6 +107,19 @@ public enum HookGenerator {
       hooks[item.event] = [entry]
     }
     return ["hooks": hooks]
+  }
+
+  public static func claudeCodeConfig(agentPath: String) -> [String: Any] {
+    hooksConfig(agentPath: agentPath, source: "claude-code", events: ClaudeHookMapper.supportedEvents)
+  }
+
+  /// Codex hooks.json（~/.codex/hooks.json 或 CODEX_HOME/hooks.json）：与 Claude Code 同形，source 记为 codex。
+  public static func codexHooksConfig(agentPath: String) -> [String: Any] {
+    hooksConfig(agentPath: agentPath, source: "codex", events: ClaudeHookMapper.codexEvents)
+  }
+
+  public static func codexHooksJSON(agentPath: String) -> String {
+    jsonString(codexHooksConfig(agentPath: agentPath))
   }
 
   public static func jsonString(_ obj: [String: Any]) -> String {
@@ -214,7 +244,7 @@ public enum HookInstaller {
   }
 
   /// 预演/安装。confirm=false 时绝不创建备份或改动目标文件。
-  public static func install(targetURL: URL, agentPath: String, confirm: Bool, now: Date = Date()) throws -> HookInstallPreview {
+  public static func install(targetURL: URL, agentPath: String, confirm: Bool, now: Date = Date(), source: String = "claude-code") throws -> HookInstallPreview {
     let target = targetURL.standardizedFileURL
     let fm = FileManager.default
     let exists = fm.fileExists(atPath: target.path)
@@ -237,7 +267,7 @@ public enum HookInstaller {
     } else {
       existingText = ""
     }
-    let generated = HookGenerator.claudeCodeConfig(agentPath: agentPath)
+    let generated = source == "codex" ? HookGenerator.codexHooksConfig(agentPath: agentPath) : HookGenerator.claudeCodeConfig(agentPath: agentPath)
     let merged = merge(existing: existingDict, generated: generated)
     let mergedText = canonicalJSON(merged)
     let changed = !exists || existingText != mergedText

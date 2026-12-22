@@ -133,11 +133,15 @@ final class SettingsViewModel: ObservableObject {
   @Published var runStateText = "壁纸运行中"
   @Published var toast: ToastMessage?
   @Published var copiedFlash = false
+  @Published var codexCopiedFlash = false
+  @Published var mcpCopiedFlash = false
   @Published var accentColor: Color = WallpaperTheme.find(nil).accentColor
   let version = StageInfo.version
 
   private var toastWork: DispatchWorkItem?
   private var copiedWork: DispatchWorkItem?
+  private var codexCopiedWork: DispatchWorkItem?
+  private var mcpCopiedWork: DispatchWorkItem?
   private weak var previewRef: WallpaperPreviewView?
   var windowVisible = false
 
@@ -204,10 +208,24 @@ final class SettingsViewModel: ObservableObject {
     [("思考中", DS.stateThinking), ("执行工具", DS.stateRunning), ("等待确认", DS.stateWaiting), ("完成", DS.stateDone), ("出错", DS.stateError)]
   }
 
+  private var agentPathQuoted: String {
+    HookGenerator.shellQuote(controller?.agentExecutablePath() ?? "aijiang-agent")
+  }
+
   var claudeCommandPreview: String {
-    let agentPath = controller?.agentExecutablePath() ?? "aijiang-agent"
-    let quoted = HookGenerator.shellQuote(agentPath)
-    return "\(quoted) hooks claude-code --target ~/.claude/settings.json --confirm"
+    "\(agentPathQuoted) hooks claude-code --target ~/.claude/settings.json --confirm"
+  }
+
+  var codexCommandPreview: String {
+    "\(agentPathQuoted) hooks codex --target ~/.codex/config.toml --confirm"
+  }
+
+  var mcpCommandPreview: String {
+    "\(agentPathQuoted) mcp"
+  }
+
+  var cliCommandPreview: String {
+    "\(agentPathQuoted) emit --source my-tool --state thinking --project demo"
   }
 
   var appDataPath: String { controller?.configStore.dir.path ?? "" }
@@ -866,6 +884,84 @@ final class SettingsViewModel: ObservableObject {
     copiedFlash = true
     let work = DispatchWorkItem { [weak self] in self?.copiedFlash = false }
     copiedWork = work
+    DispatchQueue.main.asyncAfter(deadline: .now() + 1.8, execute: work)
+  }
+
+  private func jsonEscape(_ s: String) -> String {
+    s.replacingOccurrences(of: "\\", with: "\\\\").replacingOccurrences(of: "\"", with: "\\\"")
+  }
+
+  func copyCodexCommand() {
+    guard let c = controller else { return }
+    let agentPath = c.agentExecutablePath()
+    let quoted = HookGenerator.shellQuote(agentPath)
+    let notify = CodexNotifyMapper.notifyTOML(agentPath: agentPath)
+    let hooks = HookGenerator.codexHooksJSON(agentPath: agentPath)
+    let guide = """
+    AI 酱壁纸 · Codex 接入（3 步）
+    ① 备份现有配置（如文件不存在可跳过）：
+       cp ~/.codex/config.toml ~/.codex/config.toml.bak
+    ② 终端执行安全写入（默认只预览 diff，不改文件；--confirm 才先备份并写入 ~/.codex/config.toml 顶层 notify）：
+       \(quoted) hooks codex --target ~/.codex/config.toml            # 只预览 diff
+       \(quoted) hooks codex --target ~/.codex/config.toml --confirm  # 备份并写入
+    ③ 重启 Codex；每轮结束壁纸角色会显示「完成了」并增加好感度。
+
+    可选：想要「思考 / 执行工具 / 等待确认」等过程状态，写入 ~/.codex/hooks.json，
+    然后在 Codex 里输入 /hooks 审阅并信任：
+       \(quoted) hooks codex --format hooks --target ~/.codex/hooks.json --confirm
+
+    # ~/.codex/config.toml 顶层（放在所有 [table] 之前）：
+    \(notify)
+
+    # 可选 ~/.codex/hooks.json：
+    \(hooks)
+    """
+    let pb = NSPasteboard.general
+    pb.clearContents()
+    pb.setString(guide, forType: .string)
+    showToast("Codex 接入命令已复制，到终端粘贴执行即可")
+    codexCopiedWork?.cancel()
+    codexCopiedFlash = true
+    let work = DispatchWorkItem { [weak self] in self?.codexCopiedFlash = false }
+    codexCopiedWork = work
+    DispatchQueue.main.asyncAfter(deadline: .now() + 1.8, execute: work)
+  }
+
+  func copyMCPConfig() {
+    guard let c = controller else { return }
+    let agentPath = c.agentExecutablePath()
+    let quoted = HookGenerator.shellQuote(agentPath)
+    let mcpConfig = """
+    {
+      "mcpServers": {
+        "aijiang": {
+          "command": "\(jsonEscape(agentPath))",
+          "args": ["mcp"]
+        }
+      }
+    }
+    """
+    let guide = """
+    AI 酱壁纸 · 通用 MCP / CLI 接入
+    任何支持 MCP 的 Agent（Claude Code、Codex、Cursor 等）都可以把下面配置加入 MCP 服务器列表：
+    \(mcpConfig)
+
+    可用工具：aijiang_report_status(state, tool_name?, project?, summary?)、aijiang_notify_done(summary?)
+    状态枚举：thinking / running_tool / waiting_approval / done / error / idle
+
+    命令行（任意脚本）：
+       \(quoted) emit --source my-tool --state thinking --project demo
+    状态文件（最低门槛）：原子写 JSON 到 ~/.aijiang/agents/<source>-<session>.json
+    完整协议与示例脚本见 docs/agent-connector.md。
+    """
+    let pb = NSPasteboard.general
+    pb.clearContents()
+    pb.setString(guide, forType: .string)
+    showToast("MCP / CLI 配置已复制，粘贴到 Agent 的 MCP 设置即可")
+    mcpCopiedWork?.cancel()
+    mcpCopiedFlash = true
+    let work = DispatchWorkItem { [weak self] in self?.mcpCopiedFlash = false }
+    mcpCopiedWork = work
     DispatchQueue.main.asyncAfter(deadline: .now() + 1.8, execute: work)
   }
 

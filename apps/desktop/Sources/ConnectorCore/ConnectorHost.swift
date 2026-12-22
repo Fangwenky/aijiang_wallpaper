@@ -74,6 +74,56 @@ public enum StateFileWriter {
   }
 }
 
+public struct AgentSendOutcome: Equatable, Sendable {
+  public let viaSocket: Bool
+  public let stateFilePath: String?
+
+  public init(viaSocket: Bool, stateFilePath: String?) {
+    self.viaSocket = viaSocket
+    self.stateFilePath = stateFilePath
+  }
+}
+
+public enum AgentSendError: Error, CustomStringConvertible {
+  case socketFailed(String)
+  case bothFailed(socket: String, file: String)
+
+  public var description: String {
+    switch self {
+    case .socketFailed(let s): return "socket 发送失败：\(s)"
+    case .bothFailed(let socket, let file): return "socket 与状态文件均不可用：socket=\(socket) file=\(file)"
+    }
+  }
+}
+
+/// 事件投递：优先本机 AF_UNIX Socket（校验 ack），失败时原子写状态文件兜底。
+/// 供 emit 子命令与 MCP Server 共用，保证两条入口走同一套协议与兜底策略。
+public enum AgentEventDispatcher {
+  public static func send(
+    event: AgentEvent,
+    home: URL,
+    socketPath: String? = nil,
+    noFallback: Bool = false
+  ) throws -> AgentSendOutcome {
+    let paths = ConnectorPaths(home: home)
+    let sock = (socketPath?.isEmpty == false ? socketPath! : paths.socketURL.path)
+    do {
+      _ = try AgentSocketClient.send(event: event, socketPath: sock)
+      return AgentSendOutcome(viaSocket: true, stateFilePath: nil)
+    } catch {
+      if noFallback {
+        throw AgentSendError.socketFailed(String(describing: error))
+      }
+      do {
+        let url = try StateFileWriter.write(event: event, paths: paths)
+        return AgentSendOutcome(viaSocket: false, stateFilePath: url.path)
+      } catch let writeError {
+        throw AgentSendError.bothFailed(socket: String(describing: error), file: String(describing: writeError))
+      }
+    }
+  }
+}
+
 public enum AgentEmitterError: Error, CustomStringConvertible {
   case invalidSocketPath
   case connectFailed(Int32)

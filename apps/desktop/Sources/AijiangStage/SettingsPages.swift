@@ -370,7 +370,7 @@ struct AgentPage: View {
     VStack(alignment: .leading, spacing: 18) {
       statusCard
       legendSection
-      connectCard
+      connectCards
       summaryCard
       detailsCard
     }
@@ -425,29 +425,152 @@ struct AgentPage: View {
     }
   }
 
-  private var connectCard: some View {
+  private var connectCards: some View {
+    VStack(spacing: 18) {
+      integrationCard(
+        icon: "terminal.fill",
+        title: "接入 Claude Code",
+        badge: "Hooks",
+        steps: [
+          (1, "复制接入指引", "只会把接入配置放进剪贴板，不会改动任何文件"),
+          (2, "在终端执行", "去掉 --confirm 可只预览 diff；写入前自动备份 ~/.claude/settings.json"),
+          (3, "回到壁纸看效果", "任务开始时，壁纸右上角与角色都会给出状态提示"),
+        ],
+        command: vm.claudeCommandPreview,
+        copied: vm.copiedFlash,
+        idleTitle: "复制命令",
+        copiedTitle: "已复制 ✓",
+        footnote: "不会自动修改你的 ~/.claude 配置",
+        action: { vm.copyClaudeCommand() }
+      )
+      integrationCard(
+        icon: "chevron.left.forwardslash.chevron.right",
+        title: "接入 Codex CLI",
+        badge: "notify",
+        steps: [
+          (1, "复制接入指引", "含 notify 写入命令与可选 hooks.json；不会自动修改任何文件"),
+          (2, "在终端执行", "默认只预览 diff；--confirm 才先备份 ~/.codex/config.toml 再写入顶层 notify"),
+          (3, "重启 Codex 看效果", "每轮结束壁纸显示「完成了」并加好感度；可选 hooks 还能看到执行过程"),
+        ],
+        command: vm.codexCommandPreview,
+        copied: vm.codexCopiedFlash,
+        idleTitle: "复制 Codex 指令",
+        copiedTitle: "已复制 ✓",
+        footnote: "已有其他 notify 时默认不覆盖（需 --replace）",
+        action: { vm.copyCodexCommand() }
+      )
+      genericCard
+    }
+  }
+
+  private func integrationCard(
+    icon: String,
+    title: String,
+    badge: String,
+    steps: [(Int, String, String)],
+    command: String,
+    copied: Bool,
+    idleTitle: String,
+    copiedTitle: String,
+    footnote: String,
+    action: @escaping () -> Void
+  ) -> some View {
     GlassCard {
       VStack(alignment: .leading, spacing: 14) {
-        Text("接入 Claude Code").font(.ds(13.5, .semibold)).foregroundColor(DS.textPrimary)
-        stepRow(1, "复制命令", caption: "只会把接入配置放进剪贴板，不会改动任何文件")
-        commandBox
-        stepRow(2, "在终端执行", caption: "去掉 --confirm 可只预览改动；写入前会自动备份 ~/.claude/settings.json")
-        stepRow(3, "回到壁纸看效果", caption: "任务开始时，壁纸右上角与角色都会给出状态提示")
-        HStack(spacing: 10) {
-          DSButton(title: vm.copiedFlash ? "已复制 ✓" : "复制命令",
-                   icon: vm.copiedFlash ? nil : "doc.on.doc",
-                   kind: .primary, height: 32, accent: vm.accentColor) {
-            vm.copyClaudeCommand()
+        HStack(alignment: .center, spacing: 10) {
+          ZStack {
+            RoundedRectangle(cornerRadius: 9, style: .continuous)
+              .fill(vm.accentColor.opacity(0.14))
+              .frame(width: 28, height: 28)
+            Image(systemName: icon)
+              .font(.system(size: 12.5, weight: .semibold))
+              .foregroundColor(vm.accentColor)
           }
-          Text("不会自动修改你的 ~/.claude 配置").font(.ds(11.5)).foregroundColor(DS.textTertiary)
+          Text(title).font(.ds(13.5, .semibold)).foregroundColor(DS.textPrimary)
+          Text(badge)
+            .font(.ds(10.5, .medium, mono: true))
+            .foregroundColor(vm.accentColor)
+            .padding(.horizontal, 8)
+            .frame(height: 20)
+            .background(Capsule().fill(vm.accentColor.opacity(0.12)))
+            .overlay(Capsule().stroke(vm.accentColor.opacity(0.22), lineWidth: 1))
+          Spacer(minLength: 0)
+          Text("3 步").font(.ds(11)).foregroundColor(DS.textTertiary)
+        }
+        VStack(alignment: .leading, spacing: 10) {
+          ForEach(steps, id: \.0) { step in
+            stepRow(step.0, step.1, caption: step.2)
+          }
+        }
+        commandBox(command)
+        HStack(spacing: 10) {
+          DSButton(title: copied ? copiedTitle : idleTitle,
+                   icon: copied ? nil : "doc.on.doc",
+                   kind: .primary, height: 32, accent: vm.accentColor, action: action)
+          Text(footnote).font(.ds(11.5)).foregroundColor(DS.textTertiary)
+            .lineLimit(2)
+            .fixedSize(horizontal: false, vertical: true)
           Spacer(minLength: 0)
         }
       }
     }
   }
 
-  private var commandBox: some View {
-    Text(vm.claudeCommandPreview)
+  private var genericCard: some View {
+    GlassCard {
+      VStack(alignment: .leading, spacing: 14) {
+        HStack(alignment: .center, spacing: 10) {
+          ZStack {
+            RoundedRectangle(cornerRadius: 9, style: .continuous)
+              .fill(vm.accentColor.opacity(0.14))
+              .frame(width: 28, height: 28)
+            Image(systemName: "puzzlepiece.extension.fill")
+              .font(.system(size: 12.5, weight: .semibold))
+              .foregroundColor(vm.accentColor)
+          }
+          Text("其他 Agent · MCP / CLI / 状态文件").font(.ds(13.5, .semibold)).foregroundColor(DS.textPrimary)
+          Spacer(minLength: 0)
+          Text("通用").font(.ds(11)).foregroundColor(DS.textTertiary)
+        }
+        Text("任何支持 MCP 的 Agent（Claude Code、Codex、Cursor、Gemini CLI…）都能通过 stdio MCP Server 主动上报状态；不支持 MCP 的脚本可以用命令行或状态文件。")
+          .font(.ds(12)).foregroundColor(DS.textSecondary)
+          .fixedSize(horizontal: false, vertical: true)
+        HStack(spacing: 8) {
+          capabilityChip("MCP Server", value: "aijiang-agent mcp")
+          capabilityChip("工具", value: "report_status · notify_done")
+          capabilityChip("状态文件", value: "~/.aijiang/agents/*.json")
+        }
+        commandBox(vm.mcpCommandPreview + "\n" + vm.cliCommandPreview)
+        HStack(spacing: 10) {
+          DSButton(title: vm.mcpCopiedFlash ? "已复制 ✓" : "复制 MCP 配置",
+                   icon: vm.mcpCopiedFlash ? nil : "doc.on.doc",
+                   kind: .secondary, height: 32, accent: vm.accentColor) {
+            vm.copyMCPConfig()
+          }
+          Text("仅本机 Unix Socket 与状态文件，不监听网络端口").font(.ds(11.5)).foregroundColor(DS.textTertiary)
+          Spacer(minLength: 0)
+        }
+      }
+    }
+  }
+
+  private func capabilityChip(_ title: String, value: String) -> some View {
+    VStack(alignment: .leading, spacing: 2) {
+      Text(title).font(.ds(10.5, .medium)).foregroundColor(DS.textTertiary)
+      Text(value)
+        .font(.ds(10.5, .medium, mono: true))
+        .foregroundColor(DS.textSecondary)
+        .lineLimit(1)
+        .minimumScaleFactor(0.8)
+    }
+    .padding(.horizontal, 10)
+    .frame(maxWidth: .infinity, minHeight: 40, alignment: .leading)
+    .background(RoundedRectangle(cornerRadius: 9, style: .continuous).fill(Color.white.opacity(0.035)))
+    .overlay(RoundedRectangle(cornerRadius: 9, style: .continuous).stroke(DS.strokeSubtle, lineWidth: 1))
+  }
+
+  private func commandBox(_ text: String) -> some View {
+    Text(text)
       .font(.ds(11.5, mono: true))
       .foregroundColor(DS.textSecondary)
       .textSelection(.enabled)
