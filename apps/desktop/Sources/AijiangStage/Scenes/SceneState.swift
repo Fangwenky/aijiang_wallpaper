@@ -38,14 +38,19 @@ enum SceneQualityTier: String, CaseIterable {
   case s2 = "S2"
   case s3 = "S3"
 
+  /// 背景场景呈现帧率（角色/气泡/HUD 层由独立 WebKit 进程按宿主目标 30fps 驱动，不受此限制）。
+  /// v0.3 迭代 2 收尾：实测 30fps→15fps 使待机 CPU 下降约 1.5–2.0pp，慢速氛围动态观感无损失（见报告）。
   var fps: Int {
     switch self {
-    case .s0: return 30
-    case .s1: return 24
-    case .s2: return 15
+    case .s0: return 15
+    case .s1: return 12
+    case .s2: return 8
     case .s3: return 0
     }
   }
+
+  /// 档位说明（文档/日志）——背景呈现频率与逻辑档位解耦后的取值。
+  var backgroundPresentFPS: Int { fps }
 
   var maxPixels: Double {
     switch self {
@@ -112,7 +117,7 @@ enum SceneQualityPolicy {
   /// 帧率：取档位帧率与宿主目标帧率较小值（宿主 15/0 仍可约束）。
   static func effectiveFPS(tier: SceneQualityTier, hostFPS: Int, preview: Bool = false) -> Int {
     if tier == .s3 { return 0 }
-    if preview { return min(24, tier.fps == 0 ? 24 : tier.fps) }
+    if preview { return 24 }
     return max(1, min(tier.fps, max(1, hostFPS)))
   }
 }
@@ -127,45 +132,48 @@ let sceneStudyLayerCount = 12
 /// 暖阳书房调色板（design/wallpaper-engine-scenes.md §5.1，全部原创程序化绘制）。
 enum StudyPalette {
   // 墙面与柔和暖光
-  static let creamTop: UInt32 = 0xFFF7EA
-  static let creamMid: UInt32 = 0xF8E6CF
-  static let wallWarm: UInt32 = 0xF3DCC2
-  static let wallRose: UInt32 = 0xD8A79B
-  static let wallRoseDeep: UInt32 = 0xBB8E8E
+  static let creamTop: UInt32 = 0xFFF9F0
+  static let creamMid: UInt32 = 0xF8E9D8
+  static let wallWarm: UInt32 = 0xF3DFCB
+  static let wallRose: UInt32 = 0xD9A9B0
+  static let wallRoseDeep: UInt32 = 0xB98592
+  static let wallShadow: UInt32 = 0x8F6B82
+  static let mistWarm: UInt32 = 0xFFF4E6
   // 窗外午后天空
-  static let skyTop: UInt32 = 0x8FD3F4
-  static let skyMid: UInt32 = 0xC9ECF8
-  static let skyLow: UInt32 = 0xFFF0D2
-  static let sunCore: UInt32 = 0xFFF6D6
-  static let sunGlow: UInt32 = 0xFFE2A8
+  static let skyTop: UInt32 = 0x83C6EF
+  static let skyMid: UInt32 = 0xC4E8F6
+  static let skyLow: UInt32 = 0xFFEFD2
+  static let sunCore: UInt32 = 0xFFF7DE
+  static let sunGlow: UInt32 = 0xFFDFA6
   // 窗外远景樱林与屋顶
-  static let sakuraFar: UInt32 = 0xFFC2D2
-  static let sakuraMid: UInt32 = 0xF6A5BC
-  static let roofFar: UInt32 = 0xD9A7A0
+  static let sakuraFar: UInt32 = 0xFFC6D8
+  static let sakuraMid: UInt32 = 0xF2A4BD
+  static let sakuraDeep: UInt32 = 0xD984A6
+  static let roofFar: UInt32 = 0xC9A3A8
   // 木色（窗框/地板/书桌）
-  static let woodLight: UInt32 = 0xDCA774
-  static let woodFrame: UInt32 = 0xB9845C
-  static let woodDark: UInt32 = 0x8A5A3C
-  static let woodDeep: UInt32 = 0x5E3A28
-  static let floorLight: UInt32 = 0xE9BC8F
-  static let floorMid: UInt32 = 0xDFAF80
-  static let floorDark: UInt32 = 0xD2A070
+  static let woodLight: UInt32 = 0xE0AE7C
+  static let woodFrame: UInt32 = 0xBE8A60
+  static let woodDark: UInt32 = 0x8C5C3E
+  static let woodDeep: UInt32 = 0x5E3A29
+  static let floorLight: UInt32 = 0xEBC092
+  static let floorMid: UInt32 = 0xE1B184
+  static let floorDark: UInt32 = 0xD4A173
   // 窗帘/织物/地毯
-  static let curtain: UInt32 = 0xFFFBF2
-  static let curtainShade: UInt32 = 0xEADBC8
-  static let rugCream: UInt32 = 0xFFF2E0
-  static let rugPeach: UInt32 = 0xFFB7A8
-  static let rugLavender: UInt32 = 0xD9C8F2
-  static let rugMint: UInt32 = 0xA9E1D5
+  static let curtain: UInt32 = 0xFFFCF5
+  static let curtainShade: UInt32 = 0xE7D6C4
+  static let rugCream: UInt32 = 0xFFF5E8
+  static let rugPeach: UInt32 = 0xFFB6A5
+  static let rugLavender: UInt32 = 0xD1C2EE
+  static let rugMint: UInt32 = 0xA6DDD0
   // 猫咪
-  static let catOrange: UInt32 = 0xF3A65B
-  static let catCream: UInt32 = 0xFFF1DC
-  static let catPink: UInt32 = 0xFFB3BE
-  static let catStripe: UInt32 = 0xD98547
+  static let catOrange: UInt32 = 0xF2A45C
+  static let catCream: UInt32 = 0xFFF3E2
+  static let catPink: UInt32 = 0xFFB0BE
+  static let catStripe: UInt32 = 0xD88246
   // 绿植
-  static let leafLight: UInt32 = 0x9AD3A0
-  static let leafMid: UInt32 = 0x6FB58A
-  static let leafDark: UInt32 = 0x4A8568
+  static let leafLight: UInt32 = 0x9CD7A5
+  static let leafMid: UInt32 = 0x69B085
+  static let leafDark: UInt32 = 0x407A5C
   // 灯光/舞台
   static let lampShade: UInt32 = 0xFFE0A6
   static let lampGlow: UInt32 = 0xFFD17E
@@ -178,9 +186,9 @@ enum StudyPalette {
   static let stageRefl: UInt32 = 0xFFE2B0
   static let stageTint: UInt32 = 0xFFC66D
   // 后期
-  static let shadowTint: UInt32 = 0x6B3E3A
-  static let highTint: UInt32 = 0xFFE9C8
-  static let wallTint: UInt32 = 0x9E5F58
+  static let shadowTint: UInt32 = 0x5E3B45
+  static let highTint: UInt32 = 0xFFF1D6
+  static let wallTint: UInt32 = 0x9E6B7E
 
   /// 粒子数量（§5.1.5）：浮尘 42 / 花瓣 14 / 光点 12 = 68（≤220）。
   static let dustCount = 42

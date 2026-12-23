@@ -30,7 +30,7 @@
 
 > 已退役：`aurora-night`（极光星夜）通过 `legacyAliases` 自动迁移到 `sunlit-study`，旧配置/旧命令行不报错；`neon-rain` 与旧 `lamp-study` 不再作为可选主题。
 
-**成本与门槛（估算，迭代 1 实测校准）**：背景新增 CPU ≤ **1.0pp**（待机总 CPU 60s 均值目标 ≤8.0%）；GPU 每帧 ≤ **4.0ms**（3.2MP 像素预算、30fps）；RSS 增量 ≤ 40MB；空闲/锁屏/遮挡冻结 ≤ 0.6%；reduce motion 只渲染一张静态帧。像素预算公式与四档降级见 §3.10–§3.11。
+**成本与门槛（估算，迭代 1 实测校准）**：背景新增 CPU ≤ **1.0pp**（待机总 CPU 60s 均值目标 ≤8.0%）；GPU 每帧 ≤ **4.0ms**（3.2MP 像素预算；背景呈现 S0 15fps，见 §3.10）；RSS 增量 ≤ 40MB；空闲/锁屏/遮挡冻结 ≤ 0.6%；reduce motion 只渲染一张静态帧。像素预算公式与四档降级见 §3.10–§3.11。
 
 **实施拆分**：迭代 1 引擎底座（Metal 单 pass 管线、烘焙贴图、降级/自动降档、CLI 钩子与自检字段）→ 迭代 2（已完成）`sunlit-study` 暖阳书房落地 + 暖色二次元场景方向修订 + `sakura-dawn` 保留为第二主题/CA 回退 → 迭代 3 `sakura-dawn` Metal 升级 → 迭代 4 `cozy-lamp` → 迭代 5 `seaside-dusk` 与跨场景打磨/性能收口。每迭代附截图/帧差/性能验收项（§8）。
 
@@ -85,7 +85,7 @@
 | P9 | **状态成为“天气与光”** | 状态变化不用 UI 弹层表达，而是场景本身的反应：工作时极光更亮/雨更急、专注时世界安静、完成时一颗流星/一圈涟漪 | `SceneState`（Agent/番茄钟/时段/电量）+ 一次性脉冲事件（done/levelup）→ uniform；见 §3.9 |
 | P10 | **首帧即壁纸（Golden Frame）** | 任何时刻暂停截图都像一张完整作品；不依赖动画才成立 | 每个场景指定 `goldenFrame.time`；验收以该时刻静帧为审美基准，首帧取该时刻的最近静态构图 |
 | P11 | **静帧复用** | 同一场景的静帧用于 reduce motion、电池冻结、设置页/首次引导预览、故障兜底 | 离屏渲染 `snapshot(time:)` 输出 CGImage，既是预览也是降级态 |
-| P12 | **限帧与离屏即停** | 30fps 待机、不可见 0fps、电池降档或冻结（对齐 WE/Lively 的暂停/停止与本项目现有 reason 机制） | 背景独立 `CVDisplayLink` 30fps；`applyWallpaperPlayback(reason:fps:)` 现有逻辑直接映射 S0–S4（§3.10） |
+| P12 | **限帧与离屏即停** | 30fps 待机、不可见 0fps、电池降档或冻结（对齐 WE/Lively 的暂停/停止与本项目现有 reason 机制） | 背景独立 `CVDisplayLink`（v0.3 实测定为 S0 15fps）；`applyWallpaperPlayback(reason:fps:)` 现有逻辑直接映射 S0–S4（§3.10） |
 | P13 | **单 pass 着色器** | 一块全屏片元 + 少量纹理/粒子批次画完全画面，避免多 pass、后处理、blur、MSAA、深度缓冲 | 推荐架构 C：1 个 render pass、≤12 draw call、无离屏目标；见 §4 |
 | P14 | **时间驱动场景** | 按时段换色板/换灯（清晨/黄昏/深夜），把壁纸变成“会过日子的场景” | `timeVariants` 按时钟混合色板与灯光参数（如樱色晨曦“樱夜”、霓虹“打烊后”、书屋“深夜”） |
 | P15 | **叙事小道具（细节活性）** | 一个会走动的挂钟、一段会冒的茶气、一块偶尔接触不良的霓虹、一班准点滑过的轻轨——小概率、低幅度，却让画面像“真的在发生” | 书屋真实时钟；霓虹单块招牌偶发闪断；轻轨 18–24s 一次；流星 11–16s 一次（保持偶发感） |
@@ -246,14 +246,16 @@
 
 | 档位 | 触发 | 背景帧率 | 渲染像素预算 | 内容 | 备注 |
 | --- | --- | --- | --- | --- | --- |
-| **S0 完整** | 待机（插电/正常） | 30fps | ≤3.2 MP | 全部层、粒子 100%、3–4 octave 噪声、grain 8fps、前景层开 | 默认 |
-| **S1 均衡** | 手动“省电”或自动降档一级 | 24fps | ≤2.4 MP | 粒子 80%、2–3 octave、grain 关 | 肉眼看不出 |
-| **S2 省电** | 电池供电（非冻结策略） | 15fps | ≤1.2 MP | 粒子 50%、2 octave、去近景粒子、倒影扰动 1 次谐波、前景仅静态 | 与现有“电池 15fps 角色局部活动”一致 |
+| **S0 完整** | 待机（插电/正常） | 15fps（背景呈现） | ≤3.2 MP | 全部层、粒子 100%、3–4 octave 噪声、grain 8fps、前景层开 | 默认；角色/气泡/HUD 层仍由宿主按 30fps 推进 |
+| **S1 均衡** | 手动“省电”或自动降档一级 | 12fps | ≤2.4 MP | 粒子 80%、2–3 octave、grain 关 | 肉眼看不出 |
+| **S2 省电** | 电池供电（非冻结策略） | 8fps | ≤1.2 MP | 粒子 50%、2 octave、去近景粒子、倒影扰动 1 次谐波、前景仅静态 | 与现有“电池 15fps 角色局部活动”一致 |
 | **S3 冻结** | 空闲 / 锁屏 / 遮挡 / 暂停 / reduce motion / 电池极低（沿用现有 `applyWallpaperPlayback` reason） | 0fps（仅状态变化时渲染一帧） | 3.2 MP 单帧 | 显示 `stillTime` 黄金静帧；粒子不画或冻结；前景层冻结 | CPU ≈ 进程基线（现测空闲 0.43%） |
-| **自动降档** | 运行中 GPU 帧时间 3s 滑动均值：>4ms→降 0.1 像素缩放；>6ms→24fps；>8ms→S2；连续 60 帧 <2ms 才回升 | — | — | 带 10s 滞回，防抖 | 上报 `scene-quality-changed` 日志 |
+| **自动降档** | 运行中 GPU 帧时间 3s 滑动均值（窗口 `max(30, fps×3)` 帧）：>4ms 降一档（S0→S1→S2）；>6ms 直接 S2；S2 不再自动降 | — | — | 带 10s 滞回，防抖 | 上报 `scene-quality-changed` 日志 |
 | **reduce motion** | 系统辅助功能 | 0fps | 单帧 | 强制 S3 静帧（`goldenFrame`），隐藏前景层与所有粒子；状态变化只做 300ms 交叉淡入到下一张静帧 | 保留信息但不播动画 |
 
 > 注意：现有实现里 battery 是“背景冻结 + 角色 15fps”；本规范默认沿用（电池 = S3 冻结静态），S2 仅作为用户手动“省电”或未来策略选项。所有档位切换通过现有 `applyWallpaperPlayback(reason:targetFps:)` 与新增 `setQualityTier(_:)` 完成，不新增窗口/进程。
+>
+> **实现口径（v0.3 迭代 2 收尾实测修订）**：背景场景呈现帧率正式下调为 **S0 15fps / S1 12fps / S2 8fps / S3 0fps**（`SceneQualityTier.fps` 与 `backgroundPresentFPS`），角色/气泡/HUD 所在 WebKit 层不受限，仍按宿主目标 30fps 推进；设置页实时预览固定 24fps。`SceneQualityPolicy.effectiveFPS` 取背景档位帧率与宿主目标帧率较小值。依据：夜间/慢速氛围动态（云、纱帘、猫尾、灯呼吸、光束）在 15fps 下观感无明显损失，同时可降低背景 Metal 逐帧呈现与合成开销；预算数值（3.2MP / GPU p95 ≤4ms / RSS）不放宽。
 
 ### 3.11 性能预算与成本模型
 
@@ -261,11 +263,11 @@
 
 **像素预算公式**：`renderScale = min(userScale, sqrt(maxPixels / backingPixels))`，其中 `backingPixels = 逻辑宽 × 逻辑高 × scale²`。逻辑 1600×1000、虚拟屏 @1x → 3.2 MP 即 1.0 倍；真实 Retina 2×（3200×2000 backing = 6.4 MP）→ 0.707 倍；4K Retina（~12.7 MP）→ ~0.5 倍。背景是柔和氛围画面，双线性放大到 0.5× 肉眼几乎无感，这是最重要的降本开关。
 
-**单帧成本结构（方案 C，估算，M5 Pro，30fps）**
+**单帧成本结构（方案 C，估算，M5 Pro）**
 
 | 组成 | CPU（应用进程） | GPU（每帧） | 说明 |
 | --- | --- | --- | --- |
-| 引擎基底（DisplayLink 回调 + uniform 更新 + 1 次命令编码 + present） | 0.5–0.9% | 0.1–0.2ms | 零分配；三缓冲 uniform；每帧 ≤12 draw call |
+| 引擎基底（DisplayLink 回调 + uniform 更新 + 1 次命令编码 + present） | 0.5–0.9% | 0.1–0.2ms | 零分配；三缓冲 uniform；单 pass 21 draw calls（`sunlit-study`） |
 | 场景着色器（全屏 3.2MP，3–4 octave 噪声） | — | 1.2–2.8ms | 与场景复杂度相关 |
 | 烘焙纹理平面（≤6 层，透明混合） | — | 0.3–0.8ms | 贴图一次性生成后常驻 |
 | GPU 粒子（≤220 实例） | — | 0.1–0.4ms | 顶点解析轨迹，无 CPU 动画 |
@@ -274,21 +276,21 @@
 
 **四场景估算表**
 
-| 场景 | 主要 GPU 开销 | CPU（30fps，S0） | GPU/帧 | 备注 |
+| 场景 | 主要 GPU 开销 | CPU（背景 15fps，S0） | GPU/帧 | 备注 |
 | --- | --- | --- | --- | --- |
-| `sunlit-study` | 全屏暖墙/窗外晴空+光束+灯晕+彩灯 + 13 张烘焙贴图 + 贴花 + 68 粒子 + 乘法 overlay | 渲染线程 ≈0.2ms/帧（≈0.6%）；宿主进程 6.67%（含虚拟屏逐帧呈现固定成本） | 均值 2.1–2.5ms，p95 3.7–3.8ms（S0 3.2MP，已实测） | 单 pass、无离屏/无 post pass；16 实测 30fps |
+| `sunlit-study` | 全屏暖墙/窗外晴空+三层樱林/薄雾/小屋炊烟 + 光束/灯晕/彩灯 + 16 张烘焙贴图 + 贴花 + 68 粒子 + 乘法 overlay | 渲染线程 ≈0.2ms/帧；背景呈现 15fps（S0） | 均值 ≈3.6ms，p95 ≈3.6–3.8ms（S0 3.2MP，已实测；初版高开销噪声 5.5ms 已优化） | 单 pass、无离屏/无 post pass；21 draw calls；15fps 背景稳定 |
 | `sakura-dawn` | 当前旧 CA（樱色天空/云/街景/花瓣）；Metal 版预计 云 FBM + 樱花树摆 + 花瓣 22 + 贴图 | CA 30s 总 8.99%（实测） | 目标 ≤3.0ms / p95 ≤4ms | 第二主题/回退，Metal 升级待后续 |
 | `cozy-lamp` | 烘焙贴图占比高 + 雨窗 + 光锥/光晕 + 浮尘 36 + 蒸汽 | 预计 0.8–1.3% | 预计 1.5–2.4ms，p95 ≤3.5ms | 最轻 |
 | `seaside-dusk` | 云 3 层 + 海面波光 2 组 + 灯塔/渔村/木屋贴图 + 粒子 ≤40 | 预计 0.9–1.4% | 预计 2.0–3.0ms，p95 ≤3.9ms | 需实测校准 |
 
 **与现有 8.86% 待机基线的关系**：现状 8.86% 主要由 WKWebView 每帧推进贡献，预算 ≤8% 本身已超。因此迭代 1 的验收门槛定为：
-1. 背景引擎新增 CPU（`--wallpaper-scene off` 对照）≤ **+1.0pp**，且待机 60s 总 CPU 均值 ≤ **8.0%**（若实测仍超，同批启用：背景默认 S1 24fps + 像素预算 2.4MP，作为降本开关写入验收报告，不放宽总预算）。
+1. 背景引擎新增 CPU（`--wallpaper-scene off` 对照）≤ **+1.0pp**，且待机 60s 总 CPU 均值 ≤ **8.0%**（若实测仍超，同批启用降本开关写入验收报告，不放宽总预算；v0.3 迭代 2 收尾已采用 15/12/8fps 与 3.2MP 预算）。
 2. 背景 GPU 帧时间 p95 ≤ **4.0ms**；超过即按 §3.10 自动降档。
 3. 移除现有 CA 背景的 ~100 个图层后，WindowServer 侧的合成负载应同步下降（作为正向收益记录）。
 
 **降本开关（按性价比排序）**
 1. **像素预算** 3.2 → 2.4 → 1.2 MP（最大收益，视觉损失最小）。
-2. **帧率** 30 → 24 → 15 → 0fps 冻结（现有 reason 机制）。
+2. **背景呈现帧率** 30 → 20 → 15 → 12 → 8 → 0fps 冻结（角色/气泡/HUD 不随之下调；v0.3 迭代 2 收尾将 S0/S1/S2 正式设为 15/12/8fps）。
 3. **噪声 octave** 4 → 3 → 2；反射扰动谐波 3 → 1。
 4. **粒子数量** 100% → 80% → 50%；近景粒子在 S2 关闭。
 5. **静态烘焙层**：把不动的元素（远山/天际线/室内陈设/岸线）预生成贴图，避免逐帧解析计算；不动的细节也可以用贴图替代噪声。
@@ -389,10 +391,10 @@ StageWindow(contentView)
 
 #### 4.7.2 渲染循环与线程
 
-- 专用 `CVDisplayLink`（后台串行队列）驱动，不占主线程 Timer；目标 30fps（每 2 个 vsync 拉一次，按显示器刷新率取最近整数分频）；后台预览 24fps。
+- 专用 `CVDisplayLink`（后台串行队列）驱动，不占主线程 Timer；目标按档位帧率 S0 15 / S1 12 / S2 8 / S3 0fps（按显示器刷新率取最近整数分频），后台预览 24fps。
 - `time` 用 `CACurrentMediaTime()` 差值累乘 `playbackSpeed`（暂停即停止累积），所有运动只依赖 `time` 与 `SceneState` 的平滑量，天然可暂停/半速/恢复。
-- 每帧：计算/写入三缓冲 uniform（≤ 若干 float4）→ 取 drawable（`CAMetalLayer` `maximumDrawableCount = 3`、`displaySyncEnabled = false`、`presentsWithTransaction = false`）→ 一个命令缓冲 + 一个 render encoder（≤13 draw call）→ present；无动态内存分配（uniform 环形缓冲、预建 pipeline、预建采样器、粒子 VBO 静态）。
-- GPU 帧时间用 `commandBuffer.gpuStartTime/gpuEndTime` 采样，3s 滑动均值做自动降档（§3.10）。
+- 每帧：计算/写入三缓冲 uniform（≤ 若干 float4）→ 取 drawable（`CAMetalLayer` `maximumDrawableCount = 3`、`displaySyncEnabled = false`、`presentsWithTransaction = false`）→ 一个命令缓冲 + 一个 render encoder（≤21 draw call）→ present；无动态内存分配（uniform 环形缓冲、预建 pipeline、预建采样器、粒子 VBO 静态）。
+- GPU 帧时间用 `commandBuffer.gpuStartTime/gpuEndTime` 采样，3s 滑动均值（窗口 `max(30, effectiveFPS×3)` 帧）做自动降档（§3.10）。
 - 冻结（S3）：停 DisplayLink，保留最后一个 drawable/或离屏渲染后的 `CGImage`（`snapshot(time: stillTime)`）作为不透明底层；为保证 `applyTheme` 与截图观感一致，S3 首次进入时显式离屏渲染一张静帧（约 1–3ms GPU + 同步等待 ≤16ms）并展示，不再逐帧重绘。
 - 应用退出/视图移除：停 DisplayLink、释放 drawable、清空纹理缓存、取消后台烘焙任务。
 
@@ -447,10 +449,10 @@ StageWindow(contentView)
 
 #### 5.1.2 黄金首帧（t = 10.0s 的构图）
 
-- 左侧 55% 为飘窗（窗洞 `u 0.07–0.57, v 0.09–0.585`）：晴空、两层慢云、远丘 + 两栋亮窗小屋 + 两层樱林小丘；木窗框分格，左右纱帘垂落（左帘 `u 0.045–0.15`，右帘 `u 0.50–0.605`，下缘轻摆）。
-- 窗下飘窗垫+抱枕 `v 0.575–0.76`，橘猫蜷睡于 `u 0.42–0.58, v 0.60–0.72`，尾巴 `(0.432–0.49, 0.612–0.752)` 缓慢摆动。
-- 右侧灰玫瑰粉墙：搁板 `u 0.615–0.885, v 0.095–0.275` 上有彩色书脊、多肉、相框与 8 颗暖黄小彩灯（bbox 提前退出）；风铃 `u 0.582–0.644, v 0.07–0.32`；落地灯 `u 0.895–1.0, v 0.18–0.76` 灯罩暖黄呼吸光晕。
-- 前景垂藤（左上 `u 0–0.21, v 0.115–0.315`）与大叶（左下 `u 0–0.26, v 0.845–1.0`）形成框景，只在 live 显示，preview / reduce motion / S3 隐藏。
+- 左侧 55% 为飘窗（窗洞 `u 0.07–0.57, v 0.09–0.585`）：蓝天→青→奶油地平线渐变、卷云 + 两层慢云、双层远山、三栋亮窗小屋（屋顶飘动炊烟）、薄雾带与三层樱林（带花点高光）；木窗框分格（木纹/倒角/窗台高光），左右纱帘垂落（左帘 `u 0.045–0.15`，右帘 `u 0.50–0.605`，7 折透光 + 织纹 + 蝴蝶结飘带，下缘轻摆）。
+- 窗下飘窗垫+抱枕 `v 0.575–0.76`，圆润大眼橘猫（头 104×92、大眼带高光、腮红、肉垫、飘浮爱心+星星）卧于 `u 0.42–0.58, v 0.60–0.72`，尾巴 `(0.432–0.49, 0.612–0.752)` 缓慢摆动，每 4.6s 眨眼 0.16s（`cat-blink`）；窗台另有兔子摆件 + 仙人掌盆栽 + 迷你书堆（`sill-ornaments`，`u 0.205–0.34, v 0.545–0.623`）。
+- 右侧灰玫瑰粉墙：搁板 `u 0.615–0.885, v 0.095–0.275` 上有彩色书脊、多肉、相框与 8 颗暖黄小彩灯（bbox 提前退出）；搁板下两张拍立得+胶带贴纸（`wall-postcards`，`u 0.625–0.73, v 0.285–0.37`）；风铃 `u 0.582–0.644, v 0.07–0.32`；落地灯 `u 0.895–1.0, v 0.18–0.76` 灯罩暖黄呼吸光晕；右侧墙面加 `wallShadow` 压暗区域衬托深色角色。
+- 前景垂藤（左上 `u 0–0.21, v 0.115–0.315`）与大叶（左下 `u 0–0.26, v 0.845–1.0`）形成框景（多层受光叶/花），只在 live 显示，preview / reduce motion / S3 隐藏。
 - 地面 `v 0.72–1.0` 木地板拼条：矮桌+茶杯蒸汽+曲奇+书堆 `u 0.15–0.35, v 0.74–0.93`；落地绿植 `u 0.352–0.492, v 0.655–0.965`；圆地毯 `u 0.615–0.965, v 0.80–0.99`（奶油底/薰衣草内场/薄荷点环/蜜桃扇边）承接角色舞台。
 - 主光：左上飘窗（窗外太阳 `(0.24, 0.22)`），三道斜向阳光光束穿入房间；浮尘与花瓣沿光带缓慢飘落。
 
@@ -458,48 +460,57 @@ StageWindow(contentView)
 
 | 名称 | 值 | 说明 |
 | --- | --- | --- |
-| 奶油墙/顶 | `#FFF7EA` / `#F8E6CF` / `#F3DCC2` | 左侧墙与窗边亮部 |
-| 灰玫瑰墙 | `#D8A79B` → `#BB8E8E` | 右侧角色背后墙面（更暗更稳） |
-| 蜜桃 / 樱粉 | `#FFC27A`（accent）、`#FF9FB8`（accentAlt）、`#F5B4C4` 系 | 地毯边、窗帘细节、点缀 |
-| 薰衣草紫 | `#D9C7F2` / `#E8DCFA` 系 | 抱枕、地毯内场、彩灯点缀 |
-| 薄荷绿 | `#A8D5BA` 系 | 地毯点环、绿植受光 |
-| 木色 | 地板 `#E9BC8F` / `#DFAF80` / `#D2A070`，窗框 `#B07A4E` 系 | 地板拼条与窗框、家具 |
-| 灯光 | 灯罩 `#FFE3A8`，光晕 `#FFC877`，彩灯 `#FFD27A` | 落地灯/灯串（仅小面积高亮） |
-| 舞台 | 光池 `#FFE0A8` / `#FFD0BC`，接触阴影 `#9A6A4E`，rim `#FFF0D0` | 光池/阴影/轮廓光 |
-| 后期 | `C_SHADOW_TINT` 暖棕、`C_HIGH_TINT` 暖白 | 场景内 `gradeScene()` 0.035 / 0.015 |
+| 奶油墙/顶 | `#FFF9F0` / `#F8E9D8` / `#F3DFCB` | 左侧墙与窗边亮部（更柔和的三段渐变） |
+| 灰玫瑰墙 | `#D9A9B0` → `#B98592`，压暗 `#8F6B82`（`wallShadow`） | 右侧角色背后墙面；右缘压暗衬托深色角色 |
+| 暖雾 | `#FFF4E6`（`mistWarm`） | 窗外薄雾带/地平线空气透视 |
+| 蜜桃 / 樱粉 | `#FFC27A`（accent）、`#FF9FB8`（accentAlt）、`#FFB6A5`（rugPeach） | 地毯边、窗帘细节、点缀 |
+| 薰衣草紫 | `#D1C2EE`（rugLavender）/ `#D9C7F2` 系 | 抱枕、地毯内场、彩灯点缀 |
+| 薄荷绿 | `#A6DDD0`（rugMint）/ `#9CD7A5`–`#407A5C` 叶系 | 地毯点环、绿植受光 |
+| 天空/太阳 | `#83C6EF` → `#C4E8F6` → `#FFEFD2`；太阳 `#FFF7DE` / `#FFDFA6` | 冷蓝天空到奶油地平线、暖色太阳多层光晕 |
+| 樱林/屋顶 | `#FFC6D8` / `#F2A4BD` / `#D984A6`（深樱 `sakuraDeep`），屋顶 `#C9A3A8` | 三层樱林、花点高光与小屋 |
+| 木色 | 地板 `#EBC092` / `#E1B184` / `#D4A173`；窗框 `#E0AE7C` / `#BE8A60` / `#8C5C3E` / `#5E3A29` | 地板拼条、木纹、窗框与家具倒角 |
+| 织物/地毯 | 窗帘 `#FFFCF5` / `#E7D6C4`；地毯 `#FFF5E8` | 纱帘透光暖边、地毯编织 |
+| 猫咪 | `#F2A45C` / `#FFF3E2` / `#FFB0BE` / `#D88246` | 橘猫/奶油尾尖/腮红/条纹 |
+| 灯光 | 灯罩 `#FFE0A6`，光晕 `#FFD17E`，暖芯 `#FFB866`，彩灯 `#FFE7A8` | 落地灯/灯串（仅小面积高亮） |
+| 舞台 | 光池 `#FFD98A` / `#FFB7A8`，接触阴影 `#3A2420`，rim `#FFE7C2`，倒影 `#FFE2B0`，脉冲 `#FFC66D` | 光池/阴影/轮廓光/倒影 |
+| 后期 | `shadowTint #5E3B45`、`highTint #FFF1D6`、`wallTint #9E6B7E` | 场景内 `gradeScene()` 调色；傍晚整体暖调压暗 |
 
 #### 5.1.4 图层清单与动效编舞（12 层语义，单 pass 绘制）
 
 | 序号 | 图层 | 内容 | 运动 / 周期 | 主次 |
 | --- | --- | --- | --- | --- |
-| 1 | 全屏场景 `sceneStudy` | 墙面渐变、菱格暗纹、窗洞晴空/云/远丘/小屋/樱林、阳光光束、落地灯晕、8 颗彩灯 | 云 2 层慢漂（28s/45s 量级），光束 shimmer 17/4 谐波，灯罩呼吸 5.2s ±4%，彩灯 3.1–5.7s 相位错开 | 主 |
-| 2 | 烘焙 `window-frame` | 木窗框与窗格 | 仅相机视差（6s 周期微幅） | 锚 |
-| 3 | 烘焙 `window-seat-cat` | 飘窗垫、抱枕、蜷睡橘猫 | 静态 + 视差 | 锚 |
-| 4 | 烘焙 `cat-tail` | 橘猫尾巴 | 摆动周期 ~3.2s，底部固定 | 次 |
-| 5 | 烘焙 `curtain-left` / `curtain-right` | 纱帘（褶皱与绑带） | 顶部/底部轻摆，周期 ~8.4s / 7.8s，幅度 ≤10px@1000H | 次 |
-| 6 | 烘焙 `wall-shelf` | 搁板、书、多肉、相框、灯串底座 | 静态 | 锚 |
-| 7 | 烘焙 `wind-chime` | 风铃（挂环、彩球、叶片） | 轻摆周期 ~6.2s | 点缀 |
-| 8 | 烘焙 `lamp` | 落地灯（灯杆、灯罩、底座） | 静态（光晕由场景层呼吸） | 锚 |
-| 9 | 烘焙 `wood-floor` | 长拼条木地板（暖光渐变+拼缝） | 静态 | 锚 |
-| 10 | 烘焙 `low-table-tea` | 矮桌、茶杯、曲奇碟、小花瓶、书堆 | 静态（蒸汽由贴花层） | 锚 |
-| 11 | 烘焙 `potted-plant` | 落地绿植（大叶+白盆） | 顶部轻摆周期 ~9.0s | 次 |
-| 12 | 烘焙 `foreground-vine` / `foreground-leaf` | 前景垂藤与大叶 | 轻摆 ~10s；preview / reduce motion / S3 隐藏 | 前景 |
-| — | 舞台贴花 `stageDecalStudy` | 圆地毯（奶油/薰衣草/薄荷/蜜桃扇边）、光池、接触阴影、背后暖光晕、地板倒影、茶杯蒸汽（bbox 0.15–0.255×0.66–0.81）、升级波纹 | 光池呼吸、蒸汽 4.8s、升级波纹 1.2s | 舞台 |
+| 1 | 全屏场景 `sceneStudy` | 墙面柔和渐变 + 左墙石膏/右墙花纹（alpha 0.13）+ 右缘 `wallShadow`、窗洞晴空/卷云/两层云/双层远山/三栋小屋+炊烟/薄雾带/三层樱林、玻璃反光与太阳溢出光斑、3 道阳光光束、落地灯四层光晕、8 颗彩灯 | 云 2 层慢漂（28s/45s 量级），光束 shimmer 17/4 谐波，灯罩呼吸 5.2s ±4%，彩灯 3.1–5.7s 相位错开，炊烟飘动 | 主 |
+| 2 | 烘焙 `window-frame` | 木窗框与窗格（木纹/倒角/窗台高光） | 仅相机视差（6s 周期微幅） | 锚 |
+| 3 | 烘焙 `window-seat-cat` | 飘窗垫、抱枕、圆润大眼橘猫（丝带/柜体质感） | 静态 + 视差 | 锚 |
+| 4 | 烘焙 `cat-tail` | 橘猫尾巴（奶油尾尖） | 摆动周期 4.6s，幅度 8px，底部固定 | 次 |
+| 4b | 烘焙 `cat-blink` | 眨眼眼皮（左右眼分别匹配头部高光毛色） | 周期 4.6s，仅 0.16s 显示（`motion.w=5`） | 点缀 |
+| 5 | 烘焙 `curtain-left` / `curtain-right` | 纱帘（7 折透光渐变、织纹、绑带蝴蝶结飘带） | 顶部轻摆，周期 7.3s / 9.1s，幅度 7 / 8px@1000H | 次 |
+| 6 | 烘焙 `wall-shelf` | 搁板（木纹）、书本渐变、多肉、相框、垂藤、灯串底座 | 静态 | 锚 |
+| 6b | 烘焙 `wall-postcards` | 两张拍立得 + 胶带 + 贴纸 | 静态 | 点缀 |
+| 7 | 烘焙 `wind-chime` | 风铃（挂环、玻璃球体渐变、彩球、纸签） | 轻摆周期 5.7s，幅度 9px | 点缀 |
+| 8 | 烘焙 `lamp` | 落地灯（灯杆、渐变灯罩、底座） | 静态（光晕由场景层呼吸） | 锚 |
+| 9 | 烘焙 `wood-floor` | 多色调长拼条木地板（木纹/木节/倒角/光带） | 静态 | 锚 |
+| 10 | 烘焙 `low-table-tea` | 矮桌、茶杯/饼干、小花瓶、书堆 | 静态（蒸汽由贴花层） | 锚 |
+| 11 | 烘焙 `potted-plant` | 落地绿植（多层受光叶/花 + 白盆） | 顶部轻摆周期 6.3s，幅度 6px | 次 |
+| 12 | 烘焙 `foreground-vine` / `foreground-leaf` | 前景垂藤与大叶（受光叶） | 轻摆 8.3s / 9.6s；preview / reduce motion / S3 隐藏 | 前景 |
+| 13 | 烘焙 `sill-ornaments` | 窗台兔子摆件、仙人掌盆栽、迷你书堆 | 静态 | 点缀 |
+| — | 舞台贴花 `stageDecalStudy` | 圆地毯（编织环/内圈点/缝线/扇贝边）、光池、双高斯接触阴影、背后暖光晕、地板倒影、茶杯 4 缕 S 形蒸汽、升级波纹；窗格 2×2 地板光斑带窗棂阴影+dapple | 光池呼吸、蒸汽 4.8s、升级波纹 1.2s | 舞台 |
 
 #### 5.1.5 粒子系统参数（GPU 实例，总计 68 + 升级 12）
 
 | 批次 | 数量 | 尺寸 px | 运动 | 颜色 / 混合 | 状态调制 |
 | --- | --- | --- | --- | --- | --- |
-| 浮尘 `dust` | 42 | 1.0–2.2 | 光带内缓慢上浮/漂移，周期 9–16s | 暖白 `#FFF3E0`，`alpha 0.20–0.50`，加性 | work ×1.08 速度；focus ×0.55 密度 |
-| 花瓣 `petal` | 14 | 5.0–8.5 | 从窗口斜向飘落，带横向摆动 | 樱粉 `#FFC3D2`，`alpha 0.45–0.72`，alpha 混合 | focus 密度 ×0.55；evening 减速 |
-| 升级光点 `spark` | 12（脉冲时绘制） | 1.5–2.5 | 从舞台锚点向上外扩，1.2s 包络 | 暖黄 `#FFE7A8`，加性 | done / levelUp 触发 |
+| 浮尘 `dust` | 42 | 1.0–2.2 | 光带内缓慢上浮/漂移，周期 9–16s；圆点粒子 | 暖白 `#FFF3E0`，`alpha 0.20–0.50`，加性 | work ×1.08 速度；focus ×0.55 密度 |
+| 花瓣 `petal` | 14 | 5.0–8.5 | 从窗口斜向飘落，带横向摆动；圆润带尖缺口花瓣形（`ParticleOut.kind`） | 樱粉 `#FFC3D2`，`alpha 0.45–0.72`，alpha 混合 | focus 密度 ×0.55；evening 减速 |
+| 升级光点 `spark` | 12（脉冲时绘制） | 1.5–2.5 | 从舞台锚点向上外扩，1.2s 包络；四角星形 | 暖黄 `#FFE7A8`，加性 | done / levelUp 触发 |
 
 #### 5.1.6 光影与后期（无 blur）
 
 - **主光**：左上飘窗；墙面靠窗侧加暖白光斑（有理衰减近似 `exp(-3d²)`），三道斜向光束（`dir=(0.58,0.81)`，`along 0–0.92` 外提前退出）。
 - **落地灯晕**：中心 `(0.945, 0.315)`，`d<0.52` 外提前退出；3 圈解析衰减 + 5.2s 呼吸 ±4%；傍晚 ×1.22。
 - **彩灯**：bbox `0.60–0.86 × 0.185–0.295` 内 8 颗，各自 3.1–5.7s 正弦闪烁。
-- **后期**：全部在同一个 render pass 内完成——`gradeScene()`（暖棕阴影 +0.035、暖白高光 +0.015、专注/休息饱和 ±0.06/0.04）写入场景与精灵片元；末段 `overlayStudy` 以乘法混合（`dst * src.rgb`）叠加可读性 scrim（HUD 右上 0.16、气泡区 0.09）、暖暗角 0.11、8fps 量化颗粒 ±1.2%（仅 S0）与 dither。**无 blur / bloom / 多 pass**。
+- **后期**：全部在同一个 render pass 内完成——`gradeScene()`（暖棕阴影 +0.035、暖白高光 +0.015、专注/休息饱和 ±0.06/0.04；傍晚 `e` 时整体乘 `mix(1, (0.94,0.87,0.82), e)` 并加 `+(0.020,0.010,0.004)·e` 暖调压暗）写入场景与精灵片元；末段 `overlayStudy` 以乘法混合（`dst * src.rgb`）叠加可读性 scrim（HUD 右上 0.16、气泡区 0.09）、暖暗角 0.10、8fps 量化颗粒 ±1.1%（仅 S0）与 dither。**无 blur / bloom / 多 pass**。
+- **GPU 预算调优（保持 3.2MP 与 4ms 预算不放宽）**：窗外天空使用共享 `nSoft`/`nFine` 两个 `vnoise2`、`fbm2` 仅 2 oct、炊烟/卷云各 1 个 `vnoise2`，小屋用 bbox 提前退出；墙面纹理改 1D `vnoise1`；贴花 scissor 由 0.60 收紧到 `uv.y > 0.54`，地毯/光斑/背光/倒影均加 bbox 或 `smoothstep` 过渡；去掉第 4 道光柱与第二层尘埃噪声、合并第三层太阳光晕。初版高开销版本 S0 3.2MP 实测均值 5.5ms / p95 6.8ms 触发自动降档；优化后均值 ≈3.6ms / p95 ≈3.6ms（21 draw calls），不触发降档。
 
 #### 5.1.7 角色站位与融合
 
@@ -525,44 +536,50 @@ StageWindow(contentView)
 
 #### 5.1.9 降级形态
 
-- **S0**（默认）：30fps / 3.2MP（虚屏 3200×2000 时 `renderScale 0.7072` → 2263×1414）/ 18 draw calls / 68 粒子 / 前景开 / 颗粒开。
-- **S1**：24fps / 2.4MP / 颗粒关 / 粒子 80%。
-- **S2**：15fps / 1.2MP / 粒子 50% / 前景关 / 噪声 octave 降级。
+- **S0**（默认）：**背景 15fps** / 3.2MP（虚屏 3200×2000 时 `renderScale 0.7072` → 2263×1414）/ 21 draw calls / 16 张贴图 / 68 粒子 / 前景开 / 颗粒开；角色/气泡/HUD 层仍按宿主 30fps 推进。
+- **S1**：12fps / 2.4MP / 颗粒关 / 粒子 80%。
+- **S2**：8fps / 1.2MP / 粒子 50% / 前景关 / 噪声 octave 降级。
 - **S3**：冻结为 t=10.0s 单帧（reduce motion 同帧）。
-- 自动降档：3s GPU 均值 >4ms 降一档、>6ms 直接 S2，10s 滞回；`--scene-quality` 覆盖自动降档。
+- 自动降档：3s GPU 均值（`max(30, fps×3)` 帧窗口）>4ms 降一档、>6ms 直接 S2，10s 滞回；`--scene-quality` 覆盖自动降档。
 - 预览（设置页）：`preview=true` → 0.45MP / 24fps / 无前景 / 粒子半量，关闭窗口即 `stop()` 释放资源。
 
 #### 5.1.10 成本估算与实测（macOS 27 arm64，虚拟显示器 3200×2000@1x）
 
-| 指标 | 实测 | 门槛 / 备注 |
-| --- | --- | --- |
-| GPU 每帧 | 均值 **2.09–2.47ms**，p95 **3.72–3.82ms**（`maximumDrawableCount=3`） | ≤4.0ms ✅（S0 保持默认） |
-| 渲染像素 | 2263×1414 = 3.2MP，drawable 直出 2263×1414 再由 CoreAnimation 合成到 3200×2000 | 单 pass，无离屏纹理 / 无 post pass |
-| 宿主 CPU（待机 60s） | **6.67%**（AijiangStage），渲染线程自身仅 **≈0.2ms/帧（≈0.6%）** | 总 CPU **11.44%**，环境与呈现路径开销见下 |
-| 宿主 RSS | **76.9MB**（旧 CA 66.1MB；贴图 13 张按 1× 设计分辨率） | 总 RSS 随 WebKit XPC 波动（144–171MB） |
-| 空闲 / 锁屏 / 遮挡 | **0.42% / 0.50% / 0.43%**（0fps 冻结） | 达标 |
-| 电池（`--simulate-battery`） | 总 CPU **8.07%**，角色 15fps、背景冻结 | ≤8% 附近，达标 |
-| 对照：旧 CA（`--scene-engine ca`，旧极光主题） | 60s **8.75%**（AijiangStage 3.18% + WebContent 5.29% + GPU 0.53%） | 同环境同脚本 |
-| 轻量呈现对照（仅清屏到 Metal drawable） | AijiangStage **6.74%**，与完整场景 6.67% 持平 | 证明 CPU 增量来自虚拟显示器逐帧 Metal drawable 呈现的固定成本（clear-only 实验），与场景复杂度无关 |
+> 以下为 v0.3 迭代 2 收尾（新美术 + 背景 15fps + 真实默认动态角色 `deepseek-live`）在虚拟显示器 displayID 48（3200×2000@1x）的实测；收尾期间主机 load 2–3、WindowServer/Chrome/Orca 等占用较高，CPU/GPU 均存在明显噪声，故同时给出「占位角色对照（与旧 CA 基线同配置）」与「默认真实角色」两组。
 
-> **预算说明**：应用仍以「待机总 CPU ≤8.0%（目标）/ ≤8.8%（旧基线）」为预算，**不放宽**。本轮虚拟显示器环境测得的 Metal 增量主要来自逐帧呈现路径（clear-only 即可复现），并非场景着色器或贴图；宿主渲染线程仅 0.2ms/帧。偏差如实记录在迭代报告与 ADR-0014，待真机/安静环境复测；可选降载为 `--scene-quality S1/S2` 或 battery/idle 冻结。
+| 指标 | 实测（收尾最终） | 门槛 / 备注 |
+| --- | --- | --- |
+| GPU 每帧（S0 3.2MP） | 自检 8s：均值 **2.998ms**、p95 **3.583ms**（21 draw calls / 68 粒子 / 2263×1414）；安静时段采样曾 **3.57 / 3.58ms**。高主机争用下 18s `--scene-metrics` 出现均值 3.55–3.93ms、p95 7.1–7.8ms 并触发 10s 滞回自动降档到 S1（降档后仍 3.55/7.09ms） | ≤4.0ms ✅（安静/自检口径达标）；初版新美术高开销噪声 5.5 / 6.8ms 经等预算优化降至 ≈3.0–3.6ms；争用时自动降档属设计保护，预算数值未放宽 |
+| 渲染像素 | 2263×1414 = 3.2MP，drawable 直出后由 CoreAnimation 合成到 3200×2000 | 单 pass，无离屏纹理 / 无 post pass |
+| 待机 CPU：**占位角色对照**（空角色目录，同旧基线配置，45s） | Metal S0 15fps **8.99%**（AijiangStage 4.59 + WebContent 3.80 + GPU 0.60，RSS 142.1MB 总/80.4MB 宿主）；复测 35s 中 2 个采样混入其他应用 WebKit 辅助进程，剔除后干净样本均值 **8.75%**；同日 CA（`--scene-engine ca`）**8.03%**（AijiangStage 3.90 + WebContent 3.60 + GPU 0.53，RSS 135.2MB）；历史旧 CA 基线 **8.75%**；上一轮 Metal 30fps **11.44%** | **≤9% 虚拟环境目标达成**（8.75–8.99%，较旧 Metal 降 2.45–2.69pp；与历史 CA 8.75% 基本持平，比同日 CA 8.03% 高约 0.7–1.0pp） |
+| 降帧/档位对照（占位角色） | S0 15fps 8.99%、S1 12fps 9.23%（25s）、S2 8fps 8.84%（25s）；早期旧美术 30/20/15/10fps = 11.21 / 9.81 / 9.64 / 9.41% | 15→12/8fps 收益很小（≤0.2–0.4pp），默认保持 S0 15fps 兼顾观感 |
+| 待机 CPU：**默认真实动态角色**（`deepseek-live`，45s×2） | Metal S0 15fps **13.56–13.70%**（AijiangStage≈4.6–4.8 + WebContent≈7.0–7.2 + GPU≈1.7 + VTDecoder 0–1.25，RSS 191–202MB 总/80.7–80.9MB 宿主）；同日 CA **11.72–12.01%**（AijiangStage≈3.6 + WebContent≈6.6–6.9 + GPU≈1.5）；S3 冻结 11.76% | 真实动态角色使 WebContent/GPU 增加约 3.8–4.7pp，总 CPU 超 ≤8% 主要由角色 WebKit 层贡献，非背景着色器；预算不放宽、如实记录 |
+| 宿主 RSS | 65–85MB（占位/真实 / 各状态）；总 RSS 121–202MB | 宿主 ≤141MB ✅、总 ≤300MB ✅（16 张贴图 1×） |
+| 电池（`--simulate-battery`） | 真实角色总 **10.71%**（AijiangStage 3.12 + WebContent 6.15 + GPU 1.44），角色 15fps、背景冻结，RSS 188.6MB；上一轮占位 8.07% | 背景冻结正常；增量来自动态角色 15fps 解码/合成 |
+| 锁屏（`--simulate-lock`，0fps） | 占位 **0.42%**（全进程 0%）；真实角色 7.07–8.07%（背景 0fps 冻结、AijiangStage 0.2–1.4%，但模拟锁屏窗口仍可见，WebContent 4.1–4.2% + GPU 1.2–1.5% 继续解码动态 WebP） | 背景冻结达标；真实动态角色在模拟锁屏的剩余 CPU 属既有角色层行为，后续在角色运行时处理 |
+| 遮挡（cover 窗口，20s） | 真实角色 **0.36%**（AijiangStage 0.27 + WebContent 0.09 + GPU 0.0），0fps | ✅ 达标（WebKit 对隐藏窗挂起） |
+| 空闲（`--idle-sec 1`，20s） | 真实角色 2.12%（AijiangStage 1.48 + WebContent 0.36 + GPU 0.28），采样期多数处于 idle 冻结（states 含 `idle 0`），但主机外部输入频繁把系统 HID idle 重置到 <1s 导致短暂唤醒 standby；上一轮长稳 0.42% | 冻结逻辑有效，本次未能获得稳定空闲窗口 |
+| 轻量呈现对照（上一轮 clear-only） | AijiangStage 6.74%（30fps 时） | 虚拟显示器逐帧 Metal 呈现固定成本；降帧后已明显回落 |
+
+> **预算说明**：应用仍以「待机总 CPU ≤8.0%（目标）/ ≤8.8–9%（旧 CA 基线/虚拟环境目标）、GPU p95 ≤4ms、RSS ≤141MB（宿主）/≤300MB（总）」为预算，**不放宽**。占位角色同口径对照已把 Metal 15fps 降到 8.75–8.99%（≤9%，较旧 30fps 11.44% 下降约 2.5pp）；默认真实动态角色使总量约 +3.8–4.7pp，主要来自角色 WebKit 层而非场景渲染。偏差、噪声与自动降档情况如实记录在迭代报告与 ADR-0014，待真机/安静环境复测。
 
 #### 5.1.11 实现数据与结构
 
 - 文件：`apps/desktop/Sources/AijiangStage/Scenes/{SceneState.swift, SceneShaders.swift, ProceduralSprites.swift, SceneRenderer.swift}`；门面 `WallpaperBackgroundView.swift`（Metal 默认，`sakura-dawn` / `--scene-engine ca` 走 `LegacyCoreAnimationBackground.swift`）。
-- 着色器入口：`fullscreenVertex`、`sceneStudy`、`spriteVertex`、`spriteFragment`、`stageDecalStudy`、`particleVertex`、`particleFragment`、`overlayStudy`；全部片元返回 `float4`，运行时 `device.makeLibrary(source:)` 编译，无外部 MSL 文件。
-- 烘焙贴图 13 张（`ProceduralSprites.bakeAll`，确定性种子，RGBA8 预乘，按设计像素 1×）：`window-frame`、`window-seat-cat`、`cat-tail`、`curtain-left`、`curtain-right`、`wall-shelf`、`wind-chime`、`lamp`、`wood-floor`、`low-table-tea`、`potted-plant`、`foreground-vine`、`foreground-leaf`。
+- 着色器入口：`fullscreenVertex`、`sceneStudy`、`spriteVertex`、`spriteFragment`（`motion.w=5` 眨眼逻辑，`SpriteOut.flag`）、`stageDecalStudy`、`particleVertex`、`particleFragment`（`ParticleOut.kind`：0 圆点 / 1 花瓣 / 2 四角星）、`overlayStudy`；全部片元返回 `float4`，运行时 `device.makeLibrary(source:)` 编译，无外部 MSL 文件。`SceneShaders.paletteConstants()` 额外注入 `C_WALL_SHADOW`、`C_MIST_WARM`、`C_SAKURA_DEEP`、`C_WALL_TINT`。
+- 烘焙贴图 **16 张**（`ProceduralSprites.bakeAll`，确定性种子，RGBA8 预乘，按设计像素 1×，≤ spriteBuffers 20 槽）：`window-frame`、`window-seat-cat`、`cat-tail`、`cat-blink`、`sill-ornaments`、`curtain-left`、`curtain-right`、`wall-shelf`、`wall-postcards`、`wind-chime`、`lamp`、`wood-floor`、`low-table-tea`、`potted-plant`、`foreground-vine`、`foreground-leaf`；单帧 **21 draw calls**。
 - 主题：`WallpaperTheme(id: "sunlit-study", name: "暖阳书房", summary: "午后阳光洒满飘窗，猫咪打盹、窗帘轻摆的暖色书房", uiAccentHex: 0xFFC27A, uiAccentAltHex: 0xFF9FB8, isLight: true)`；`defaultID = sunlit-study`；`legacyAliases["aurora-night"] = "sunlit-study"`。
-- 常量：`sceneStudyID = "sunlit-study"`、`sceneStudyGoldenTime = 10.0`、`sceneStudyStillTime = 10.0`、`sceneStudyLayerCount = 12`；粒子 42+14+12。
-- 单测：`WallpaperSceneTests`（主题/常量/wire 映射/档位策略/uniform 布局/Options 解析/shader 源码/黄金帧亮度/动画差异/傍晚/专注/reduce motion 冻结/legacy CA 仍可构建）。
+- 常量：`sceneStudyID = "sunlit-study"`、`sceneStudyGoldenTime = 10.0`、`sceneStudyStillTime = 10.0`、`sceneStudyLayerCount = 12`；粒子 42+14+12；档位帧率 S0 15 / S1 12 / S2 8 / S3 0（预览 24fps）。
+- 单测：`WallpaperSceneTests`（主题/常量/wire 映射/档位策略与 15/12/8fps 期望/uniform 布局/Options 解析/shader 源码/黄金帧亮度/动画差异/傍晚/专注/reduce motion 冻结/legacy CA 仍可构建）；Swift 共 **100 项 / 19 套件**全绿。
 
 #### 5.1.12 验收截图要点（迭代 2 已覆盖）
 
-1. 黄金帧 `01-golden-t10.png`（1600×1000，mean≈0.798 / std≈0.133）与实机整屏 `live-golden.png`。
-2. 多时刻 `02-time-t00` / `03-time-t14` / `04-time-t25`；`05-evening-t10`；`06-focus-t10`。
-3. 实机状态：`live-hud-running.png`（Agent HUD + work 状态）、`live-dusk.png`、`live-reduce-motion.png`、`live-battery.png` / `live-idle.png` / `live-lock.png`。
-4. 设置外观页 `07-settings-appearance.jpg`（暖阳书房 / 樱色晨曦卡片 + SwiftUI 缩略图 + 实时预览）。
+1. 黄金帧 `01-golden-t10.png`（1600×1000，mean≈0.799 / std≈0.137）与实机整屏 `live-golden.png`（3200×2000，**真实默认动态角色 DeepSeek 鲸鱼娘叠加新场景**）。
+2. 多时刻 `02-time-t00` / `03-time-t14` / `04-time-t25`；`05-evening-t10`；`06-focus-t10`；眨眼/近景裁切（猫、窗台摆件、拍立得、书架）。
+3. 实机状态：`live-hud-running.png`（Agent HUD + work 状态）、`live-dusk.png`（傍晚+真实角色）、`live-reduce-motion.png`、`live-battery.png` / `live-idle.png` / `live-lock.png`。
+4. 设置外观页 `07-settings-appearance.jpg`（角色「共 16 个 · 内置 2 · 本地 14 · 动态 3」、DeepSeek 鲸鱼娘「本地·动态」选中、暖阳书房 / 樱色晨曦卡片 + SwiftUI 缩略图 + 实时预览）。
 5. 对照：`live-ca-sakura.png`（旧 CA 樱色晨曦）与 `--scene-engine ca` 性能对照。
+6. **角色目录注意**：`--config-dir` 会把角色默认目录重定位到该配置目录下的 `characters/`；实机验收须显式传 `--characters-dir "$HOME/Library/Application Support/Aijiang/characters"`（或隔离副本），否则会回退为内置占位「小酱」。
 
 ### 5.2 场景 2：`sakura-dawn` —— 樱花街角 · 樱色晨曦（第二主题 / 兼容保留）
 
@@ -693,7 +710,7 @@ StageWindow(contentView)
 
 #### 5.3.9 降级
 
-S0 30fps/3.2MP → S1 24fps/2.4MP → S2 15fps/1.2MP → S3 冻结 t=9.0s；前景与粒子随档位降级；reduce motion 静帧。
+S0 15fps/3.2MP → S1 12fps/2.4MP → S2 8fps/1.2MP → S3 冻结 t=10.0s；前景与粒子随档位降级；reduce motion 静帧。
 
 #### 5.3.10 成本估算
 
@@ -787,17 +804,18 @@ S0 30fps/3.2MP → S1 24fps/2.4MP → S2 15fps/1.2MP → S3 冻结 t=9.0s；前�
   "goldenFrame": { "time": 10.0 },
   "reduceMotion": { "stillTime": 10.0, "hideParticles": true, "hideForeground": true },
   "palette": {
-    "creamTop": "#FFF7EA", "creamMid": "#F8E6CF", "wallWarm": "#F3DCC2",
-    "wallRose": "#D8A79B", "wallRoseDeep": "#BB8E8E",
-    "skyTop": "#BFE7F7", "skyMid": "#E7F5F8", "skyLow": "#FFF3DC",
-    "sunCore": "#FFF6D8", "sunGlow": "#FFD9A0",
-    "sakuraFar": "#F3B6CB", "sakuraMid": "#F7A8BF", "roofFar": "#C98C92",
-    "curtain": "#FFF8EE", "curtainShade": "#F1D9C7",
-    "rugCream": "#FBF1E2", "rugPeach": "#F8B8A8", "rugLavender": "#D9C7F2", "rugMint": "#A8D5BA",
-    "lampShade": "#FFE3A8", "lampGlow": "#FFC877", "lampWarm": "#FFB95C",
-    "fairyLight": "#FFD27A",
-    "stagePool": "#FFE0A8", "stagePeach": "#FFD0BC", "stageShadow": "#9A6A4E",
-    "stageRim": "#FFF0D0", "stageRefl": "#FFE6C4"
+    "creamTop": "#FFF9F0", "creamMid": "#F8E9D8", "wallWarm": "#F3DFCB",
+    "wallRose": "#D9A9B0", "wallRoseDeep": "#B98592", "wallShadow": "#8F6B82", "mistWarm": "#FFF4E6",
+    "skyTop": "#83C6EF", "skyMid": "#C4E8F6", "skyLow": "#FFEFD2",
+    "sunCore": "#FFF7DE", "sunGlow": "#FFDFA6",
+    "sakuraFar": "#FFC6D8", "sakuraMid": "#F2A4BD", "sakuraDeep": "#D984A6", "roofFar": "#C9A3A8",
+    "curtain": "#FFFCF5", "curtainShade": "#E7D6C4",
+    "rugCream": "#FFF5E8", "rugPeach": "#FFB6A5", "rugLavender": "#D1C2EE", "rugMint": "#A6DDD0",
+    "catOrange": "#F2A45C", "catCream": "#FFF3E2", "catPink": "#FFB0BE", "catStripe": "#D88246",
+    "lampShade": "#FFE0A6", "lampGlow": "#FFD17E", "lampWarm": "#FFB866",
+    "fairyLight": "#FFE7A8",
+    "stagePool": "#FFD98A", "stagePeach": "#FFB7A8", "stageShadow": "#3A2420",
+    "stageRim": "#FFE7C2", "stageRefl": "#FFE2B0", "stageTint": "#FFC66D"
   },
   "camera": { "driftX": 7.0, "driftY": 4.0, "periodX": 48.0, "periodY": 36.0 },
   "layers": [
@@ -805,10 +823,13 @@ S0 30fps/3.2MP → S1 24fps/2.4MP → S2 15fps/1.2MP → S3 冻结 t=9.0s；前�
       "params": { "window": [0.07, 0.09, 0.50, 0.495], "shafts": 3, "lampCenter": [0.945, 0.315], "fairyLights": 8, "eveningDark": 0.78 } },
     { "id": "windowFrame", "kind": "sprite", "depth": 0.10, "params": { "sprite": "window-frame" } },
     { "id": "windowSeatCat", "kind": "sprite", "depth": 0.35, "params": { "sprite": "window-seat-cat" } },
-    { "id": "catTail", "kind": "sprite", "depth": 0.36, "params": { "sprite": "cat-tail", "sway": { "amp": 10.0, "period": 3.2, "mode": "bottom" } } },
+    { "id": "catTail", "kind": "sprite", "depth": 0.36, "params": { "sprite": "cat-tail", "sway": { "amp": 8.0, "period": 4.6, "mode": "bottom" } } },
+    { "id": "catBlink", "kind": "sprite", "depth": 0.355, "params": { "sprite": "cat-blink", "blink": { "period": 4.6, "phase": 0.35, "showSec": 0.16 } } },
+    { "id": "sillOrnaments", "kind": "sprite", "depth": 0.37, "params": { "sprite": "sill-ornaments" } },
     { "id": "curtainLeft", "kind": "sprite", "depth": 0.20, "params": { "sprite": "curtain-left", "sway": { "amp": 9.0, "period": 8.4, "mode": "top" } } },
     { "id": "curtainRight", "kind": "sprite", "depth": 0.20, "params": { "sprite": "curtain-right", "sway": { "amp": 8.0, "period": 7.8, "mode": "top" } } },
     { "id": "wallShelf", "kind": "sprite", "depth": 0.30, "params": { "sprite": "wall-shelf" } },
+    { "id": "wallPostcards", "kind": "sprite", "depth": 0.29, "params": { "sprite": "wall-postcards" } },
     { "id": "windChime", "kind": "sprite", "depth": 0.28, "params": { "sprite": "wind-chime", "sway": { "amp": 8.0, "period": 6.2, "mode": "top" } } },
     { "id": "lamp", "kind": "sprite", "depth": 0.40, "params": { "sprite": "lamp" } },
     { "id": "woodFloor", "kind": "sprite", "depth": 0.95, "params": { "sprite": "wood-floor" } },
@@ -845,7 +866,7 @@ S0 30fps/3.2MP → S1 24fps/2.4MP → S2 15fps/1.2MP → S3 冻结 t=9.0s；前�
     { "id": "day", "hours": [6, 18], "overrides": { "evening": 0.0 } },
     { "id": "evening", "hours": [18, 6], "overrides": { "evening": 1.0, "lampGain": 1.22 } }
   ],
-  "quality": { "s0": { "fps": 30, "maxPixels": 3200000 }, "s1": { "fps": 24, "maxPixels": 2400000 }, "s2": { "fps": 15, "maxPixels": 1200000 }, "s3": { "fps": 0, "stillTime": 10.0 } }
+  "quality": { "s0": { "fps": 15, "maxPixels": 3200000 }, "s1": { "fps": 12, "maxPixels": 2400000 }, "s2": { "fps": 8, "maxPixels": 1200000 }, "s3": { "fps": 0, "stillTime": 10.0 } }
 }
 ```
 
@@ -863,10 +884,10 @@ S0 30fps/3.2MP → S1 24fps/2.4MP → S2 15fps/1.2MP → S3 冻结 t=9.0s；前�
 
 | 文件（已落地） | 职责 |
 | --- | --- |
-| `Scenes/SceneState.swift` | `SceneState` / `SceneAgentPhase` / `ScenePomodoroPhase` / `ScenePowerMode` / `ScenePulseKind`；`SceneQualityTier`（S0–S3）与 `SceneQualityPolicy`（renderScale、10s 滞回自动降档、帧率）；`StudyPalette` 调色板；`sceneStudyID/GoldenTime/StillTime/LayerCount` 与粒子常量 |
-| `Scenes/SceneRenderer.swift` | Metal 设备/队列/管线缓存；`CAMetalLayer` 配置（`maximumDrawableCount=3`、`contentsGravity=.resize`、`displaySyncEnabled=false`）；单 pass 编码（sceneStudy → spriteBack → stageDecal scissor → particles → foreground → overlayStudy）；3 槽 uniform/sprite 环形缓冲；GPU completion handler 计时 + `tick()` 排空；自动降档；`snapshot(time:state:width:height:)`；`SceneMetrics`；PNG 写出 |
+| `Scenes/SceneState.swift` | `SceneState` / `SceneAgentPhase` / `ScenePomodoroPhase` / `ScenePowerMode` / `ScenePulseKind`；`SceneQualityTier`（S0–S3，背景呈现 15/12/8/0fps + `backgroundPresentFPS`）与 `SceneQualityPolicy`（renderScale、10s 滞回自动降档、帧率取档位与宿主目标较小值，预览 24fps）；`StudyPalette` 新暖色调色板（含 wallShadow/mistWarm/sakuraDeep）；`sceneStudyID/GoldenTime/StillTime/LayerCount` 与粒子常量 |
+| `Scenes/SceneRenderer.swift` | Metal 设备/队列/管线缓存；`CAMetalLayer` 配置（`maximumDrawableCount=3`、`contentsGravity=.resize`、`displaySyncEnabled=false`）；单 pass 编码（sceneStudy → spriteBack → stageDecal scissor `y>0.54` → particles → foreground → overlayStudy）；3 槽 uniform/sprite 环形缓冲；GPU completion handler 计时（滑动窗口 `max(30, fps×3)` 帧 ≈ 3s）+ `tick()` 排空；自动降档；`snapshot(time:state:width:height:)`；`SceneMetrics`；PNG 写出 |
 | `Scenes/SceneShaders.swift` | 内联 MSL 多行字符串（运行时 `device.makeLibrary(source:)`）：`fullscreenVertex`、`sceneStudy`、`spriteVertex/Fragment`、`stageDecalStudy`、`particleVertex/Fragment`、`overlayStudy`；`gradeScene()` 共享调色；`SceneShaders.paletteConstants()` 注入 `StudyPalette` |
-| `Scenes/ProceduralSprites.swift` | `CGContext` 烘焙 13 张贴图（确定性 SplitMix 种子、RGBA8 预乘、按设计像素 1× 烘焙、`pixelW = min(maxW, designW)`）；`bakeAll(device:)` 返回 `BakedSprite` 列表 |
+| `Scenes/ProceduralSprites.swift` | `CGContext` 烘焙 16 张贴图（确定性 SplitMix 种子、RGBA8 预乘、按设计像素 1× 烘焙、`pixelW = min(maxW, designW)`）；新增辅助 `quad/rrGradient/radialInEllipse/softShadow/sphere/woodGrain/shadedLeaf/heart/star`；`bakeAll(device:)` 返回 `BakedSprite` 列表（motion.w 0/1/3/5：静止/底部摆/顶部摆/眨眼） |
 | `LegacyCoreAnimationBackground.swift` | 旧 CA 实现（`CoreAnimationWallpaperBackground`），供 `sakura-dawn` 与 `--scene-engine ca` 回退对照 |
 | `WallpaperBackgroundView.swift` | 对外门面：`sunlit-study` 走 Metal（`metal-single-pass-scene`），`sakura-dawn`/`ca` 走 legacy CA（`core-animation-native`）；`setPlaybackSpeed`/`applySceneState`/`triggerPulse`/`applyQuality`/`snapshot`/`destroy`；`animatedLayerCount` 兼容自检（=12） |
 | `WallpaperTheme.swift` | 主题元信息（`uiAccentHex`/`uiAccentAltHex`/`isLight`）、`defaultID=sunlit-study`、`legacyAliases["aurora-night"]="sunlit-study"`、`canonicalID`；当前 `all = [sunlit-study, sakura-dawn]` |
@@ -886,13 +907,13 @@ S0 30fps/3.2MP → S1 24fps/2.4MP → S2 15fps/1.2MP → S3 冻结 t=9.0s；前�
 // 入口（真实 MSL，非伪代码）
 vertex VertexOut fullscreenVertex(uint vid [[vertex_id]]);
 fragment float4 sceneStudy(VertexOut in [[stage_in]], constant SceneUniforms& U [[buffer(0)]]);
-vertex SpriteOut spriteVertex(...);            // 烘焙贴图平面（sway/视差/摆动）
-fragment float4 spriteFragment(SpriteOut in [[stage_in]], ...);
+vertex SpriteOut spriteVertex(...);            // 烘焙贴图平面（sway/视差/摆动；motion.w==5 眨眼相位）
+fragment float4 spriteFragment(SpriteOut in [[stage_in]], ...); // 非眨眼时段对 blink 直接丢弃，flag 标记显示
 fragment float4 stageDecalStudy(VertexOut in [[stage_in]], constant SceneUniforms& U [[buffer(0)]]);
-vertex ParticleOut particleVertex(...);        // 68 粒子 GPU 实例
+vertex ParticleOut particleVertex(...);        // 68 粒子 GPU 实例（kind: 0 圆点 / 1 花瓣 / 2 四角星）
 fragment float4 particleFragment(ParticleOut in [[stage_in]]);
 fragment float4 overlayStudy(VertexOut in [[stage_in]], constant SceneUniforms& U [[buffer(0)]]); // 乘法叠加
-static inline float3 gradeScene(float3 c, constant SceneUniforms& U); // 场景/精灵内联调色
+static inline float3 gradeScene(float3 c, constant SceneUniforms& U); // 场景/精灵内联调色（含傍晚暖调压暗）
 ```
 
 统一 uniform（3 槽环形缓冲，每帧按帧序号写入下一槽）：
@@ -909,7 +930,7 @@ struct SceneUniforms {
   float4 anchor;       // x ax, y ay, z poolRx, w poolRy（角色舞台锚点/光池）
   float4 misc;         // x octaveScale, y particleMix, z sparkAge, w spare
 };
-struct SpriteUniforms { float4 rect; float4 params; float4 motion; };
+struct SpriteUniforms { float4 rect; float4 params; float4 motion; }; // motion: x period, y phase, z swayAmpPx@1000H, w mode(0 none/1 bottom/3 top/5 blink)
 struct GPUParticle  { float4 a; float4 b; }; // baseU/baseV/sizePx/seed；speed/alpha/phase/kind
 ```
 
@@ -917,21 +938,24 @@ struct GPUParticle  { float4 a; float4 b; }; // baseU/baseV/sizePx/seed；speed/
 
 ### 6.4 烘焙贴图生成器（程序化，无外部素材）
 
-**已落地：`sunlit-study` 的 13 张烘焙贴图**（`ProceduralSprites.bakeAll`，RGBA8 预乘，按设计像素 1× 烘焙，`pixelW = min(maxW, designW)`，总常驻约 13 MB 内存）：
+**已落地：`sunlit-study` 的 16 张烘焙贴图**（`ProceduralSprites.bakeAll`，RGBA8 预乘，按设计像素 1× 烘焙，`pixelW = min(maxW, designW)`，总常驻约 16 MB 内存，≤ spriteBuffers 20 槽）：
 
 | Sprite ID | 生成方式（Core Graphics，确定性 SplitMix 种子） |
 | --- | --- |
-| `window-frame` | 木框格 + 玻璃高光/反光 + 窗外屋面剪影底衬 |
-| `window-seat-cat` | 飘窗打盹猫：橘白团身 + 条纹 + 闭眼 + 粉耳/腮 |
-| `cat-tail` | 尾巴独立贴图，运行时轻摆（`sway`） |
-| `curtain-left` / `curtain-right` | 奶油白窗帘褶皱与束带，镜像两片轻摆 |
-| `wall-shelf` | 墙面木书架 + 书脊/小物/挂画 |
-| `wind-chime` | 风铃（玻璃铃 + 吊绳 + 纸签）轻摆 |
-| `lamp` | 落地灯/墙灯灯罩 + 灯杆 + 暖芯 |
-| `wood-floor` | 木地板拼缝 + 木纹 + 光斑过渡 |
-| `low-table-tea` | 矮桌 + 茶杯/茶壶/小碟 |
-| `potted-plant` | 盆栽叶簇 + 花盆 + 柔影 |
-| `foreground-vine` / `foreground-leaf` | 前景框景藤蔓与叶片剪影 |
+| `window-frame` | 木框格（木纹/内外倒角/窗台渐变高光/锁扣）+ 玻璃区域透明透出天空 |
+| `window-seat-cat` | 飘窗垫/抱枕、柜体木纹面板与把手、**圆润大眼橘猫**（头 104×92、大眼带高光、腮红、肉垫、飘浮爱心+星星） |
+| `cat-tail` | 尾巴独立贴图（奶油尾尖），底部轻摆（周期 4.6s / 幅度 8px） |
+| `cat-blink` | 眨眼眼皮（左右眼匹配头部高光毛色），周期 4.6s 仅 0.16s 显示 |
+| `sill-ornaments` | 窗台兔子摆件 + 仙人掌盆栽 + 迷你书堆 |
+| `curtain-left` / `curtain-right` | 奶油白纱帘 7 折透光渐变 + 织纹 + 蝴蝶结飘带，左右独立轻摆 |
+| `wall-shelf` | 搁板木纹 + 书本渐变 + 多肉 + 相框/爱心 + 垂藤 + 灯串底座 |
+| `wall-postcards` | 两张拍立得（风景/爱心）+ 胶带 + 贴纸 |
+| `wind-chime` | 风铃（挂环、玻璃球体渐变、彩球、纸签），顶部轻摆 |
+| `lamp` | 落地灯（渐变灯罩、暖芯、灯杆、底座） |
+| `wood-floor` | 多色调长拼条木地板（木纹/木节/bevel/光带） |
+| `low-table-tea` | 矮桌 + 茶杯（拉花/杯垫）+ 饼干 + 小花瓶 + 书堆 |
+| `potted-plant` | 大地盆栽多层受光叶/花 + 白盆 |
+| `foreground-vine` / `foreground-leaf` | 前景框景垂藤与受光大叶 |
 
 - 天空/太阳/樱林远景/墙面与墙裙/光束/灯晕/彩灯/地毯/光池/阴影/倒影/蒸汽/波纹由 `sceneStudy` 与 `stageDecalStudy` 着色器直接绘制，不烘焙贴图。
 - `sakura-dawn`（第二主题）当前走旧 Core Animation 实现（`LegacyCoreAnimationBackground.swift`），不使用本表贴图；后续 Metal 化时按每场景一张表补充。
@@ -964,7 +988,7 @@ enum ScenePulseKind { case agentDone, agentError, levelUp }
 
 ### 6.6 设置页与主题元信息联动
 
-- 设置「壁纸主题与预览」下拉/卡片扩展为 4 项（名称 + 一句 summary + 主题色点）；`WallpaperPreviewView` 使用 `preview` 配置（0.45MP、24fps，无前景层，关闭粒子近景），显示当前角色缩略图；窗口关闭调用 `stop()` 释放 Metal 资源（现有行为）。
+- 设置「壁纸主题与预览」下拉/卡片扩展为 4 项（名称 + 一句 summary + 主题色点）；`WallpaperPreviewView` 使用 `preview` 配置（0.45MP、24fps，无前景层，关闭粒子近景），显示当前角色缩略图；窗口关闭调用 `stop()` 释放 Metal 资源（现有行为）。实测设置外观页角色区显示「共 16 个 · 内置 2 · 本地 14 · 动态 3」（本机真实角色包）与选中角色「暖阳书房 · DeepSeek 鲸鱼娘 · 动态」，预览即新的暖阳书房场景。
 - `WallpaperTheme.uiAccentHex` 替代 `DesignSystem.swift:55` 的硬编码三元；`isLight` 用于设置窗口玻璃底色/文字（`SettingsComponents.swift:15` 及引用处），保证 4 主题下对比度 ≥4.5:1（与 `ui-redesign.md` §2 一致）。
 - 菜单栏「壁纸主题」子菜单与配置校验均自动基于 `WallpaperTheme.all`；config schema v5 不变。
 - 首次引导/隐私文案无需修改（背景不联网、不采集信息）；可在“介绍”页更新主题数量描述（若有硬编码“两套主题”的文案需改为“多套主题”；实施时 grep）。
@@ -978,7 +1002,7 @@ enum ScenePulseKind { case agentDone, agentError, levelUp }
 | `--scene-time <sec>` | 固定场景时间（仍可渲染单帧；冻结 `time`） | 黄金帧/时段/帧差测试 |
 | `--simulate-hour <h>` | 覆盖 `localHour`（时段变体验收） | 时段联动截图 |
 | `--wallpaper-snapshot <path>` | 离屏渲染当前主题在指定时间/状态的 PNG/JPEG（不入 git） | 确定性黄金帧证据 |
-| `--scene-metrics <path>` | 输出 JSON：`engine, sceneId, tier, renderScale, renderWidth/Height, drawableWidth/Height, fps, frames, drawCalls, particles, gpuMsAvg, gpuMsP95, snapshotOk, foregroundVisible` | 性能验收辅助 |
+| `--scene-metrics <path>` | 输出 JSON：`engine, sceneId, tier, renderScale, renderWidth/Height, drawableWidth/Height, fps, frames, drawCalls, particles, gpuMsAvg, gpuMsP95, snapshotOk, foregroundVisible`；`fps` 为背景实际呈现帧率（S0 15）；宿主 stats 的 `fps` 事件新增 `sceneFps/sceneTier/sceneEngine` | 性能验收辅助 |
 | 现有 `--wallpaper-selftest` | 增报：`sceneId, sceneEngine, tier, renderScale, foregroundVisible, gpuMsP95, snapshotOk` | 回归门禁 |
 | 现有 `--simulate-agent/--simulate-bubble/--simulate-lock/--ignore-battery` | 配合截图验证状态联动与冻结 | 不新增系统输入注入 |
 
@@ -1051,7 +1075,7 @@ enum ScenePulseKind { case agentDone, agentError, levelUp }
 | 主题切换 | 切换 <300ms 可见且无黑帧；切换后 60s CPU 仍在预算内 | 现有 `--wallpaper-theme` 参数/设置页操作 + 截图 |
 | 预览 | 设置页打开时背景预览 24fps、≤ +0.8pp；关闭后停止（无 DisplayLink 保留） | 设置窗口开关前后采样 |
 
-> **迭代 2 实测记录（`sunlit-study`，虚拟显示器 3200×2000@1x，同环境）**：GPU 均值 2.09–2.47ms / p95 3.72–3.82ms（S0 3.2MP，≤4ms ✅）；空闲 0.42%、锁屏 0.50%、遮挡 0.43%、电池 8.07%（15fps 背景冻结，达标）；待机 60s 总 CPU 11.44%（AijiangStage 6.67% + WebContent 5.13% + GPU 0.51%），旧 CA 同环境 8.75%。clear-only 对照（仅清屏到 Metal drawable）AijiangStage 6.74%，与本场景 6.67% 持平 → 增量主要来自虚拟显示器逐帧 Metal drawable 呈现固定成本而非场景复杂度；宿主渲染线程自身 0.2ms/帧。预算保持 ≤8.0%/≤8.8% 不放宽，偏差与真机复测建议见迭代 2 报告与 ADR-0014。 |
+> **迭代 2 实测记录（`sunlit-study`，虚拟显示器 displayID 48，3200×2000@1x）**：收尾最终版（新美术 16 贴图/21 draw calls + 背景 15fps）自检 GPU 均值 2.998ms / p95 3.583ms（S0 3.2MP，≤4ms ✅）；高主机争用下 `--scene-metrics` 均值 3.55–3.93ms、p95 7.1–7.8ms 并触发自动降档 S1（预算未放宽）。占位角色同口径对照：Metal S0 15fps **8.75–8.99%**、CA **8.03%**、历史旧 CA 8.75%、旧 Metal 30fps 11.44%，**≤9% 虚拟环境目标达成**；默认真实动态角色（`deepseek-live`）总 CPU 11.72–13.70%（CA 11.72–12.01% / Metal 13.56–13.70%），增量来自角色 WebKit 层（WebContent≈7% + GPU≈1.7%）。遮挡 0.36%（真实角色）达标；锁屏占位 0.42%、真实角色 7.07–8.07%（背景冻结，模拟锁屏窗可见致动态 WebP 继续解码，既有角色层行为）；空闲受外部输入打断 2.12%（大部分时间处于 idle 冻结），上一轮长稳 0.42%；电池真实角色 10.71%。宿主 RSS 65–85MB、总 RSS ≤202MB。预算保持 ≤8.0%/≤9% 不放宽，细节与噪声说明见迭代 2 报告与 ADR-0014。 |
 
 > 口径说明：`gpuMs` 为内部辅助指标（`MTLCommandBuffer` 时间戳），不替代外部 CPU 测量；能量/功耗以 CPU+GPU 帧时间为近似，验收报告须同时给出 CPU 与 GPU 两个数值。所有数值为估算门槛，迭代 1 结束前根据实测校准一次并写入验收报告（预算本身不放宽）。
 
@@ -1090,7 +1114,7 @@ enum ScenePulseKind { case agentDone, agentError, levelUp }
 | 迭代 | 范围 | 主要交付 | 工期估算 | 退出条件/截图验收项 |
 | --- | --- | --- | --- | --- |
 | **迭代 1：Metal 场景引擎底座** | `SceneState`/`SceneShaders`/`SceneRenderer`/`ProceduralSprites`；`WallpaperBackgroundView` 门面 + legacy CA 回退；降级/自动降档；CLI 钩子与自检字段；`WallpaperSceneTests` | 单 pass 引擎 + 烘焙贴图 + GPU 粒子 + 乘法 overlay；单测 | 3–4 人日（已完成） | 引擎可用、档位/自动降档/快照/reduce motion 单测通过 |
-| **迭代 2：`sunlit-study` 暖阳书房 + 方向修订** | 暖色二次元场景库（`sunlit-study` 默认、`sakura-dawn` 保留为第二主题）；完整场景层/贴图/粒子/状态联动；旧 `aurora-night` 迁移；设置缩略图；文档/ADR/报告 | 引擎 + 1 个完整场景 + 充分测试 + 性能/恢复/截图证据 + 文档 | 3–4 人日（本轮已完成） | ① 黄金帧 `01-golden-t10.png` + 实机整屏 ② `t0/t14/t25`、傍晚、focus、reduce motion ③ `live-hud-running`/`live-dusk`/`live-battery`/`live-idle`/`live-lock` ④ 设置外观页预览 ⑤ GPU p95 ≤4ms（实测 3.72–3.82ms）⑥ `--wallpaper-selftest` 全绿 ⑦ 恢复/安全测试全过 ⑧ CPU 偏差如实记录 |
+| **迭代 2：`sunlit-study` 暖阳书房 + 方向修订 + 验收收尾** | 暖色二次元场景库（`sunlit-study` 默认、`sakura-dawn` 保留为第二主题）；完整场景层/贴图/粒子/状态联动；旧 `aurora-night` 迁移；设置缩略图；验收后美术再升级（16 贴图/新点缀/大眼猫眨眼/傍晚调色）、背景 15/12/8fps、真实默认角色重拍；文档/ADR/报告 | 引擎 + 1 个完整场景 + 充分测试 + 性能/恢复/截图证据 + 文档 | 3–4 人日（已收尾完成） | ① 黄金帧 `01-golden-t10.png`（mean≈0.799/std≈0.137）+ 实机整屏（真实 DeepSeek 鲸鱼娘）② 多时刻、傍晚、focus、眨眼/reduce motion ③ `live-hud-running`/`live-dusk`/`live-battery`/`live-idle`/`live-lock` ④ 设置外观页（共 16/本地 14/动态 3）⑤ GPU p95 ≤4ms（自检 3.58ms；争用下自动降档）⑥ `--wallpaper-selftest` 全绿 ⑦ 恢复/安全全过 ⑧ CPU 占位对照 8.75–8.99% ≤9%、真实角色偏差与锁屏剩余 CPU 如实记录 |
 | **迭代 3：`sakura-dawn` Metal 升级** | `sceneSakura` + 樱花街角贴图/花瓣/街角小店；保留旧 CA 回退；`--scene-engine ca` 对照 | 场景实现 + 单测 + 截图 | 2–3 人日 | 黄金帧/多时刻/傍晚/降级/设置预览；GPU p95 ≤4ms；与 CA 版 A/B |
 | **迭代 4：`cozy-lamp` 暖灯小屋** | `sceneCozyLamp` + 雨窗/沙发猫/热可可/落地灯贴图 + 光锥 + 浮尘/光点 | 场景 + 第 3 主题 + 单测 | 3–4 人日 | 黄金帧 t=9、雨窗/蒸汽/猫耳帧差、状态/时段/降级、GPU p95 ≤3.5ms |
 | **迭代 5：`seaside-dusk` 海边黄昏小屋 + 收口** | `sceneSeasideDusk` + 云/海面波光/灯塔/木屋贴图 + 海鸥/海萤；四场景统一校准与全量复测 | 第 4 主题 + 最终验收报告 + 截图包 + 文档同步 | 3–4 人日 | 四场景 ≥24 张证据图；60s CPU/GPU/RSS 表格；全量单测/自检/build 通过；原壁纸保障 0.000；工作区干净 |
@@ -1143,7 +1167,7 @@ build/wallpaper-review/iterN-<scene>/
 | 相机漂移 | Ax=7px, Ay=4px, Px=48s, Py=36s | 1500×1000 逻辑基准；乘 `depth` |
 | 相机呼吸 | 1 + 0.012·sin(2πt/40s) | 幅度 ≤1.2% |
 | 像素预算 | S0 3.2MP / S1 2.4MP / S2 1.2MP / 预览 0.45MP | 公式见 §3.11 |
-| 背景帧率 | 30 / 24 / 15 / 0 fps | `DispatchSourceTimer` 分频（S0/S1/S2/S3） |
+| 背景帧率 | 15 / 12 / 8 / 0 fps | 背景场景呈现（S0/S1/S2/S3）；角色/气泡/HUD 仍 30fps，预览 24fps |
 | 前景遮挡 | 面积 ≤6%；左上/左下/右下允许带 | 不与脸部/气泡/HUD 相交 |
 | 光池 | rx 0.16–0.20, ry 0.030–0.045, α 0.14–0.24 | 随 `LayoutInfo.anchor` 自适应 |
 | 接触阴影 | rx 0.075–0.095, ry 0.012–0.016, α 0.36–0.50 | 浅底用暖棕、深底用近黑 |

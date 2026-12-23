@@ -1195,6 +1195,9 @@ final class StageController: NSObject, NSApplicationDelegate, NSMenuDelegate {
       "occluded": !stage.occlusionVisible,
       "windows": stages.count,
       "renderer": stage.rendererKind,
+      "sceneFps": stage.backgroundSceneMetrics.fps,
+      "sceneTier": stage.backgroundSceneMetrics.tier,
+      "sceneEngine": stage.backgroundEngine,
     ])
   }
 

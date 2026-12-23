@@ -677,10 +677,10 @@ final class SceneRenderer {
       draws += 1
     }
     // 3) stage decals (rug / pool / shadow / rim / reflection / steam / ripple)
-    // shader returns clear for uv.y < 0.60; scissor to the bottom 40% so blended
+    // shader returns clear for uv.y < 0.54; scissor to the bottom 46% so blended
     // fullscreen fragments are not shaded over the upper wall/window area.
     enc.setRenderPipelineState(pipelineDecal)
-    let decalY = max(0, Int((0.60 * Double(resolution.y)).rounded(.down)) - 1)
+    let decalY = max(0, Int((0.54 * Double(resolution.y)).rounded(.down)) - 1)
     enc.setScissorRect(MTLScissorRect(x: 0, y: decalY, width: Int(resolution.x), height: max(1, Int(resolution.y) - decalY)))
     enc.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 3)
     enc.setScissorRect(MTLScissorRect(x: 0, y: 0, width: Int(resolution.x), height: Int(resolution.y)))
@@ -733,9 +733,11 @@ final class SceneRenderer {
     pendingGpuMs.removeAll(keepingCapacity: true)
     lock.unlock()
     guard !pending.isEmpty else { return }
+    // 3s 滑动窗口（按当前档位呈现帧率换算样本数；15fps → 45 帧）
+    let windowCount = max(30, effectiveFPS() * 3)
     for gpuMs in pending {
       gpuSamples.append(gpuMs)
-      if gpuSamples.count > 90 { gpuSamples.removeFirst(gpuSamples.count - 90) }
+      if gpuSamples.count > windowCount { gpuSamples.removeFirst(gpuSamples.count - windowCount) }
     }
     let avg: Double
     let p95: Double
