@@ -30,6 +30,7 @@ final class OnboardingViewModel: ObservableObject {
   var theme: WallpaperTheme { WallpaperTheme.find(themeID) }
   var activePack: CharacterPackInfo? { packs.first(where: { $0.id == activePackID }) }
   var localPackCount: Int { packs.filter { $0.source == "local" }.count }
+  var dynamicPackCount: Int { packs.filter { $0.isDynamic }.count }
   var showEmptyLocalState: Bool { localPackCount == 0 }
   var activePackShortName: String {
     if let p = activePack { return CharacterPresentation.shortName(packID: p.id, name: p.name) }
@@ -58,7 +59,7 @@ final class OnboardingViewModel: ObservableObject {
 
   func syncState() {
     guard let c = controller else { return }
-    packs = c.packs
+    packs = CharacterPackCatalog.sortedForDisplay(c.packs)
     activePackID = c.activePack?.id ?? ""
     themeID = c.settingsThemeID()
     accentColor = WallpaperTheme.find(themeID).accentColor
@@ -134,7 +135,7 @@ final class OnboardingViewModel: ObservableObject {
   func selectCharacter(_ id: String) {
     guard let c = controller, let pack = packs.first(where: { $0.id == id }) else { return }
     guard pack.id != c.activePack?.id else { return }
-    c.updateUserConfig { $0.characterPack = pack.id }
+    c.updateUserConfig { $0.characterPack = pack.id; $0.characterPackExplicit = true }
     syncState()
   }
 
@@ -296,6 +297,7 @@ final class OnboardingWindowController: NSObject, NSWindowDelegate {
       "themeOK": themeOK,
       "charOK": charOK,
       "localCount": vm.localPackCount,
+      "dynamicCount": vm.dynamicPackCount,
       "emptyState": vm.showEmptyLocalState,
     ])
     // 完成 → 写 ui-state.json

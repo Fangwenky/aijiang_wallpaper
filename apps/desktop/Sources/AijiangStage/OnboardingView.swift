@@ -183,7 +183,7 @@ struct OnboardingView: View {
                        primaryTitle: "打开角色文件夹", primaryAction: { vm.openCharactersFolder() },
                        secondaryTitle: vm.rescanning ? "扫描中…" : "重新扫描", secondaryAction: { vm.rescanCharacters() })
       } else {
-        Text("已找到 \(vm.packs.count) 个角色（本地 \(vm.localPackCount) 个）· 点卡片即可切换")
+        Text("已找到 \(vm.packs.count) 个角色（本地 \(vm.localPackCount) 个\(vm.dynamicPackCount > 0 ? " · 动态 \(vm.dynamicPackCount) 个" : "")）· 已优先展示本地 AI 娘，点卡片即可切换")
           .font(.ds(11.5)).foregroundColor(DS.textTertiary)
       }
     }

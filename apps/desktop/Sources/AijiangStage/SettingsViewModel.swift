@@ -168,6 +168,8 @@ final class SettingsViewModel: ObservableObject {
   var activePack: CharacterPackInfo? { packs.first(where: { $0.id == activePackID }) }
   var localPackCount: Int { packs.filter { $0.source == "local" }.count }
   var builtinPackCount: Int { packs.filter { $0.source == "builtin" }.count }
+  var dynamicPackCount: Int { packs.filter { $0.isDynamic }.count }
+  var localDynamicPackCount: Int { packs.filter { $0.source == "local" && $0.isDynamic }.count }
   var hasLocalPacks: Bool { localPackCount > 0 }
   var showEmptyLocalState: Bool { !hasLocalPacks }
   var activePackShortName: String {
@@ -248,7 +250,7 @@ final class SettingsViewModel: ObservableObject {
 
   func refresh() {
     guard let c = controller else { return }
-    packs = c.packs
+    packs = CharacterPackCatalog.sortedForDisplay(c.packs)
     activePackID = c.activePack?.id ?? ""
     let t = WallpaperTheme.find(c.settingsThemeID())
     themeID = t.id
@@ -684,7 +686,7 @@ final class SettingsViewModel: ObservableObject {
     guard let c = controller, let pack = packs.first(where: { $0.id == id }) else { return }
     guard pack.id != c.activePack?.id else { return }
     switchingPackID = pack.id
-    c.updateUserConfig { $0.characterPack = pack.id }
+    c.updateUserConfig { $0.characterPack = pack.id; $0.characterPackExplicit = true }
     refresh()
     switchingPackID = nil
     syncPreviewIfNeeded(force: false)

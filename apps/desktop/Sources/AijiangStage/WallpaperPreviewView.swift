@@ -75,11 +75,20 @@ final class WallpaperPreviewView: NSView {
   }
 
   static func loadLayerImages(pack: CharacterPackInfo?, packDir: URL?, cacheDir: URL? = nil) -> [NSImage] {
-    guard let pack = pack, let packDir = packDir,
-          let layers = pack.manifest["layers"] as? [[String: Any]] else { return [] }
+    guard let pack = pack, let packDir = packDir else { return [] }
+    // 动态角色使用 dynamic.thumb 作为静态预览（避免把默认隐藏的闭眼/张嘴层叠上去）
+    if let dyn = pack.manifest["dynamic"] as? [String: Any],
+       let thumbRel = dyn["thumb"] as? String,
+       !thumbRel.contains(".."), !thumbRel.hasPrefix("/"),
+       let url = PackResources.resolve(rel: thumbRel, packDir: packDir, cacheDir: cacheDir),
+       let img = loadThumbnail(url, maxEdge: 512) {
+      return [img]
+    }
+    guard let layers = pack.manifest["layers"] as? [[String: Any]] else { return [] }
     let sorted = layers.sorted { (($0["z"] as? NSNumber)?.doubleValue ?? 0) < (($1["z"] as? NSNumber)?.doubleValue ?? 0) }
     var images: [NSImage] = []
     for layer in sorted {
+      if let op = layer["opacity"] as? NSNumber, op.doubleValue <= 0.01 { continue }
       let rel: String?
       if let variants = layer["variants"] as? [String: Any] {
         let dv = (layer["defaultVariant"] as? String) ?? variants.keys.sorted().first ?? "open"

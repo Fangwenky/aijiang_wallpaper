@@ -65,6 +65,30 @@ body {
   pointer-events: none;
 }
 
+/* v2 动态角色包（ADR-0013）：表情/眨眼切换只改 opacity（GPU 合成，短过渡柔和） */
+.character-root.dynamic .layer {
+  transition: opacity 90ms linear;
+}
+
+.character-root.has-clip .layer {
+  visibility: hidden;
+}
+
+.character-root .clip {
+  position: absolute;
+  display: none;
+  pointer-events: none;
+  -webkit-user-drag: none;
+}
+
+.character-root .clip-image {
+  object-fit: fill;
+}
+
+.character-root .clip-sheet {
+  background-repeat: no-repeat;
+}
+
 /* ===== 点击反馈：爱心 20px 主题 accent 色 / 700ms 上浮 48px 淡出 ===== */
 .click-heart {
   position: fixed;

@@ -8,6 +8,7 @@ import { LLM_RENDERER_TIMEOUT_MS, LLMRouter, isLLMTrigger, llmBubbleDurationMs, 
 import { BubbleView } from './bubble/ui';
 import { BlinkController, computePose } from './character/motion';
 import { loadImages, validateCharacterPack, type ImageMap } from './character/pack';
+import { resolveStateVisual, resolveVisualState } from './character/expression';
 import { computeLayout } from './layout';
 import { createRenderer, resolveBackend } from './renderers';
 import { applyThemeAccent } from './visual/theme';
@@ -53,7 +54,8 @@ async function boot(): Promise<void> {
   const manifest = await loadManifest(cfg);
   const pack = validateCharacterPack(manifest);
   const images = await loadImages(pack, cfg.packBase);
-  const kind = resolveBackend(cfg.renderer);
+  // v2 动态角色包（表情 / 弹簧物理 / 动态片段）仅由 CSS 合成后端承载；v1 角色包仍按用户配置选择后端
+  const kind = pack.dynamic ? 'css' : resolveBackend(cfg.renderer);
   const layout = computeLayout(window.innerWidth, window.innerHeight, pack.canvas, pack.anchor, cfg.layout);
   const renderer = createRenderer(kind, pack, cfg, images, cfg.packBase, layout);
   await renderer.mount(host);
@@ -241,10 +243,33 @@ async function boot(): Promise<void> {
   function renderFrame(now: number): void {
     let blinkClosed = false;
     if (targetFps > 2) blinkClosed = blink.tick(now);
-    if (agentEyeClosed(agentState)) blinkClosed = true;
-    if (activityEyeClosed(activityId)) blinkClosed = true;
+    if (!pack.dynamic) {
+      // v1：沿用既有 Agent/活动闭眼（思考/打盹）；v2 由状态表情与片段自行表达
+      if (agentEyeClosed(agentState)) blinkClosed = true;
+      if (activityEyeClosed(activityId)) blinkClosed = true;
+    }
     const pose: Pose = computePose(now, clickStart, pack.motions.click, pack.motions);
-    const frame: FrameState = { pose, blinkClosed, nowMs: now };
+    let expression: string | undefined;
+    let clip: string | undefined;
+    if (pack.dynamic) {
+      const clickVisual = clickStart >= 0 && now - clickStart < Math.max(900, pack.motions.click.durationMs);
+      const visualState = resolveVisualState({
+        clickActive: clickVisual,
+        agentState,
+        activityId,
+        pomodoroPhase: state.pomodoroPhase,
+      });
+      const resolved = resolveStateVisual(pack, visualState, blinkClosed);
+      expression = resolved.expression;
+      clip = resolved.clip;
+    }
+    const frame: FrameState = {
+      pose,
+      blinkClosed,
+      nowMs: now,
+      ...(expression !== undefined ? { expression } : {}),
+      ...(clip !== undefined ? { clip } : {}),
+    };
     try {
       rt.renderer.render(frame);
     } catch (e) {

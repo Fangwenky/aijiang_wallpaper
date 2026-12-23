@@ -693,3 +693,18 @@ aijiang_wallpaper/
 - 仓库整理：移除 `.worktrees/` 6 个已合并工作树、删除 7 个本地分支、`git worktree prune`；仅剩主目录与 `main` 分支，工作区干净，push 后 `HEAD == origin/main`。
 - 待用户拍板：① 公开仓库 `docs/research/evidence/v01-iter5-*.jpg` 中 8 张第三方角色形象图是否移除并清理历史（本轮只报告未删）；② 待机 CPU 处置（安静环境复测 / 可选省电档 / 渲染循环优化）；③ 隐私页文案「不保存密钥/不联网」与 LLM Keychain 能力不一致的修正；④ 默认角色形象与本地角色包推荐方式；⑤ 内置视频演示包高功耗处置。
 - ADR 索引（0001–0012，全部 Accepted，详见 [docs/adr/README.md](adr/README.md)）：[0001 窗口策略](adr/0001-macos-window-strategy.md)、[0002 外壳选型](adr/0002-shell-electron-vs-native-wkwebview.md)、[0003 渲染后端与路径](adr/0003-renderer-backend-and-render-path.md)、[0004 气泡·好感度·透明视频](adr/0004-bubble-affection-video.md)、[0005 Agent 连接器与设置](adr/0005-agent-connector-settings.md)、[0006 自绘壁纸默认形态](adr/0006-self-drawn-wallpaper-default.md)、[0007 本地角色包](adr/0007-local-character-packs.md)、[0008 设置夜航玻璃](adr/0008-settings-swiftui-night-glass.md)、[0009 壁纸视觉夜航玻璃](adr/0009-wallpaper-visual-night-glass.md)、[0010 日程与活动](adr/0010-schedule-activities.md)、[0011 Codex notify 与 MCP Server](adr/0011-codex-notify-mcp-server.md)、[0012 可选 LLM 对话增强](adr/0012-llm-chat-enhancement.md)。
+
+---
+
+## 11. v0.3 迭代 1 完成（2026-12-23）：动态角色引擎 + 本地 AI 娘默认展示
+
+- 目标来源：早上验收反馈——静态占位观感差、要开源可控动态形象（Live2D 等）、要默认展示 AI 娘（不再保留原创占位）。
+- 交付：
+  - 协议 **formatVersion 2**（v1 兼容）：图层 `opacity/pivot/spring`、`dynamic.expressions`（≤32）、`dynamic.clips`（image 动态 WebP / sheet 精灵表 ≤24）、`dynamic.states`（14 状态）、`thumb`、`priority`、`blinkExpression/defaultExpression`；TS 与 Swift 双端校验。
+  - 运行时：状态解析（click > agent > activity > pomodoro > idle）、表情/眨眼/睡眠闭眼、弹簧物理（发丝/头花）、点击反应、动态片段切换（隐藏静态层）；无新增进程/WebGL/网络。
+  - 默认选择：存在本地包时忽略未显式选择的内置占位，自动选本地动态包（priority 降序）→ 本地其它 → 内置占位；不写回 config；`characterPackExplicit` 保留用户显式选回内置占位的选择。
+  - 动态角色包（本机，不进仓库）：`deepseek-live`（Live2D 离线烘焙动态 WebP，CC BY-NC-SA 4.0，priority 100）、`claude-live`（PSD 分层 + 弹簧，CC BY-NC-SA 4.0，priority 90）、`kimi-live`（精灵表，CC BY-NC 4.0，priority 80）；GPT/Qwen/MiniMax 无清晰授权动态素材，保留 v1 静态包。
+  - UI：设置外观页与引导页「动态」徽章、动态计数与优先排序；缩略图与预览支持 `dynamic.thumb`。
+- 验收：渲染层 76 项 / 10 文件、Swift 91 项 / 18 套件全绿；应用自检全通过（settings 唯一 `ok:false` 为预期 LLM 无效 Key 负向用例）；默认启动自动选 `deepseek-live`；待机 `deepseek-live` 30s 7.35% / 60s 7.30%（同日静态 5.58%/3.87%，预算 ≤8%/≤300 MB 未放宽）；截图 `build/review-shots-alive/`（不进 git）。
+- 文档：[ADR-0013](adr/0013-dynamic-character-runtime.md)、[动态形象来源调研](research/v0.3-dynamic-character-sources.md)、[迭代报告](research/v0.3-iter1-alive-characters.md)、[角色包格式 v1/v2](character-pack-format.md)、[角色来源与许可](character-sources.md)。
+- 待后续：真机 GPU 性能与更长时长稳定性补测；GPT/Qwen/MiniMax 动态素材；动态包体积优化（当前 deepseek-live ≈15 MB）。
