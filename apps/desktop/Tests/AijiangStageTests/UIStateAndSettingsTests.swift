@@ -121,13 +121,17 @@ private func perms(_ path: String) -> Int {
   }
 
   @Test func themeAccentFollowsWallpaperTheme() {
-    let aurora = WallpaperTheme.find("aurora-night")
+    let study = WallpaperTheme.find("sunlit-study")
+    let legacy = WallpaperTheme.find("aurora-night")
     let sakura = WallpaperTheme.find("sakura-dawn")
-    #expect(aurora.uiAccentHex == 0x6EE7D3)
+    #expect(study.uiAccentHex == 0xFFC27A)
+    #expect(study.uiAccentAltHex == 0xFF9FB8)
+    #expect(legacy.id == study.id)
+    #expect(study.uiAccentHex != sakura.uiAccentHex)
     #expect(sakura.uiAccentHex == 0xFF9FB8)
-    #expect(aurora.uiAccentHex != sakura.uiAccentHex)
-    #expect(aurora.gradientColors.count >= 2)
+    #expect(study.gradientColors.count >= 2)
     #expect(sakura.gradientColors.count >= 2)
+    #expect(study.isLight && !sakura.isLight)
     for t in WallpaperTheme.all {
       #expect(!t.cardSummary.isEmpty)
       #expect(!t.cardSummary.contains("canvas"))
@@ -139,7 +143,7 @@ private func perms(_ path: String) -> Int {
     let dir = tmpDir("config-no-uistate")
     let store = ConfigStore(dir: dir)
     var cfg = store.load()
-    cfg.wallpaperTheme = "aurora-night"
+    cfg.wallpaperTheme = "sunlit-study"
     _ = store.save(cfg)
     // config.json 为 schema v5，且不包含 UI 偏好字段
     let raw = (try? String(contentsOf: store.fileURL, encoding: .utf8)) ?? ""

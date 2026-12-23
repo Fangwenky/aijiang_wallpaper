@@ -14,10 +14,16 @@ private func tmpDir(_ name: String) -> URL {
     #expect(WallpaperTheme.all.count >= 2)
     #expect(Set(WallpaperTheme.all.map { $0.id }).count == WallpaperTheme.all.count)
     #expect(WallpaperTheme.isValid(WallpaperTheme.defaultID))
-    #expect(WallpaperTheme.find("aurora-night").id == "aurora-night")
+    #expect(WallpaperTheme.defaultID == "sunlit-study")
+    #expect(WallpaperTheme.find("sunlit-study").id == "sunlit-study")
     #expect(WallpaperTheme.find("sakura-dawn").id == "sakura-dawn")
+    // 旧主题 id 自动迁移到暖阳书房（不留在可选列表、不报错）
+    #expect(!WallpaperTheme.all.contains(where: { $0.id == "aurora-night" }))
+    #expect(WallpaperTheme.isValid("aurora-night"))
+    #expect(WallpaperTheme.find("aurora-night").id == "sunlit-study")
     #expect(WallpaperTheme.find("does-not-exist").id == WallpaperTheme.defaultID)
     #expect(WallpaperTheme.find(nil).id == WallpaperTheme.defaultID)
+    #expect(WallpaperTheme.all.allSatisfy { $0.uiAccentHex != 0 && $0.uiAccentAltHex != 0 })
     for t in WallpaperTheme.all {
       #expect(!t.name.isEmpty && !t.summary.isEmpty)
       #expect(t.baseNSColor.alphaComponent > 0.99)
@@ -59,5 +65,15 @@ private func tmpDir(_ name: String) -> URL {
     let normalized = store.save(cfg)
     #expect(normalized.wallpaperTheme == nil)
     #expect(store.load().wallpaperTheme == nil)
+    // 旧配置 aurora-night 自动迁移为 sunlit-study，不报错
+    cfg.wallpaperTheme = "aurora-night"
+    let migrated = store.save(cfg)
+    #expect(migrated.wallpaperTheme == "sunlit-study")
+    #expect(store.load().wallpaperTheme == "sunlit-study")
+    // 默认主题写入 config 后保持
+    cfg.wallpaperTheme = nil
+    let def = store.save(cfg)
+    #expect(def.wallpaperTheme == nil)
+    #expect(WallpaperTheme.find(def.wallpaperTheme).id == "sunlit-study")
   }
 }

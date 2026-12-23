@@ -88,6 +88,14 @@ struct LaunchOptions {
   var scheduleSelfTest = false
   // 迭代 10：LLM 对话增强（应用内自检可用隔离的 Keychain Service，避免碰用户真实 Key）
   var llmKeychainService: String?
+  // v0.3 迭代 2：Metal 场景壁纸（引擎对照/品质档位/静帧时间/小时与 reduce-motion 模拟/截图与指标）
+  var sceneEngine: String?
+  var sceneQuality: String?
+  var sceneTime: Double?
+  var simulateHour: Double?
+  var simulateReduceMotion = false
+  var wallpaperSnapshot: String?
+  var sceneMetrics: String?
 
   static func parse(_ argv: [String]) -> LaunchOptions {
     var o = LaunchOptions()
@@ -202,6 +210,17 @@ struct LaunchOptions {
       case "wallpaper-mode": o.wallpaperMode = (takeValue(inline) ?? "self-drawn").lowercased()
       case "wallpaper-theme": o.wallpaperTheme = takeValue(inline)
       case "wallpaper-selftest": o.wallpaperSelfTest = true
+      case "wallpaper-snapshot": o.wallpaperSnapshot = takeValue(inline)
+      case "scene-metrics": o.sceneMetrics = takeValue(inline)
+      case "scene-engine": o.sceneEngine = takeValue(inline)?.lowercased()
+      case "scene-quality": o.sceneQuality = takeValue(inline)?.uppercased()
+      case "scene-time":
+        if let v = takeValue(inline).flatMap(Double.init) { o.sceneTime = v }
+      case "simulate-hour":
+        if let v = takeValue(inline).flatMap(Double.init) {
+          o.simulateHour = ((v.truncatingRemainder(dividingBy: 24)) + 24).truncatingRemainder(dividingBy: 24)
+        }
+      case "simulate-reduce-motion": o.simulateReduceMotion = true
       case "characters-dir": o.charactersDir = takeValue(inline)
       case "characters-cache-dir": o.charactersCacheDir = takeValue(inline)
       case "pack-cache-edge":

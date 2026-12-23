@@ -12,7 +12,9 @@ struct ThemeThumbnailView: View {
       let h = geo.size.height
       ZStack {
         LinearGradient(colors: [theme.uiTop, theme.uiMid, theme.uiBottom], startPoint: .top, endPoint: .bottom)
-        if theme.id == "sakura-dawn" {
+        if theme.id == "sunlit-study" {
+          studyDecor(w: w, h: h)
+        } else if theme.id == "sakura-dawn" {
           sakuraDecor(w: w, h: h)
         } else {
           auroraDecor(w: w, h: h)
@@ -102,6 +104,161 @@ struct ThemeThumbnailView: View {
           .offset(x: w * (pts[i].0 + 0.5) - w / 2, y: h * pts[i].1)
       }
     }
+  }
+
+  // MARK: - 暖阳书房缩略插画（纯 Shape 拼合，无外部素材）
+
+  @ViewBuilder
+  private func studyDecor(w: CGFloat, h: CGFloat) -> some View {
+    ZStack {
+      // 奶油墙（左）+ 玫瑰墙（右）
+      HStack(spacing: 0) {
+        Rectangle().fill(LinearGradient(colors: [Color(hex: 0xFFF7EA), Color(hex: 0xF3DCC2)], startPoint: .top, endPoint: .bottom))
+        Rectangle().fill(LinearGradient(colors: [Color(hex: 0xD8A79B), Color(hex: 0xBB8E8E)], startPoint: .top, endPoint: .bottom))
+      }
+      // 木地板
+      VStack(spacing: 0) {
+        Spacer()
+        Rectangle().fill(LinearGradient(colors: [Color(hex: 0xE9BC8F), Color(hex: 0xD2A070)], startPoint: .top, endPoint: .bottom))
+          .frame(height: h * 0.28)
+        Rectangle().fill(Color(hex: 0xFFF3E2))
+          .frame(height: 3)
+          .offset(y: -h * 0.28)
+      }
+      // 飘窗（天空 / 樱林小丘 / 太阳 / 木格）
+      ZStack {
+        RoundedRectangle(cornerRadius: 3)
+          .fill(LinearGradient(colors: [Color(hex: 0x8FD3F4), Color(hex: 0xFFF0D2)], startPoint: .top, endPoint: .bottom))
+        Ellipse().fill(Color(hex: 0xFFC2D2, opacity: 0.92))
+          .frame(width: w * 0.30, height: h * 0.16)
+          .offset(y: h * 0.18)
+        Circle().fill(Color(hex: 0xFFF6D6, opacity: 0.9))
+          .frame(width: w * 0.075, height: w * 0.075)
+          .offset(x: -w * 0.15, y: -h * 0.14)
+        Rectangle().fill(Color(hex: 0xB9845C)).frame(width: 3)
+        Rectangle().fill(Color(hex: 0xB9845C)).frame(height: 3)
+        RoundedRectangle(cornerRadius: 3).stroke(Color(hex: 0xB9845C), lineWidth: 5)
+      }
+      .frame(width: w * 0.52, height: h * 0.50)
+      .offset(x: -w * 0.18, y: -h * 0.14)
+      // 纱帘
+      Capsule().fill(Color(hex: 0xFFFBF2, opacity: 0.85))
+        .frame(width: w * 0.07, height: h * 0.62)
+        .offset(x: -w * 0.43, y: -h * 0.08)
+      Capsule().fill(Color(hex: 0xFFFBF2, opacity: 0.82))
+        .frame(width: w * 0.07, height: h * 0.60)
+        .offset(x: w * 0.05, y: -h * 0.09)
+      // 飘窗垫 + 睡猫
+      ZStack {
+        RoundedRectangle(cornerRadius: 6).fill(Color(hex: 0xFFF7EA))
+          .frame(width: w * 0.56, height: h * 0.12)
+        CatSilhouette()
+          .frame(width: w * 0.17, height: h * 0.14)
+          .offset(x: -w * 0.02, y: -h * 0.055)
+      }
+      .offset(x: -w * 0.16, y: h * 0.16)
+      // 墙面搁板 + 书
+      ZStack {
+        RoundedRectangle(cornerRadius: 2).fill(Color(hex: 0xB9845C))
+          .frame(width: w * 0.23, height: 4)
+        HStack(alignment: .bottom, spacing: 3) {
+          ForEach(0..<5, id: \.self) { i in
+            RoundedRectangle(cornerRadius: 1)
+              .fill([Color(hex: 0xFFB7A8), Color(hex: 0xF6A5BC), Color(hex: 0x9AD3A0), Color(hex: 0xFFD98A), Color(hex: 0xD9C8F2)][i])
+              .frame(width: 5, height: [12, 15, 11, 14, 10][i])
+          }
+        }
+        .offset(y: -10)
+      }
+      .offset(x: w * 0.27, y: -h * 0.17)
+      // 落地灯
+      ZStack {
+        Capsule().fill(Color(hex: 0xFFE0A6))
+          .frame(width: w * 0.075, height: h * 0.15)
+          .offset(y: -h * 0.14)
+        Rectangle().fill(Color(hex: 0xB9845C))
+          .frame(width: 3, height: h * 0.28)
+          .offset(y: h * 0.02)
+      }
+      .offset(x: w * 0.40, y: h * 0.03)
+      // 圆地毯
+      Ellipse()
+        .fill(LinearGradient(colors: [Color(hex: 0xD9C8F2), Color(hex: 0xFFF2E0)], startPoint: .leading, endPoint: .trailing))
+        .frame(width: w * 0.40, height: h * 0.13)
+        .overlay(Ellipse().stroke(Color(hex: 0xFFB7A8), lineWidth: 3))
+        .offset(x: w * 0.22, y: h * 0.37)
+      // 矮桌 + 茶杯 + 饼干
+      ZStack {
+        Ellipse().fill(Color(hex: 0xB9845C))
+          .frame(width: w * 0.24, height: h * 0.10)
+        Rectangle().fill(Color(hex: 0x8A5A3C))
+          .frame(width: 3, height: h * 0.10)
+          .offset(y: h * 0.07)
+        Circle().fill(Color(hex: 0xFFFBF2))
+          .frame(width: 9, height: 9)
+          .offset(y: -h * 0.02)
+        Circle().fill(Color(hex: 0xE8B888))
+          .frame(width: 5, height: 5)
+          .offset(x: 11, y: -h * 0.015)
+      }
+      .offset(x: -w * 0.28, y: h * 0.32)
+      // 绿植
+      ZStack {
+        Capsule().fill(Color(hex: 0x6FB58A))
+          .frame(width: w * 0.045, height: h * 0.15)
+          .rotationEffect(.degrees(-20))
+          .offset(x: -w * 0.025, y: -h * 0.10)
+        Capsule().fill(Color(hex: 0x9AD3A0))
+          .frame(width: w * 0.045, height: h * 0.15)
+          .rotationEffect(.degrees(20))
+          .offset(x: w * 0.025, y: -h * 0.10)
+        RoundedRectangle(cornerRadius: 3).fill(Color(hex: 0xFFF2E0))
+          .frame(width: w * 0.07, height: h * 0.08)
+          .offset(y: h * 0.03)
+      }
+      .offset(x: w * 0.02, y: h * 0.24)
+    }
+  }
+}
+
+private struct CatSilhouette: View {
+  var body: some View {
+    GeometryReader { g in
+      let w = g.size.width
+      let h = g.size.height
+      ZStack {
+        Ellipse().fill(Color(hex: 0xF3A65B))
+          .frame(width: w, height: h * 0.62)
+          .position(x: w * 0.52, y: h * 0.66)
+        Triangle().fill(Color(hex: 0xF3A65B))
+          .frame(width: w * 0.18, height: h * 0.24)
+          .position(x: w * 0.16, y: h * 0.26)
+        Triangle().fill(Color(hex: 0xF3A65B))
+          .frame(width: w * 0.18, height: h * 0.24)
+          .position(x: w * 0.34, y: h * 0.26)
+        Circle().fill(Color(hex: 0xF3A65B))
+          .frame(width: w * 0.40, height: w * 0.40)
+          .position(x: w * 0.25, y: h * 0.46)
+        Ellipse().fill(Color(hex: 0xFFF1DC))
+          .frame(width: w * 0.24, height: h * 0.16)
+          .position(x: w * 0.25, y: h * 0.56)
+        Capsule().fill(Color(hex: 0xF3A65B))
+          .frame(width: w * 0.22, height: h * 0.16)
+          .rotationEffect(.degrees(38))
+          .position(x: w * 0.86, y: h * 0.72)
+      }
+    }
+  }
+}
+
+private struct Triangle: Shape {
+  func path(in r: CGRect) -> Path {
+    var p = Path()
+    p.move(to: CGPoint(x: r.midX, y: r.minY))
+    p.addLine(to: CGPoint(x: r.maxX, y: r.maxY))
+    p.addLine(to: CGPoint(x: r.minX, y: r.maxY))
+    p.closeSubpath()
+    return p
   }
 }
 

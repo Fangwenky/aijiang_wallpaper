@@ -34,6 +34,7 @@ final class StageController: NSObject, NSApplicationDelegate, NSMenuDelegate {
   var stageOrder: [CGDirectDisplayID] = []
   var screenSignature = ""
   var debounceWork: DispatchWorkItem?
+  var snapshotTimer: Timer?
 
   // 状态位
   var disabled = false
@@ -176,11 +177,20 @@ final class StageController: NSObject, NSApplicationDelegate, NSMenuDelegate {
     if let requested = options.wallpaperTheme, !WallpaperTheme.isValid(requested) {
       logEvent("wallpaper-theme-invalid", ["requested": requested, "fallback": activeTheme.id])
     }
+    if let raw = options.wallpaperTheme?.trimmingCharacters(in: .whitespacesAndNewlines).lowercased(),
+       let migrated = WallpaperTheme.legacyAliases[raw] {
+      logEvent("wallpaper-theme-migrated", ["from": raw, "to": migrated, "source": "cli"])
+    }
     logEvent("wallpaper-config", [
       "mode": wallpaperMode,
       "themeId": activeTheme.id,
       "themeName": activeTheme.name,
       "windowOpaque": wallpaperMode != "overlay",
+      "sceneEngine": options.sceneEngine ?? "auto",
+      "sceneQuality": options.sceneQuality ?? "S0",
+      "sceneTime": options.sceneTime ?? -1,
+      "simulateHour": options.simulateHour ?? -1,
+      "simulateReduceMotion": options.simulateReduceMotion,
     ])
 
     let power = currentPowerInfo()
@@ -209,6 +219,12 @@ final class StageController: NSObject, NSApplicationDelegate, NSMenuDelegate {
       durationTimer = Timer.scheduledTimer(withTimeInterval: max(0.5, d), repeats: false) { [weak self] _ in
         self?.logEvent("duration-reached", ["seconds": d])
         self?.quitGracefully()
+      }
+    }
+    if options.wallpaperSnapshot != nil {
+      let delay = options.sceneTime != nil ? 1.6 : 2.6
+      snapshotTimer = Timer.scheduledTimer(withTimeInterval: delay, repeats: false) { [weak self] _ in
+        self?.writeWallpaperSnapshotIfRequested()
       }
     }
     if let d = options.simClickDelay {
@@ -384,6 +400,16 @@ final class StageController: NSObject, NSApplicationDelegate, NSMenuDelegate {
     ])
     let dict = currentStateDict()
     for stage in stages.values { stage.pushState(dict) }
+    if prev.state != agg.state {
+      switch agg.state {
+      case .done:
+        for stage in stages.values { stage.triggerScenePulse(.agentDone) }
+      case .error:
+        for stage in stages.values { stage.triggerScenePulse(.agentError) }
+      default:
+        break
+      }
+    }
     updateMenu()
   }
 
@@ -864,6 +890,8 @@ final class StageController: NSObject, NSApplicationDelegate, NSMenuDelegate {
       "agentSource": agentAggregate.topSource,
       "agentSessionCount": agentAggregate.sessionCount,
       "themeAccent": String(format: "#%06X", activeTheme.uiAccentHex),
+      "localHour": sceneLocalHour(),
+      "reduceMotion": options.simulateReduceMotion || NSWorkspace.shared.accessibilityDisplayShouldReduceMotion,
       "activityId": activityCurrent,
       "activitySeq": activitySeq,
       "pomodoroPhase": pomodoroState.phase.wire,
@@ -995,6 +1023,10 @@ final class StageController: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
     if refreshOcclusionAll(log: true) { updateState() }
     updateState()
+    if stateTickCounter % 60 == 0, !stages.isEmpty {
+      let h = sceneLocalHour()
+      for stage in stages.values { stage.applySceneHour(h) }
+    }
     tickSchedule(now: Date())
     recordCompanionSecondIfActive()
     if stateTickCounter % 5 == 0 {
@@ -1124,6 +1156,9 @@ final class StageController: NSObject, NSApplicationDelegate, NSMenuDelegate {
       "windowOpaque": stage.window.isOpaque,
       "hasBackground": stage.hasBackground,
       "backgroundAnimatedLayers": stage.backgroundAnimatedLayerCount,
+      "backgroundEngine": stage.backgroundEngine,
+      "sceneId": stage.backgroundSceneID,
+      "sceneTier": stage.backgroundSceneMetrics.tier,
     ])
     if let rect = body["rect"] as? [String: Any],
        let x = (rect["left"] as? NSNumber)?.doubleValue,
@@ -1241,6 +1276,8 @@ final class StageController: NSObject, NSApplicationDelegate, NSMenuDelegate {
     onboardingController?.close(skipped: false)
     onboardingController = nil
     durationTimer?.invalidate()
+    snapshotTimer?.invalidate()
+    snapshotTimer = nil
     wallpaperSelftestTimer?.invalidate()
     wallpaperSelftestTimer = nil
     simClickTimer?.invalidate()
@@ -1283,6 +1320,7 @@ final class StageController: NSObject, NSApplicationDelegate, NSMenuDelegate {
       store.close()
       logEvent("affection-closed", ["level": store.state.level, "totalXp": store.state.totalXP])
     }
+    writeSceneMetricsIfRequested()
     destroyAllStages()
     for src in signalSources { src.cancel() }
     signalSources.removeAll()
@@ -1772,6 +1810,7 @@ final class StageController: NSObject, NSApplicationDelegate, NSMenuDelegate {
         "xpNeeded": gain.xpNeeded,
         "totalXP": gain.totalXP,
       ])
+      s.triggerScenePulse(.levelUp)
     }
   }
 
@@ -1929,8 +1968,22 @@ final class StageController: NSObject, NSApplicationDelegate, NSMenuDelegate {
     let observedLayer = ourLayer ?? level
     let observedIconLayer = finderIconLayer ?? iconLevel
     let levelOrderOK = observedLayer > wallpaperLevel && observedLayer < observedIconLayer
+    // 场景壁纸检查：离屏黄金静帧非黑/非纯色（mean/std 阈值）与渲染器指标（引擎/档位/renderScale/GPU/粒子）
+    let scene = stage.backgroundSceneMetrics
+    let sceneEngine = stage.backgroundEngine
+    let snap: SceneSnapshot? = sceneEngine == "metal" ? stage.sceneSnapshot(time: sceneStudyGoldenTime) : nil
+    let snapOK: Bool
+    if let s = snap {
+      snapOK = s.width == 1600 && s.height == 1000 && s.meanLuma > 0.12 && s.meanLuma < 0.95 && s.stdLuma > 0.03
+    } else {
+      snapOK = sceneEngine != "metal"
+    }
+    let sceneOK = sceneEngine == "metal"
+      ? (stage.backgroundSceneID == sceneStudyID && snapOK && scene.tier.count > 0 && scene.frames >= 0)
+      : true
     let ok = wallpaperMode == "self-drawn" && opaque && frameOK && ignoresBlank && noShadow && notKey && behaviorOK
       && hasMask && charHit && !blankHit && !bboxCornerHit && bgOK && frozenSpeed == 0 && resumedSpeed > 0 && levelOrderOK
+      && sceneOK
     logEvent("wallpaper-selftest", [
       "ok": ok,
       "mode": wallpaperMode,
@@ -1958,6 +2011,27 @@ final class StageController: NSObject, NSApplicationDelegate, NSMenuDelegate {
       "backgroundSpeed": bgSpeedBefore,
       "frozenSpeed": frozenSpeed,
       "resumedSpeed": resumedSpeed,
+      "backgroundEngine": sceneEngine,
+      "sceneId": stage.backgroundSceneID,
+      "sceneTier": scene.tier,
+      "renderScale": scene.renderScale,
+      "renderWidth": scene.renderWidth,
+      "renderHeight": scene.renderHeight,
+      "drawableWidth": scene.drawableWidth,
+      "drawableHeight": scene.drawableHeight,
+      "sceneFps": scene.fps,
+      "drawCalls": scene.drawCalls,
+      "particles": scene.particles,
+      "gpuMsAvg": scene.gpuMsAvg,
+      "gpuMsP95": scene.gpuMsP95,
+      "sceneFrames": scene.frames,
+      "foregroundVisible": scene.foregroundVisible,
+      "snapshotOk": snapOK,
+      "snapshotMeanLuma": snap?.meanLuma ?? -1,
+      "snapshotStdLuma": snap?.stdLuma ?? -1,
+      "snapshotWidth": snap?.width ?? 0,
+      "snapshotHeight": snap?.height ?? 0,
+      "sceneOK": sceneOK,
       "windowCount": stages.count,
     ])
     logEvent("wallpaper-selftest-freeze", [
@@ -1967,6 +2041,131 @@ final class StageController: NSObject, NSApplicationDelegate, NSMenuDelegate {
       "reason": reason,
       "targetFps": targetFps,
     ])
+  }
+
+  // MARK: - 场景壁纸测试与指标辅助（v0.3 迭代 2）
+
+  /// 场景本地小时：--simulate-hour 覆盖，否则取系统当前时间的小时+分钟。
+  private func sceneLocalHour() -> Double {
+    if let h = options.simulateHour { return h }
+    let comps = Calendar.current.dateComponents([.hour, .minute], from: Date())
+    return Double(comps.hour ?? 12) + Double(comps.minute ?? 0) / 60.0
+  }
+
+  private func backgroundImplementationLabel() -> String {
+    if let e = stages.values.first?.backgroundEngine {
+      if e == "metal" { return "metal-single-pass-scene" }
+      if e == "ca-fallback" { return "core-animation-native-fallback" }
+      return "core-animation-native"
+    }
+    let engine = (options.sceneEngine ?? "").lowercased()
+    if engine == "ca" || activeTheme.id != sceneStudyID { return "core-animation-native" }
+    return "metal-single-pass-scene"
+  }
+
+  /// --wallpaper-snapshot <path>：离屏渲染 1600×1000 黄金静帧（与 live 同着色器/后期），写 PNG 并记录统计。
+  private func writeWallpaperSnapshotIfRequested() {
+    guard let path = options.wallpaperSnapshot, !path.isEmpty else { return }
+    let url = URL(fileURLWithPath: (path as NSString).expandingTildeInPath)
+    try? FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+    guard let stage = stages.values.first else {
+      logEvent("wallpaper-snapshot", ["ok": false, "reason": "no-stage", "path": url.path])
+      return
+    }
+    let t = options.sceneTime ?? sceneStudyGoldenTime
+    let snap = stage.writeWallpaperSnapshot(time: t, to: url)
+    if let snap = snap {
+      logEvent("wallpaper-snapshot", [
+        "ok": true,
+        "path": url.path,
+        "width": snap.width,
+        "height": snap.height,
+        "meanLuma": snap.meanLuma,
+        "stdLuma": snap.stdLuma,
+        "time": t,
+        "themeId": activeTheme.id,
+        "sceneId": stage.backgroundSceneID,
+        "engine": stage.backgroundEngine,
+        "display": stage.displayID,
+      ])
+    } else {
+      logEvent("wallpaper-snapshot", [
+        "ok": false,
+        "reason": "snapshot-failed",
+        "path": url.path,
+        "time": t,
+        "themeId": activeTheme.id,
+        "engine": stage.backgroundEngine,
+        "display": stage.displayID,
+      ])
+    }
+  }
+
+  /// --scene-metrics <path>：退出/清理时写入渲染器指标（引擎/档位/renderScale/GPU 均值与 p95/帧数/粒子/绘制调用）。
+  private func writeSceneMetricsIfRequested() {
+    guard let path = options.sceneMetrics, !path.isEmpty else { return }
+    let url = URL(fileURLWithPath: (path as NSString).expandingTildeInPath)
+    try? FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+    var payload: [String: Any] = [
+      "version": StageInfo.version,
+      "wallpaperMode": wallpaperMode,
+      "themeId": activeTheme.id,
+      "themeName": activeTheme.name,
+      "windowOpaque": wallpaperMode != "overlay",
+      "timestamp": ISO8601DateFormatter().string(from: Date()),
+    ]
+    if let stage = stages.values.first {
+      let m = stage.backgroundSceneMetrics
+      let screen = stage.screen.frame
+      let engine = stage.backgroundEngine
+      let sceneId = stage.backgroundSceneID
+      payload["engine"] = engine
+      payload["sceneId"] = sceneId
+      payload["tier"] = m.tier
+      payload["renderScale"] = m.renderScale
+      payload["renderWidth"] = m.renderWidth
+      payload["renderHeight"] = m.renderHeight
+      payload["drawableWidth"] = m.drawableWidth
+      payload["drawableHeight"] = m.drawableHeight
+      payload["fps"] = m.fps
+      payload["drawCalls"] = m.drawCalls
+      payload["particles"] = m.particles
+      payload["gpuMsAvg"] = m.gpuMsAvg
+      payload["gpuMsP95"] = m.gpuMsP95
+      payload["frames"] = m.frames
+      payload["snapshotOk"] = m.snapshotOk
+      payload["foregroundVisible"] = m.foregroundVisible
+      payload["screen"] = [
+        "width": Double(screen.width),
+        "height": Double(screen.height),
+        "scale": Double(stage.screen.backingScaleFactor),
+        "display": stage.displayID,
+      ]
+      payload["scene"] = [
+        "id": m.sceneID.isEmpty ? sceneId : m.sceneID,
+        "engine": m.engine.isEmpty ? engine : m.engine,
+        "tier": m.tier,
+        "renderScale": m.renderScale,
+        "renderWidth": m.renderWidth,
+        "renderHeight": m.renderHeight,
+        "drawableWidth": m.drawableWidth,
+        "drawableHeight": m.drawableHeight,
+        "fps": m.fps,
+        "drawCalls": m.drawCalls,
+        "particles": m.particles,
+        "gpuMsAvg": m.gpuMsAvg,
+        "gpuMsP95": m.gpuMsP95,
+        "frames": m.frames,
+        "snapshotOk": m.snapshotOk,
+        "foregroundVisible": m.foregroundVisible,
+      ]
+    }
+    if let data = try? JSONSerialization.data(withJSONObject: payload, options: [.prettyPrinted, .sortedKeys]) {
+      try? data.write(to: url, options: .atomic)
+      logEvent("scene-metrics-written", ["ok": true, "path": url.path])
+    } else {
+      logEvent("scene-metrics-written", ["ok": false, "path": url.path])
+    }
   }
 
   // MARK: - 统计
@@ -2006,8 +2205,12 @@ final class StageController: NSObject, NSApplicationDelegate, NSMenuDelegate {
       "wallpaperMode": wallpaperMode,
       "wallpaperTheme": activeTheme.id,
       "windowOpaque": wallpaperMode != "overlay",
-      "backgroundImplementation": "core-animation-native",
+      "backgroundImplementation": backgroundImplementationLabel(),
       "backgroundThemes": WallpaperTheme.all.map { $0.id },
+      "legacyThemeAliases": WallpaperTheme.legacyAliases,
+      "sceneId": activeTheme.id == sceneStudyID ? sceneStudyID : "",
+      "sceneEngineRequested": options.sceneEngine ?? "auto",
+      "sceneQualityRequested": options.sceneQuality ?? "S0",
       "simulatedBattery": simulatedBattery,
       "simulatedLock": simulatedLock,
       "startDisabled": disabled,

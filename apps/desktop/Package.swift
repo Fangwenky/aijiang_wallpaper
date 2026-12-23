@@ -19,6 +19,7 @@ let package = Package(
       path: "Sources/AijiangStage",
       linkerSettings: [
         .linkedFramework("Cocoa"),
+        .linkedFramework("Metal"),
         .linkedFramework("WebKit"),
         .linkedFramework("AVFoundation"),
         .linkedFramework("Carbon"),

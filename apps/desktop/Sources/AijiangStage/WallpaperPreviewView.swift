@@ -34,7 +34,7 @@ final class WallpaperPreviewView: NSView {
     themeID = theme.id
     if themeChanged {
       let old = background
-      let bg = WallpaperBackgroundView(frame: bounds, theme: theme)
+      let bg = WallpaperBackgroundView(frame: bounds, theme: theme, engine: "metal", preview: true)
       bg.autoresizingMask = [.width, .height]
       addSubview(bg)
       background = bg

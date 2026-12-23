@@ -52,23 +52,14 @@ extension Color {
 }
 
 extension WallpaperTheme {
-  var uiAccentHex: UInt32 { id == "sakura-dawn" ? 0xFF9FB8 : 0x6EE7D3 }
   var accentColor: Color { Color(hex: uiAccentHex) }
-  var accentSoftColor: Color { accentColor.opacity(id == "sakura-dawn" ? 0.16 : 0.14) }
-  var accentGlowColor: Color { accentColor.opacity(id == "sakura-dawn" ? 0.30 : 0.28) }
-  var gradientColors: [Color] {
-    id == "sakura-dawn" ? [Color(hex: 0xFF9FB8), Color(hex: 0xFFD6A5)] : [Color(hex: 0x58E6C8), Color(hex: 0x6FA8FF)]
-  }
+  var accentSoftColor: Color { accentColor.opacity(isLight ? 0.16 : 0.14) }
+  var accentGlowColor: Color { accentColor.opacity(isLight ? 0.26 : 0.28) }
+  var gradientColors: [Color] { [Color(hex: uiAccentHex), Color(hex: uiAccentAltHex)] }
   var uiTop: Color { Color(nsColor: NSColor(cgColor: skyTop) ?? .black) }
   var uiMid: Color { Color(nsColor: NSColor(cgColor: skyMid) ?? .black) }
   var uiBottom: Color { Color(nsColor: NSColor(cgColor: skyBottom) ?? .black) }
-  var cardSummary: String {
-    switch id {
-    case "aurora-night": return "深蓝夜空 · 流动极光 · 星群与流星"
-    case "sakura-dawn": return "暖色晨霞 · 云海 · 飘落花瓣"
-    default: return summary
-    }
-  }
+  var cardSummary: String { summary }
 }
 
 extension Font {

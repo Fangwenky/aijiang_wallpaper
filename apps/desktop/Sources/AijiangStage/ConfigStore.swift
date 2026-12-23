@@ -23,7 +23,7 @@ struct UserConfig: Codable, Equatable {
   var characterPack: String?
   /// 用户是否在界面/菜单中显式选择过角色（true 时即使选回内置占位角色也尊重选择；缺省为自动选择）
   var characterPackExplicit: Bool?
-  /// 自绘壁纸主题 id（schema v3；缺省使用默认主题 aurora-night）
+  /// 自绘壁纸主题 id（schema v3；缺省使用默认主题 sunlit-study；旧值 aurora-night 自动迁移）
   var wallpaperTheme: String?
   var renderer: String?
   var fps: Int?
@@ -96,7 +96,8 @@ final class ConfigStore {
     if c.characterPack == nil { c.characterPackExplicit = nil }
     if let theme = c.wallpaperTheme {
       let t = theme.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
-      c.wallpaperTheme = WallpaperTheme.isValid(t) ? t : nil
+      // 旧主题 id（如 aurora-night）自动迁移到当前默认主题；未知值回退默认（nil）
+      c.wallpaperTheme = WallpaperTheme.canonicalID(t)
     }
     if let r = c.renderer {
       let allowed: Set<String> = ["auto", "css", "pixi", "canvas"]

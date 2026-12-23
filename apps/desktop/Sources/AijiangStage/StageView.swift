@@ -68,6 +68,9 @@ final class StageView: NSObject, WKScriptMessageHandler, WKNavigationDelegate, W
   private var backgroundView: WallpaperBackgroundView?
   private var backgroundReason = "standby"
   private var backgroundFps = 30
+  private let options: LaunchOptions
+  private var sceneState = SceneState()
+  private var sceneAnchor = SIMD2<Float>(0.78, 0.925)
 
   init(controller: StageController, screen: NSScreen, stageDir: URL, pack: CharacterPackInfo, packBase: String, localCharactersDir: URL?, localCacheRoot: URL?, rendererSetting: String, fps: Int, idleSec: Int, layout: String, level: String, options: LaunchOptions, bubbleConfig: [String: Any], dialogueOverride: Any?, packDialogue: Any?, theme: WallpaperTheme, wallpaperMode: String) {
     self.controller = controller
@@ -84,6 +87,13 @@ final class StageView: NSObject, WKScriptMessageHandler, WKNavigationDelegate, W
                               opaqueBackground: theme.baseNSColor)
     self.packID = pack.id
     self.verbose = options.verbose
+    self.options = options
+    switch layout.lowercased() {
+    case "left": self.sceneAnchor = SIMD2<Float>(0.22, 0.925)
+    case "center": self.sceneAnchor = SIMD2<Float>(0.50, 0.925)
+    case "right": self.sceneAnchor = SIMD2<Float>(0.78, 0.925)
+    default: self.sceneAnchor = SIMD2<Float>(0.78, 0.925)
+    }
 
     var boot: [String: Any] = [
       "version": StageInfo.version,
@@ -158,11 +168,22 @@ final class StageView: NSObject, WKScriptMessageHandler, WKNavigationDelegate, W
     // 自绘壁纸模式下它叠在原生动态背景之上，整窗不透明；对照 overlay 模式下整窗透明。
     webView.setValue(false, forKey: "drawsBackground")
     webView.underPageBackgroundColor = .clear
+    sceneState.reduceMotion = options.simulateReduceMotion || NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+    if let h = options.simulateHour { sceneState.localHour = h }
     if wallpaperMode != "overlay" {
-      let bg = WallpaperBackgroundView(frame: window.contentView?.bounds ?? screen.frame, theme: theme)
-      bg.autoresizingMask = [.width, .height]
+      let bg = makeBackgroundView(theme: theme)
       window.contentView?.addSubview(bg, positioned: .below, relativeTo: nil)
       backgroundView = bg
+      bg.applySceneState(sceneState)
+      controller.logEvent("scene-background", [
+        "engine": bg.engineKind,
+        "themeId": theme.id,
+        "sceneId": bg.sceneID,
+        "tier": bg.sceneMetrics.tier,
+        "display": displayID,
+        "preview": false,
+        "fixedTime": options.sceneTime ?? -1,
+      ])
     }
     window.contentView?.addSubview(webView)
     setupVideoLayer(pack: pack, options: options)
@@ -182,6 +203,25 @@ final class StageView: NSObject, WKScriptMessageHandler, WKNavigationDelegate, W
 
   // MARK: - 自绘壁纸背景（原生 Core Animation 主题层）
 
+  /// 构造背景视图（默认金属场景引擎；sakura-dawn / --scene-engine ca 回退旧 Core Animation 实现）。
+  private func makeBackgroundView(theme: WallpaperTheme) -> WallpaperBackgroundView {
+    let tier = SceneQualityTier.parse(options.sceneQuality)
+    let reduceOverride: Bool? = options.simulateReduceMotion ? true : nil
+    let bg = WallpaperBackgroundView(frame: window.contentView?.bounds ?? screen.frame, theme: theme,
+                                     engine: options.sceneEngine, preview: false, forcedTier: tier,
+                                     fixedTime: options.sceneTime, reduceMotionOverride: reduceOverride,
+                                     anchor: sceneAnchor)
+    bg.autoresizingMask = [.width, .height]
+    bg.onEngineLog = { [weak self] ev, fields in self?.controller?.logEvent(ev, fields) }
+    bg.onTierChanged = { [weak self] t in
+      self?.controller?.logEvent("scene-tier-changed", ["tier": t.rawValue, "display": self?.displayID ?? 0])
+    }
+    if let e = bg.engineError {
+      controller?.logEvent("scene-engine-fallback", ["error": e, "display": displayID])
+    }
+    return bg
+  }
+
   /// 主题切换：原地替换背景层（不重建 WebView/窗口，角色状态与连接器状态不中断）。
   func applyTheme(_ newTheme: WallpaperTheme) {
     theme = newTheme
@@ -189,13 +229,13 @@ final class StageView: NSObject, WKScriptMessageHandler, WKNavigationDelegate, W
     window.isOpaque = true
     window.backgroundColor = newTheme.baseNSColor
     let old = backgroundView
-    let bg = WallpaperBackgroundView(frame: window.contentView?.bounds ?? screen.frame, theme: newTheme)
-    bg.autoresizingMask = [.width, .height]
+    let bg = makeBackgroundView(theme: newTheme)
     bg.alphaValue = 0
     if let content = window.contentView {
       content.addSubview(bg, positioned: .below, relativeTo: webView)
     }
     backgroundView = bg
+    bg.applySceneState(sceneState)
     applyWallpaperPlayback(reason: backgroundReason, targetFps: backgroundFps)
     let frozen = backgroundReason != "standby" || backgroundFps <= 0
     if old == nil || frozen || NSWorkspace.shared.accessibilityDisplayShouldReduceMotion {
@@ -230,6 +270,53 @@ final class StageView: NSObject, WKScriptMessageHandler, WKNavigationDelegate, W
   var backgroundSpeed: Double { backgroundView?.playbackSpeed ?? 0 }
   var hasBackground: Bool { backgroundView != nil }
   var backgroundAnimatedLayerCount: Int { backgroundView?.animatedLayerCount ?? 0 }
+  var backgroundEngine: String { backgroundView?.engineKind ?? "none" }
+  var backgroundSceneID: String { backgroundView?.sceneID ?? "" }
+  var backgroundSceneMetrics: SceneMetrics {
+    backgroundView?.sceneMetrics ?? SceneMetrics(sceneID: "", engine: "none", tier: "-", fps: 0)
+  }
+
+  func triggerScenePulse(_ kind: ScenePulseKind) {
+    backgroundView?.triggerScenePulse(kind)
+  }
+
+  func applySceneHour(_ hour: Double) {
+    if sceneState.localHour != hour {
+      sceneState.localHour = hour
+      backgroundView?.applySceneState(sceneState)
+    }
+  }
+
+  @discardableResult
+  func sceneSnapshot(time: Double) -> SceneSnapshot? {
+    backgroundView?.snapshot(time: time, state: sceneState, width: 1600, height: 1000)
+  }
+
+  @discardableResult
+  func writeWallpaperSnapshot(time: Double, to url: URL) -> SceneSnapshot? {
+    guard let snap = sceneSnapshot(time: time) else { return nil }
+    return SceneRenderer.writePNG(snap.image, to: url) ? snap : nil
+  }
+
+  private func updateSceneState(from state: [String: Any]) {
+    var st = sceneState
+    if let raw = state["agentState"] as? String, let phase = SceneAgentPhase(rawValue: raw) { st.agentPhase = phase }
+    if let raw = state["pomodoroPhase"] as? String {
+      switch raw {
+      case "focus": st.pomodoroPhase = .focus
+      case "break": st.pomodoroPhase = .rest
+      default: st.pomodoroPhase = .off
+      }
+    }
+    if let h = (state["localHour"] as? NSNumber)?.doubleValue { st.localHour = h }
+    if let act = state["activityId"] as? String { st.activityId = act }
+    if let b = state["battery"] as? Bool { st.powerMode = b ? .battery : .normal }
+    st.reduceMotion = options.simulateReduceMotion || NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+    if st != sceneState {
+      sceneState = st
+      backgroundView?.applySceneState(st)
+    }
+  }
 
   /// 应用内命中查询（不做任何 OS 输入注入）：按宿主 alpha 掩码判断给定 CSS 点是否命中角色。
   func hitAt(cssX: Double, cssY: Double) -> Bool {
@@ -323,6 +410,7 @@ final class StageView: NSObject, WKScriptMessageHandler, WKNavigationDelegate, W
     let r = (state["reason"] as? String) ?? "unknown"
     let f = (state["targetFps"] as? NSNumber)?.intValue ?? 0
     applyWallpaperPlayback(reason: r, targetFps: f)
+    updateSceneState(from: state)
     guard ready else { return }
     updateVideoPlayback(from: state)
     guard let data = try? JSONSerialization.data(withJSONObject: state, options: [.sortedKeys]),
