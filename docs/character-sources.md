@@ -24,6 +24,18 @@
 
 > 此前用 macOS Vision 抠图的 11 个旧包（含 4 张设定板 / 三视图 / 壁纸 / 官方海报与不干净的抠图）已从本机角色目录撤下，备份在任务空间 `artifacts/excluded-packs/old-vision-packs/`（不在仓库内）。设定板、全视角人设图、壁纸图、海报不再作为角色包使用。
 
+### 1.1 动态角色包（v2，3 个，2026-12-23 新增）
+
+由本地脚本从开源素材生成，安装在本机用户目录（不进仓库、不进安装包）；`formatVersion: 2`。素材许可与署名见各行（详见 [v0.3 动态形象来源调研](research/v0.3-dynamic-character-sources.md)）：
+
+| 模型 | 本地 pack-id | 动态形态 | 来源仓库（文件） | 作者 / 署名 | 许可 | 处理 |
+| --- | --- | --- | --- | --- | --- | --- |
+| DeepSeek（鲸鱼娘） | `deepseek-live` | 12 个 480×560 透明动态 WebP 片段（12fps/48 帧无缝循环）+ 静态 poster | [Andersen216/dsh-whale-girl-live2d](https://github.com/Andersen216/dsh-whale-girl-live2d) → `c_0120.moc3` + 贴图 + `idle.motion3.json` + 12 个 `exp3` 表情 | 原设 上善无形 → 女仆设计 ZipZipPipe → 氵六青 / Andersen216 | CC BY-NC-SA 4.0（美术；代码 MIT） | 本地无头 Chrome + pixi-live2d-display 用 idle 动作 + 表情离线逐帧烘焙，重编码动态 WebP（含首尾接缝平滑） |
+| Claude（小克） | `claude-live` | 26 图层分层（含表情部件）+ 15 表情 + 发丝/头花弹簧 | [deanzhang2026-max/claude-chan-desktop-pet](https://github.com/deanzhang2026-max/claude-chan-desktop-pet) → `web/rig/claude.psd`（19 层）+ `web/sprite/claude/*.png` | deanzhang2026-max（画师分层 PSD；原设 ZipZipPipe） | CC BY-NC-SA 4.0 | 导出分层 PNG；合成到 1424×1424 透明留白画布并对源裁切硬边做 44–72px 柔和淡出；重排 z 序、对齐表情部件、增加 pivot/弹簧参数 |
+| Kimi 娘 | `kimi-live` | 精灵表 8×9 格（256×288/帧），9 片段按行播放 | [Momoyeyu/kimi-chan-pet](https://github.com/Momoyeyu/kimi-chan-pet) → `kimi-chan/spritesheet.png` + `pet.json` | Momoyeyu（致敬 ZipZipPipe 原设） | CC BY-NC 4.0（角色美术与桌宠素材；代码 MIT） | 复制精灵表，生成 640×720 静态 poster 层与 512×576 缩略图，按状态映射动画行 |
+
+> 默认展示：存在本地角色包且用户未显式选回内置占位时，启动自动选择本地动态包（priority：deepseek-live 100 > claude-live 90 > kimi-live 80）；选择不写回 config.json。GPT / Qwen / MiniMax 暂无可直接接入的清晰授权动态素材，保留 v1 静态包。
+
 ## 2. 许可分级与注意事项
 
 ### 2.1 ZipZipPipe 原设（Claude / GPT 全身、Kimi / Qwen 全身原图）
@@ -68,6 +80,6 @@
 
 ## 5. 本地角色包格式与校验
 
-- 格式：`aijiang-character` v1，见 [character-pack-format.md](character-pack-format.md)。
-- 位置：`~/Library/Application Support/Aijiang/characters/<pack-id>/`（目录 0700、文件 0600），每包 `character.json` + `layers/main.png`。
-- 宿主启动时以 `characters-scan` 校验并记录日志；本轮实测 11 个包全部接受（accepted=11, rejected=0），并在自绘壁纸层（`aurora-night`）上逐包截图验证，头发 / 外轮廓 1:1 局部放大无白雾、白边或毛刺。
+- 格式：`aijiang-character` v1（静态）/ v2（动态），见 [character-pack-format.md](character-pack-format.md) 与 [ADR-0013](adr/0013-dynamic-character-runtime.md)。
+- 位置：`~/Library/Application Support/Aijiang/characters/<pack-id>/`（目录 0700、文件 0600）；v1 每包 `character.json` + `layers/main.png`，v2 另含 `layers/`（含 `layers/expr/`）、`clips/`（动态 WebP 或精灵表）、`thumb.webp`。
+- 宿主启动时以 `characters-scan` 校验并记录日志；2026-12-23 实测 14 个包（11 个 v1 静态 + 3 个 v2 动态）全部接受（accepted=14, rejected=0）；默认自动选中 `deepseek-live`，三套动态包在自绘壁纸层（`aurora-night`）上完成舞台与状态联动截图验收（`build/review-shots-alive/`，不进 git）。

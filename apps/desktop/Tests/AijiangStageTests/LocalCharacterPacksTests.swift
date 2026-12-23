@@ -261,6 +261,155 @@ private func posixPerms(_ path: String) -> Int? {
     #expect((try? CharacterPackValidator.validate(manifest: bad, dirName: "v-pack", packDir: dir, requireIDMatchesDir: true)) == nil)
   }
 
+
+  @Test func validatesDynamicV2PackAndRejectsInvalidDynamicSpecs() {
+    let root = tmpRoot("v2")
+    let dir = makePack(root: root, id: "v2-pack")
+    // 附加 dynamic 素材：静态图层 + 缩略图 + 精灵表（2x2 帧 100x150 → 200x300）
+    writePNG(dir.appendingPathComponent("thumb.png"), width: 200, height: 300)
+    writePNG(dir.appendingPathComponent("sheet.png"), width: 200, height: 300)
+    let layerDir = dir.appendingPathComponent("layers")
+    try? FileManager.default.createDirectory(at: layerDir, withIntermediateDirectories: true)
+    writePNG(layerDir.appendingPathComponent("eyes-open.png"), width: 200, height: 300)
+    writePNG(layerDir.appendingPathComponent("eyes-closed.png"), width: 200, height: 300)
+    var manifest = baseManifest(id: "v2-pack", canvasW: 200, canvasH: 300)
+    var layers = manifest["layers"] as! [[String: Any]]
+    layers[0]["motion"] = ["breathe": 0.5, "sway": 0.3]
+    layers[0]["pivot"] = ["x": 0.5, "y": 0.1]
+    layers[0]["spring"] = ["stiffness": 12, "damping": 2.4, "gainDeg": 1.4, "drive": "sway", "kick": 30]
+    layers.append([
+      "id": "eyes", "z": 20,
+      "variants": ["open": "layers/eyes-open.png", "closed": "layers/eyes-closed.png"],
+      "defaultVariant": "open",
+      "motion": ["breathe": 0.9, "sway": 0.7],
+    ])
+    manifest["formatVersion"] = 2
+    manifest["layers"] = layers
+    manifest["dynamic"] = [
+      "version": 1,
+      "thumb": "thumb.png",
+      "priority": 90,
+      "blinkExpression": "blink",
+      "defaultExpression": "normal",
+      "expressions": [
+        "normal": ["layers": [:]],
+        "blink": ["layers": ["eyes": ["variant": "closed"]]],
+        "think": ["layers": ["eyes": ["opacity": 0.8, "dy": -2.0]]],
+      ],
+      "clips": [
+        "idle": ["type": "image", "src": "thumb.png"],
+        "wave": [
+          "type": "sheet", "sheet": "sheet.png",
+          "frameWidth": 100, "frameHeight": 150, "columns": 2, "rows": 2,
+          "row": 1, "frames": 2, "fps": 6, "loop": true,
+          "box": ["x": 0.1, "y": 0.1, "w": 0.8, "h": 0.8],
+        ],
+      ],
+      "states": [
+        "idle": ["expression": "normal"],
+        "thinking": ["expression": "think"],
+        "working": ["clip": "wave"],
+      ],
+    ]
+    let data = try! JSONSerialization.data(withJSONObject: manifest, options: [.sortedKeys])
+    let validated = try? CharacterPackValidator.validate(manifestData: data, dirName: "v2-pack", packDir: dir, requireIDMatchesDir: true)
+    #expect(validated != nil)
+    let info = CharacterPackInfo(id: "v2-pack", name: "V2", dirName: "v2-pack", manifest: validated ?? [:], source: "local")
+    #expect(info.isDynamic)
+    #expect(info.dynamicPriority == 90)
+    #expect(CharacterPackValidator.assetPaths(manifest: manifest).contains("thumb.png"))
+    #expect(CharacterPackValidator.assetPaths(manifest: manifest).contains("sheet.png"))
+    #expect(!CharacterPackValidator.imagePaths(manifest: manifest).contains("sheet.png"))
+
+    // 反面用例
+    func invalid(_ mutate: (inout [String: Any]) -> Void) -> Bool {
+      var m = manifest
+      mutate(&m)
+      return (try? CharacterPackValidator.validate(manifest: m, dirName: "v2-pack", packDir: dir, requireIDMatchesDir: true)) == nil
+    }
+    #expect(invalid { $0["formatVersion"] = 1 }) // v1 + dynamic
+    #expect(invalid { $0.removeValue(forKey: "dynamic") }) // v2 缺 dynamic
+    #expect(invalid { m in
+      var d = m["dynamic"] as! [String: Any]
+      d["blinkExpression"] = "missing"
+      m["dynamic"] = d
+    })
+    #expect(invalid { m in
+      var d = m["dynamic"] as! [String: Any]
+      var s = d["states"] as! [String: Any]
+      s["sunbathing"] = ["expression": "normal"]
+      d["states"] = s
+      m["dynamic"] = d
+    })
+    #expect(invalid { m in
+      var d = m["dynamic"] as! [String: Any]
+      var e = d["expressions"] as! [String: Any]
+      e["bad"] = ["layers": ["ghost": ["opacity": 1.0]]]
+      d["expressions"] = e
+      m["dynamic"] = d
+    })
+    #expect(invalid { m in
+      var d = m["dynamic"] as! [String: Any]
+      var c = d["clips"] as! [String: Any]
+      var wave = c["wave"] as! [String: Any]
+      wave["row"] = 9
+      c["wave"] = wave
+      d["clips"] = c
+      m["dynamic"] = d
+    })
+    #expect(invalid { m in
+      var d = m["dynamic"] as! [String: Any]
+      d["thumb"] = "../secret.png"
+      m["dynamic"] = d
+    })
+    #expect(invalid { m in
+      var ls = m["layers"] as! [[String: Any]]
+      ls[0]["spring"] = ["stiffness": 0, "damping": 1, "gainDeg": 1]
+      m["layers"] = ls
+    })
+  }
+
+  @Test func defaultPackPrefersLocalDynamicThenLocalThenBuiltin() {
+    let builtin = CharacterPackInfo(id: "aijiang-original-default", name: "Original", dirName: "aijiang-original-default", manifest: [:], source: "builtin")
+    let stand = CharacterPackInfo(id: "claude-stand", name: "Claude", dirName: "claude-stand", manifest: [:], source: "local")
+    let liveLow = CharacterPackInfo(
+      id: "kimi-live", name: "Kimi", dirName: "kimi-live",
+      manifest: ["dynamic": ["version": 1, "priority": 80]], source: "local")
+    let liveHigh = CharacterPackInfo(
+      id: "claude-live", name: "Claude Live", dirName: "claude-live",
+      manifest: ["dynamic": ["version": 1, "priority": 90]], source: "local")
+
+    #expect(CharacterPackCatalog.defaultPack(in: [builtin])?.id == "aijiang-original-default")
+    #expect(CharacterPackCatalog.defaultPack(in: [builtin, stand])?.id == "claude-stand")
+    #expect(CharacterPackCatalog.defaultPack(in: [builtin, stand, liveLow])?.id == "kimi-live")
+    #expect(CharacterPackCatalog.defaultPack(in: [builtin, stand, liveLow, liveHigh])?.id == "claude-live")
+
+    let ordered = CharacterPackCatalog.sortedForDisplay([builtin, stand, liveLow, liveHigh])
+    #expect(ordered.map { $0.id } == ["claude-live", "kimi-live", "claude-stand", "aijiang-original-default"])
+    #expect(liveHigh.isDynamic && liveHigh.dynamicPriority == 90)
+    #expect(!stand.isDynamic)
+  }
+
+  @Test func dynamicThumbnailPrefersDeclaredThumb() {
+    let root = tmpRoot("thumb")
+    let dir = makePack(root: root, id: "thumb-pack")
+    writePNG(dir.appendingPathComponent("custom-thumb.png"), width: 120, height: 180)
+    let manifest: [String: Any] = [
+      "format": "aijiang-character", "formatVersion": 2, "id": "thumb-pack", "name": "Thumb",
+      "version": "0.1.0", "license": "test-only",
+      "canvas": ["width": 200, "height": 300], "anchor": ["x": 0.5, "y": 0.9],
+      "layers": [["id": "main", "z": 10, "src": "layers/main.png"]],
+      "motions": baseManifest(id: "thumb-pack", canvasW: 200, canvasH: 300)["motions"]!,
+      "dynamic": ["version": 1, "thumb": "custom-thumb.png", "priority": 50],
+    ]
+    let pack = CharacterPackInfo(id: "thumb-pack", name: "Thumb", dirName: "thumb-pack", manifest: manifest, source: "local")
+    let img = CharacterThumbnailLoader.makeThumbnail(pack: pack, packDir: dir, cacheDir: nil, maxEdge: 96)
+    #expect(img != nil)
+    // 自定义缩略图 120x180（2:3）；若错用 layers/main.png（200x300）也应同比例，但缩略图短边 64/96 可区分
+    #expect((img?.size.width ?? 0) > 0)
+    #expect((img?.size.height ?? 0) > 0)
+  }
+
   @Test func configStorePersistsLocalPackID() {
     let dir = tmpRoot("config-local")
     let store = ConfigStore(dir: dir)

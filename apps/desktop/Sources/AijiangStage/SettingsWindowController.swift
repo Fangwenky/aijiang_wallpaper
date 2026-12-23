@@ -276,8 +276,8 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
 
     // 5) 本地角色包：卡片可选并持久化，菜单「角色」子菜单可切回
     let localPacks = vm.packs.filter { $0.source == "local" }
-    if let local = localPacks.first {
-      let originalId = c.activePack?.id ?? ""
+    let originalId = c.activePack?.id ?? ""
+    if let local = localPacks.first(where: { $0.id != originalId }) {
       let cardHasLocal = vm.packs.contains(where: { $0.id == local.id && $0.source == "local" })
       vm.selectCharacter(local.id)
       let switchedActive = c.activePack?.id == local.id

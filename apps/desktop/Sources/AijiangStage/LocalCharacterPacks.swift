@@ -11,6 +11,10 @@ struct CharacterPackInfo {
   let manifest: [String: Any]
   /// "builtin"（随应用分发的 resources/characters/）或 "local"（用户应用数据目录 characters/）
   let source: String
+
+  var dynamicSpec: [String: Any]? { manifest["dynamic"] as? [String: Any] }
+  var isDynamic: Bool { dynamicSpec != nil }
+  var dynamicPriority: Int { (dynamicSpec?["priority"] as? NSNumber)?.intValue ?? 50 }
 }
 
 struct CharacterPackValidationError: Error, CustomStringConvertible {
@@ -170,8 +174,16 @@ enum CharacterPackValidator {
       throw err("角色包目录必须是普通目录（拒绝符号链接）")
     }
     if raw["format"] as? String != "aijiang-character" { throw err("character.json: format 必须为 aijiang-character") }
-    guard let version = raw["formatVersion"] as? NSNumber, !isJSONBool(version), version.doubleValue == 1 else {
-      throw err("character.json: 仅支持 formatVersion 1")
+    guard let version = raw["formatVersion"] as? NSNumber, !isJSONBool(version),
+          version.doubleValue == 1 || version.doubleValue == 2 else {
+      throw err("character.json: 仅支持 formatVersion 1 或 2")
+    }
+    let formatVersion = Int(version.doubleValue)
+    if formatVersion == 1 && raw["dynamic"] != nil && !(raw["dynamic"] is NSNull) {
+      throw err("character.json: dynamic 需要 formatVersion 2")
+    }
+    if formatVersion == 2 && (raw["dynamic"] == nil || raw["dynamic"] is NSNull) {
+      throw err("character.json: formatVersion 2 必须提供 dynamic")
     }
     let id = try text(raw["id"], "id", 64)
     guard PackPaths.isValidID(id) else { throw err("character.json: id 只能包含小写字母、数字和连字符") }
@@ -195,6 +207,7 @@ enum CharacterPackValidator {
       throw err("character.json: layers 必须是 1..64 个图层的数组")
     }
     var layerIDs = Set<String>()
+    var layerInfo: [String: (hasVariants: Bool, variants: Set<String>)] = [:]
     var imagePaths: [String] = []
     for (i, item) in layers.enumerated() {
       let path = "layers[\(i)]"
@@ -204,6 +217,7 @@ enum CharacterPackValidator {
       _ = try number(l["z"], "\(path).z", -1000, 1000)
       let hasSrc = l["src"] != nil
       let hasVariants = l["variants"] != nil
+      var variantKeys = Set<String>()
       if hasSrc && hasVariants { throw err("character.json: \(path) 不能同时提供 src 与 variants") }
       if hasSrc {
         let src = try PackPaths.safeRelativePath(l["src"], field: "\(path).src", exts: ["png", "webp"])
@@ -212,6 +226,7 @@ enum CharacterPackValidator {
         guard let variants = l["variants"] as? [String: Any], variants.count >= 1, variants.count <= 8 else {
           throw err("character.json: \(path).variants 必须是非空对象（≤8 个变体）")
         }
+        variantKeys = Set(variants.keys)
         for (k, v) in variants {
           guard PackPaths.isValidVariantKey(k) else { throw err("character.json: \(path).variants 的键名不合法") }
           let p = try PackPaths.safeRelativePath(v, field: "\(path).variants.\(k)", exts: ["png", "webp"])
@@ -223,6 +238,25 @@ enum CharacterPackValidator {
         }
       } else {
         throw err("character.json: \(path) 需要 src 或 variants")
+      }
+      layerInfo[lid] = (hasVariants: hasVariants, variants: variantKeys)
+      if let op = l["opacity"], !(op is NSNull) { _ = try number(op, "\(path).opacity", 0, 1) }
+      if let pRaw = l["pivot"], !(pRaw is NSNull) {
+        guard let p = pRaw as? [String: Any] else { throw err("character.json: \(path).pivot 必须是对象") }
+        _ = try number(p["x"], "\(path).pivot.x", 0, 1)
+        _ = try number(p["y"], "\(path).pivot.y", 0, 1)
+      }
+      if let spRaw = l["spring"], !(spRaw is NSNull) {
+        guard let sp = spRaw as? [String: Any] else { throw err("character.json: \(path).spring 必须是对象") }
+        _ = try number(sp["stiffness"], "\(path).spring.stiffness", 0.1, 80)
+        _ = try number(sp["damping"], "\(path).spring.damping", 0, 40)
+        _ = try number(sp["gainDeg"], "\(path).spring.gainDeg", 0, 15)
+        if let kick = sp["kick"], !(kick is NSNull) { _ = try number(kick, "\(path).spring.kick", 0, 180) }
+        if let drive = sp["drive"], !(drive is NSNull) {
+          guard let ds = drive as? String, ds == "sway" || ds == "breath" else {
+            throw err("character.json: \(path).spring.drive 只能是 sway 或 breath")
+          }
+        }
       }
       if let motionRaw = l["motion"] {
         guard let m = motionRaw as? [String: Any] else { throw err("character.json: \(path).motion 必须是对象") }
@@ -287,25 +321,23 @@ enum CharacterPackValidator {
     // 素材文件：存在、普通文件、无符号链接、类型/尺寸/宽高比正确
     let canvasAspect = cw / ch
     for rel in Set(imagePaths).sorted() {
-      guard let url = PackPaths.resolveRegularFile(packDir: packDir, relativePath: rel, allowedExts: ["png", "webp"]) else {
-        throw err("素材路径非法、缺失或为符号链接: \(rel)")
-      }
-      guard let st = PackPaths.lstatStat(url.path) else { throw err("无法读取素材: \(rel)") }
-      guard st.st_size > 0, Int64(st.st_size) <= imageMaxBytes else { throw err("图片大小超限或为空: \(rel)") }
-      guard let source = CGImageSourceCreateWithURL(url as CFURL, nil) else { throw err("无法解析图片: \(rel)") }
-      guard let uti = CGImageSourceGetType(source) as String?, isAllowedImageType(uti) else {
-        throw err("图片类型不支持（仅 png/webp 像素数据）: \(rel)")
-      }
-      guard let props = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],
-            let pw = (props[kCGImagePropertyPixelWidth] as? NSNumber)?.doubleValue,
-            let ph = (props[kCGImagePropertyPixelHeight] as? NSNumber)?.doubleValue,
-            pw > 0, ph > 0 else { throw err("无法读取图片尺寸: \(rel)") }
-      guard pw <= imageMaxEdge, ph <= imageMaxEdge, pw * ph <= imageMaxPixels else {
-        throw err("图片尺寸超限: \(rel) \(Int(pw))x\(Int(ph))")
-      }
+      let (pw, ph) = try imageDimensions(packDir: packDir, rel: rel)
       let aspect = pw / ph
       guard abs(aspect - canvasAspect) / canvasAspect <= aspectTolerance else {
         throw err("图片宽高比与 canvas 不一致: \(rel) (\(Int(pw))x\(Int(ph)) vs \(Int(cw))x\(Int(ch)))")
+      }
+    }
+    // formatVersion 2 的 dynamic 扩展：表情/片段/状态引用 + 动态素材文件校验
+    if let dynRaw = raw["dynamic"], !(dynRaw is NSNull) {
+      let refs = try validateDynamic(dynRaw, layerInfo: layerInfo)
+      var seen = Set<String>()
+      for ref in refs where seen.insert(ref.rel).inserted {
+        let (pw, ph) = try imageDimensions(packDir: packDir, rel: ref.rel)
+        if let sheet = ref.sheet {
+          guard Int(pw) == sheet.frameW * sheet.columns, Int(ph) == sheet.frameH * sheet.rows else {
+            throw err("精灵表尺寸与 columns/rows/frameWidth/frameHeight 不一致: \(ref.rel) (\(Int(pw))x\(Int(ph)))")
+          }
+        }
       }
     }
     if let rel = videoPath {
@@ -328,14 +360,193 @@ enum CharacterPackValidator {
     return raw
   }
 
+  struct DynamicAssetRef {
+    let rel: String
+    let sheet: (frameW: Int, frameH: Int, columns: Int, rows: Int)?
+  }
+
+  static let visualStateNames: Set<String> = [
+    "idle", "thinking", "working", "waiting", "done", "error", "click",
+    "reading", "tea", "nap", "sleep", "daze", "focus", "break",
+  ]
+
+  static func isValidNameKey(_ s: String) -> Bool {
+    let chars = Array(s)
+    guard chars.count >= 1, chars.count <= 32, let f = chars.first else { return false }
+    guard (f >= "a" && f <= "z") || (f >= "0" && f <= "9") else { return false }
+    for c in chars {
+      guard (c >= "a" && c <= "z") || (c >= "0" && c <= "9") || c == "_" || c == "-" else { return false }
+    }
+    return true
+  }
+
+  private static func checkBox(_ raw: Any?, path: String) throws {
+    guard let r = raw else { return }
+    guard let b = r as? [String: Any] else { throw err("character.json: \(path) 必须是对象") }
+    let x = try number(b["x"] ?? 0, "\(path).x", 0, 1)
+    let y = try number(b["y"] ?? 0, "\(path).y", 0, 1)
+    let w = try number(b["w"] ?? 1, "\(path).w", 0.01, 1)
+    let h = try number(b["h"] ?? 1, "\(path).h", 0.01, 1)
+    guard x + w <= 1.001, y + h <= 1.001 else { throw err("character.json: \(path) 超出画布范围") }
+  }
+
+  /// 校验 dynamic 扩展结构（与渲染层 checkDynamic 同一套规则），返回引用的动态素材列表。
+  static func validateDynamic(
+    _ raw: Any,
+    layerInfo: [String: (hasVariants: Bool, variants: Set<String>)]
+  ) throws -> [DynamicAssetRef] {
+    guard let d = raw as? [String: Any] else { throw err("character.json: dynamic 必须是对象") }
+    guard let v = d["version"] as? NSNumber, !isJSONBool(v), v.doubleValue == 1 else {
+      throw err("character.json: dynamic.version 仅支持 1")
+    }
+    var refs: [DynamicAssetRef] = []
+    if let thumbRaw = d["thumb"], !(thumbRaw is NSNull) {
+      let rel = try PackPaths.safeRelativePath(thumbRaw, field: "dynamic.thumb", exts: ["png", "webp"])
+      refs.append(DynamicAssetRef(rel: rel, sheet: nil))
+    }
+    if let pRaw = d["priority"], !(pRaw is NSNull) { _ = try number(pRaw, "dynamic.priority", 0, 1000) }
+
+    var exprNames = Set<String>()
+    if let exprRaw = d["expressions"], !(exprRaw is NSNull) {
+      guard let exprs = exprRaw as? [String: Any], exprs.count >= 1, exprs.count <= 32 else {
+        throw err("character.json: dynamic.expressions 必须是 1..32 个表情的对象")
+      }
+      for (name, specRaw) in exprs {
+        guard isValidNameKey(name) else { throw err("character.json: dynamic.expressions 的键名不合法: \(name)") }
+        let path = "dynamic.expressions.\(name)"
+        guard let spec = specRaw as? [String: Any] else { throw err("character.json: \(path) 必须是对象") }
+        guard let layers = spec["layers"] as? [String: Any] else { throw err("character.json: \(path).layers 必须是对象") }
+        for (lid, ovRaw) in layers {
+          let op = "\(path).layers.\(lid)"
+          guard let info = layerInfo[lid] else { throw err("character.json: \(op) 引用了不存在的图层") }
+          guard let ov = ovRaw as? [String: Any] else { throw err("character.json: \(op) 必须是对象") }
+          if let x = ov["opacity"], !(x is NSNull) { _ = try number(x, "\(op).opacity", 0, 1) }
+          if let x = ov["dx"], !(x is NSNull) { _ = try number(x, "\(op).dx", -400, 400) }
+          if let x = ov["dy"], !(x is NSNull) { _ = try number(x, "\(op).dy", -400, 400) }
+          if let x = ov["rot"], !(x is NSNull) { _ = try number(x, "\(op).rot", -30, 30) }
+          if let x = ov["scaleX"], !(x is NSNull) { _ = try number(x, "\(op).scaleX", 0.2, 3) }
+          if let x = ov["scaleY"], !(x is NSNull) { _ = try number(x, "\(op).scaleY", 0.2, 3) }
+          if let x = ov["variant"], !(x is NSNull) {
+            let vname = try text(x, "\(op).variant", 24)
+            guard info.hasVariants else { throw err("character.json: \(op).variant 只能用于提供 variants 的图层") }
+            guard info.variants.contains(vname) else { throw err("character.json: \(op).variant 必须是图层已有变体") }
+          }
+        }
+        exprNames.insert(name)
+      }
+    }
+
+    var clipNames = Set<String>()
+    if let clipsRaw = d["clips"], !(clipsRaw is NSNull) {
+      guard let clips = clipsRaw as? [String: Any], clips.count >= 1, clips.count <= 24 else {
+        throw err("character.json: dynamic.clips 必须是 1..24 个片段的非空对象")
+      }
+      for (name, specRaw) in clips {
+        guard isValidNameKey(name) else { throw err("character.json: dynamic.clips 的键名不合法: \(name)") }
+        let path = "dynamic.clips.\(name)"
+        guard let clip = specRaw as? [String: Any] else { throw err("character.json: \(path) 必须是对象") }
+        guard let type = clip["type"] as? String, type == "image" || type == "sheet" else {
+          throw err("character.json: \(path).type 只能是 image 或 sheet")
+        }
+        try checkBox(clip["box"], path: "\(path).box")
+        if let oRaw = clip["opacity"], !(oRaw is NSNull) { _ = try number(oRaw, "\(path).opacity", 0, 1) }
+        if type == "image" {
+          guard clip["sheet"] == nil else { throw err("character.json: \(path) 为 image 类型时不能提供 sheet") }
+          let rel = try PackPaths.safeRelativePath(clip["src"], field: "\(path).src", exts: ["png", "webp"])
+          refs.append(DynamicAssetRef(rel: rel, sheet: nil))
+        } else {
+          guard clip["src"] == nil else { throw err("character.json: \(path) 为 sheet 类型时不能提供 src") }
+          let rel = try PackPaths.safeRelativePath(clip["sheet"], field: "\(path).sheet", exts: ["png", "webp"])
+          let fw = try number(clip["frameWidth"], "\(path).frameWidth", 8, 2048)
+          let fh = try number(clip["frameHeight"], "\(path).frameHeight", 8, 2048)
+          let cols = try number(clip["columns"], "\(path).columns", 1, 32)
+          let rows = try number(clip["rows"], "\(path).rows", 1, 32)
+          if let rowRaw = clip["row"], !(rowRaw is NSNull) { _ = try number(rowRaw, "\(path).row", 0, rows - 1) }
+          if let frRaw = clip["frames"], !(frRaw is NSNull) { _ = try number(frRaw, "\(path).frames", 1, cols) }
+          if let fpsRaw = clip["fps"], !(fpsRaw is NSNull) { _ = try number(fpsRaw, "\(path).fps", 1, 30) }
+          if let loopRaw = clip["loop"], !(loopRaw is NSNull) { _ = try boolValue(loopRaw, "\(path).loop") }
+          refs.append(DynamicAssetRef(rel: rel, sheet: (Int(fw), Int(fh), Int(cols), Int(rows))))
+        }
+        clipNames.insert(name)
+      }
+    }
+
+    for key in ["blinkExpression", "defaultExpression"] {
+      if let vRaw = d[key], !(vRaw is NSNull) {
+        let name = try text(vRaw, "dynamic.\(key)", 32)
+        guard exprNames.contains(name) else {
+          throw err("character.json: dynamic.\(key) 必须存在于 dynamic.expressions")
+        }
+      }
+    }
+
+    if let statesRaw = d["states"], !(statesRaw is NSNull) {
+      guard let states = statesRaw as? [String: Any] else { throw err("character.json: dynamic.states 必须是对象") }
+      for (stateName, specRaw) in states {
+        guard visualStateNames.contains(stateName) else {
+          throw err("character.json: dynamic.states 的状态名不合法: \(stateName)")
+        }
+        guard let spec = specRaw as? [String: Any] else {
+          throw err("character.json: dynamic.states.\(stateName) 必须是对象")
+        }
+        var hasAny = false
+        if let eRaw = spec["expression"], !(eRaw is NSNull) {
+          let name = try text(eRaw, "dynamic.states.\(stateName).expression", 32)
+          guard exprNames.contains(name) else {
+            throw err("character.json: dynamic.states.\(stateName).expression 未定义")
+          }
+          hasAny = true
+        }
+        if let cRaw = spec["clip"], !(cRaw is NSNull) {
+          let name = try text(cRaw, "dynamic.states.\(stateName).clip", 32)
+          guard clipNames.contains(name) else {
+            throw err("character.json: dynamic.states.\(stateName).clip 未定义")
+          }
+          hasAny = true
+        }
+        guard hasAny else { throw err("character.json: dynamic.states.\(stateName) 需要 expression 或 clip") }
+      }
+    }
+    return refs
+  }
+
+  private static func imageDimensions(packDir: URL, rel: String) throws -> (Double, Double) {
+    guard let url = PackPaths.resolveRegularFile(packDir: packDir, relativePath: rel, allowedExts: ["png", "webp"]) else {
+      throw err("素材路径非法、缺失或为符号链接: \(rel)")
+    }
+    guard let st = PackPaths.lstatStat(url.path) else { throw err("无法读取素材: \(rel)") }
+    guard st.st_size > 0, Int64(st.st_size) <= imageMaxBytes else { throw err("图片大小超限或为空: \(rel)") }
+    guard let source = CGImageSourceCreateWithURL(url as CFURL, nil) else { throw err("无法解析图片: \(rel)") }
+    guard let uti = CGImageSourceGetType(source) as String?, isAllowedImageType(uti) else {
+      throw err("图片类型不支持（仅 png/webp 像素数据）: \(rel)")
+    }
+    guard let props = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],
+          let pw = (props[kCGImagePropertyPixelWidth] as? NSNumber)?.doubleValue,
+          let ph = (props[kCGImagePropertyPixelHeight] as? NSNumber)?.doubleValue,
+          pw > 0, ph > 0 else { throw err("无法读取图片尺寸: \(rel)") }
+    guard pw <= imageMaxEdge, ph <= imageMaxEdge, pw * ph <= imageMaxPixels else {
+      throw err("图片尺寸超限: \(rel) \(Int(pw))x\(Int(ph))")
+    }
+    return (pw, ph)
+  }
+
   static func isAllowedImageType(_ uti: String) -> Bool {
     if uti == UTType.png.identifier || uti == UTType.webP.identifier { return true }
     guard let t = UTType(uti) else { return false }
     return t.conforms(to: .png) || t.conforms(to: .webP)
   }
 
-  /// 角色包清单引用的全部相对资源路径（分层图片 + 可选视频 + 可选台词）。
+  /// 角色包清单引用的全部相对资源路径（分层图片 + 可选视频 + 可选台词 + dynamic 缩略图/片段）。
   static func assetPaths(manifest: [String: Any]) -> [String] {
+    var out = layerImagePaths(manifest: manifest)
+    if let video = manifest["video"] as? [String: Any], let src = video["src"] as? String { out.append(src) }
+    if let d = manifest["dialogue"] as? String { out.append(d) }
+    out.append(contentsOf: dynamicAssetPaths(manifest: manifest))
+    return out
+  }
+
+  /// 仅静态图层图片（带 variants 的全部变体）。
+  static func layerImagePaths(manifest: [String: Any]) -> [String] {
     var out: [String] = []
     if let layers = manifest["layers"] as? [[String: Any]] {
       for l in layers {
@@ -345,13 +556,27 @@ enum CharacterPackValidator {
         }
       }
     }
-    if let video = manifest["video"] as? [String: Any], let src = video["src"] as? String { out.append(src) }
-    if let d = manifest["dialogue"] as? String { out.append(d) }
     return out
   }
 
+  /// dynamic 扩展引用的缩略图与片段素材（不参与大图预缩放缓存，避免精灵表帧尺寸被破坏）。
+  static func dynamicAssetPaths(manifest: [String: Any]) -> [String] {
+    guard let d = manifest["dynamic"] as? [String: Any] else { return [] }
+    var out: [String] = []
+    if let t = d["thumb"] as? String { out.append(t) }
+    if let clips = d["clips"] as? [String: Any] {
+      for (_, v) in clips {
+        guard let c = v as? [String: Any], let type = c["type"] as? String else { continue }
+        if type == "image", let s = c["src"] as? String { out.append(s) }
+        if type == "sheet", let s = c["sheet"] as? String { out.append(s) }
+      }
+    }
+    return out
+  }
+
+  /// 预缩放缓存处理的图片集合：仅静态图层（动态片段/精灵表按原尺寸使用）。
   static func imagePaths(manifest: [String: Any]) -> [String] {
-    assetPaths(manifest: manifest).filter { ["png", "webp"].contains(($0 as NSString).pathExtension.lowercased()) }
+    layerImagePaths(manifest: manifest).filter { ["png", "webp"].contains(($0 as NSString).pathExtension.lowercased()) }
   }
 }
 
@@ -436,6 +661,37 @@ enum LocalCharacterPackScanner {
 /// 内置包 + 本地包合并：同名时用户本地优先（覆盖内置），但保留内置默认角色 id 不被覆盖；
 /// 列表顺序：内置在前（按 id），本地追加在后（按 id）。
 enum CharacterPackCatalog {
+  static let builtinDefaultID = "aijiang-original-default"
+
+  /// 设置/引导页展示顺序：本地动态包（priority 高者优先）→ 本地其它包 → 内置包。
+  static func sortedForDisplay(_ packs: [CharacterPackInfo]) -> [CharacterPackInfo] {
+    let localDynamic = packs.filter { $0.source == "local" && $0.isDynamic }.sorted {
+      if $0.dynamicPriority != $1.dynamicPriority { return $0.dynamicPriority > $1.dynamicPriority }
+      return $0.id < $1.id
+    }
+    let localOther = packs.filter { $0.source == "local" && !$0.isDynamic }.sorted { $0.id < $1.id }
+    let builtin = packs.filter { $0.source != "local" }.sorted { $0.id < $1.id }
+    return localDynamic + localOther + builtin
+  }
+
+  /// 本地包里的默认角色：优先动态包（dynamic.priority 高者），其次按 id 排序的其它本地包。
+  static func defaultLocalPack(in packs: [CharacterPackInfo]) -> CharacterPackInfo? {
+    let locals = packs.filter { $0.source == "local" }
+    guard !locals.isEmpty else { return nil }
+    return locals.sorted {
+      if $0.isDynamic != $1.isDynamic { return $0.isDynamic }
+      if $0.isDynamic && $1.isDynamic && $0.dynamicPriority != $1.dynamicPriority {
+        return $0.dynamicPriority > $1.dynamicPriority
+      }
+      return $0.id < $1.id
+    }.first
+  }
+
+  /// 默认角色规则：本地动态包 → 本地其它包 → 内置原创占位（仅在没有任何本地包时回退）。
+  static func defaultPack(in packs: [CharacterPackInfo]) -> CharacterPackInfo? {
+    defaultLocalPack(in: packs) ?? packs.first { $0.id == builtinDefaultID } ?? packs.first
+  }
+
   static func merge(builtin: [CharacterPackInfo], local: [CharacterPackInfo], log: (String, [String: Any]) -> Void) -> [CharacterPackInfo] {
     var out = builtin.sorted { $0.id < $1.id }
     var localAppended: [CharacterPackInfo] = []

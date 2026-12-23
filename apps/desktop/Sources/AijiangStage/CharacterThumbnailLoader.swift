@@ -32,6 +32,13 @@ final class CharacterThumbnailLoader {
   /// 把角色包里的静态图层按 z 从底到顶合成为一张 ≤ maxEdge 的缩略图（跳过视频图层）。
   /// 内置占位角色由 8 张整画布分层 PNG 组成，只取单层会得到光环保留环，因此必须合成。
   static func makeThumbnail(pack: CharacterPackInfo, packDir: URL, cacheDir: URL?, maxEdge: Int = 192) -> NSImage? {
+    // 动态角色优先使用清单声明的 dynamic.thumb（静态合成会把默认隐藏的闭眼/张嘴等部件误叠上去）
+    if let dyn = pack.manifest["dynamic"] as? [String: Any],
+       let thumbRel = dyn["thumb"] as? String,
+       let url = PackResources.resolve(rel: thumbRel, packDir: packDir, cacheDir: cacheDir),
+       let cg = loadDownsampled(url, maxEdge: maxEdge) {
+      return NSImage(cgImage: cg, size: NSSize(width: cg.width, height: cg.height))
+    }
     guard let layers = pack.manifest["layers"] as? [[String: Any]], !layers.isEmpty else { return nil }
     let sorted = layers.sorted { (($0["z"] as? NSNumber)?.doubleValue ?? 0) < (($1["z"] as? NSNumber)?.doubleValue ?? 0) }
 
@@ -44,6 +51,7 @@ final class CharacterThumbnailLoader {
     var images: [CGImage] = []
     for layer in sorted {
       if layer["video"] != nil || layer["videoSrc"] != nil { continue }
+      if let op = layer["opacity"] as? NSNumber, op.doubleValue <= 0.01 { continue }
       var rel: String?
       if let variants = layer["variants"] as? [String: Any] {
         let dv = (layer["defaultVariant"] as? String) ?? variants.keys.sorted().first ?? "open"

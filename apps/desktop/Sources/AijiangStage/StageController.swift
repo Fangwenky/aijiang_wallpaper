@@ -304,7 +304,10 @@ final class StageController: NSObject, NSApplicationDelegate, NSMenuDelegate {
     if let i = userConfig.idleSec { idleSecSetting = max(1, min(86400, i)) }
     if let requested = userConfig.characterPack,
        let hit = packs.first(where: { $0.id == requested || $0.dirName == requested }) {
-      activePack = hit
+      // 本地存在角色包时忽略未显式选择的内置占位默认值，保持自动选中的本地 AI 娘，不写回 config.json
+      if !placeholderOverriddenByLocal(hit) {
+        activePack = hit
+      }
     }
   }
 
@@ -607,11 +610,16 @@ final class StageController: NSObject, NSApplicationDelegate, NSMenuDelegate {
       self?.captureRejected(event: event, fields: fields)
       self?.logEvent(event, fields)
     })
-    if let prevID = prevID, let hit = packs.first(where: { $0.id == prevID }) {
+    if let prevID = prevID, let hit = packs.first(where: { $0.id == prevID }), !placeholderOverriddenByLocal(hit) {
       activePack = hit
-    } else if let def = packs.first(where: { $0.id == "aijiang-original-default" }) ?? packs.first {
+    } else if let def = CharacterPackCatalog.defaultPack(in: packs) {
       activePack = def
-      updateUserConfig { $0.characterPack = def.id }
+      logEvent("character-auto-selected", [
+        "packId": def.id,
+        "reason": "rescan-fallback",
+        "dynamic": def.isDynamic,
+        "source": def.source,
+      ])
     }
     logEvent("characters-rescanned", [
       "charsDir": charactersDir?.path ?? "",
@@ -658,13 +666,50 @@ final class StageController: NSObject, NSApplicationDelegate, NSMenuDelegate {
     return nil
   }
 
+  /// 选择当前角色：
+  /// 1) CLI `--character` 显式指定可强制任意角色；
+  /// 2) config.json 指向本地包或用户显式选择的角色时尊重配置；
+  /// 3) 本地存在角色包时忽略内置占位默认值，自动选本地动态包（priority 高者优先）→ 本地其它包；
+  /// 4) 仅在没有任何本地包时回退内置原创占位。自动选择不写回 config.json。
+  /// 内置占位默认值在存在本地角色包且用户未显式选回内置占位时，被自动本地角色覆盖。
+  /// （用户显式选择内置占位 → characterPackExplicit=true 且配置值为内置占位 id，则保留选择）
+  private func placeholderOverriddenByLocal(_ pack: CharacterPackInfo) -> Bool {
+    guard pack.source == "builtin", pack.id == CharacterPackCatalog.builtinDefaultID else { return false }
+    guard packs.contains(where: { $0.source == "local" }) else { return false }
+    if userConfig.characterPackExplicit == true, userConfig.characterPack == CharacterPackCatalog.builtinDefaultID { return false }
+    return true
+  }
+
   private func resolveActivePack() -> CharacterPackInfo? {
-    let requested = options.character ?? userConfig.characterPack
-    if let req = requested {
-      if let hit = packs.first(where: { $0.id == req || $0.dirName == req }) { return hit }
+    if let forced = options.character, !forced.isEmpty {
+      if let hit = packs.first(where: { $0.id == forced || $0.dirName == forced }) {
+        logEvent("character-selected", ["packId": hit.id, "reason": "cli-override", "dynamic": hit.isDynamic])
+        return hit
+      }
+      logEvent("warning", ["message": "character pack not found", "requested": forced])
+    }
+    if let req = userConfig.characterPack,
+       let hit = packs.first(where: { $0.id == req || $0.dirName == req }) {
+      if !placeholderOverriddenByLocal(hit) {
+        logEvent("character-selected", ["packId": hit.id, "reason": "config", "dynamic": hit.isDynamic])
+        return hit
+      }
+    } else if let req = userConfig.characterPack {
       logEvent("warning", ["message": "character pack not found, fallback to default", "requested": req])
     }
-    if let def = packs.first(where: { $0.id == "aijiang-original-default" }) { return def }
+    if let local = CharacterPackCatalog.defaultLocalPack(in: packs) {
+      logEvent("character-auto-selected", [
+        "packId": local.id,
+        "reason": "local-preferred",
+        "dynamic": local.isDynamic,
+        "priority": local.dynamicPriority,
+      ])
+      return local
+    }
+    if let def = packs.first(where: { $0.id == CharacterPackCatalog.builtinDefaultID }) {
+      logEvent("character-auto-selected", ["packId": def.id, "reason": "no-local-packs", "dynamic": false])
+      return def
+    }
     return packs.first
   }
 
@@ -1382,7 +1427,7 @@ final class StageController: NSObject, NSApplicationDelegate, NSMenuDelegate {
     guard let id = sender.representedObject as? String, let pack = packs.first(where: { $0.id == id }) else { return }
     if pack.id == activePack?.id { return }
     logEvent("character-changed", ["packId": pack.id])
-    updateUserConfig { $0.characterPack = pack.id }
+    updateUserConfig { $0.characterPack = pack.id; $0.characterPackExplicit = true }
     settingsController?.refresh()
   }
 
@@ -1446,7 +1491,8 @@ final class StageController: NSObject, NSApplicationDelegate, NSMenuDelegate {
         mi.representedObject = pack.id
         mi.state = pack.id == activePack?.id ? .on : .off
         mi.isEnabled = !disabled
-        mi.toolTip = "\(pack.name)（\(pack.source == "local" ? "本地" : "内置")）"
+        let dynamicTag = pack.isDynamic ? " · 动态" : ""
+        mi.toolTip = "\(pack.name)（\(pack.source == "local" ? "本地" : "内置")\(dynamicTag)）"
         sub.addItem(mi)
       }
       sub.addItem(.separator())
@@ -1947,6 +1993,9 @@ final class StageController: NSObject, NSApplicationDelegate, NSMenuDelegate {
       "localPacks": packs.filter { $0.source == "local" }.map { $0.id },
       "packId": activePack?.id ?? "",
       "packSource": activePack?.source ?? "",
+      "packDynamic": activePack?.isDynamic ?? false,
+      "packPriority": activePack?.dynamicPriority ?? 0,
+      "dynamicPacks": packs.filter { $0.isDynamic }.map { $0.id },
       "rendererRequested": rendererSetting(),
       "fps": fpsSetting,
       "idleSec": idleSecSetting,

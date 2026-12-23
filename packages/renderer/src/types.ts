@@ -1,4 +1,4 @@
-// AI 酱角色包格式 v1（Aijiang Character Pack）与舞台渲染层共享类型。
+// AI 酱角色包格式 v1/v2（Aijiang Character Pack）与舞台渲染层共享类型。
 export type RendererKind = 'pixi' | 'canvas' | 'css';
 export type RendererSetting = 'auto' | RendererKind;
 
@@ -21,6 +21,22 @@ export interface LayerMotion {
   blink?: boolean;
 }
 
+export type SpringDrive = 'sway' | 'breath';
+
+/** 图层弹簧物理：围绕 pivot 的阻尼摆动（头发 / 裙摆 / 飘带），由待机摇摆与点击冲击驱动。 */
+export interface LayerSpring {
+  /** 弹簧刚度（1/s²，越大回弹越快） */
+  stiffness: number;
+  /** 阻尼（1/s，越大越快停下） */
+  damping: number;
+  /** 静止目标角度相对驱动相位的最大偏转（度） */
+  gainDeg: number;
+  /** 驱动源：sway（默认，跟随摇摆）或 breath（跟随呼吸） */
+  drive?: SpringDrive;
+  /** 点击瞬间注入的角速度（deg/s，默认 30） */
+  kick?: number;
+}
+
 export interface CharacterLayer {
   id: string;
   z: number;
@@ -31,6 +47,12 @@ export interface CharacterLayer {
   defaultVariant?: string;
   motion?: LayerMotion;
   offset?: { x: number; y: number };
+  /** 图层默认不透明度（0..1，默认 1；用于默认隐藏的表情部件） */
+  opacity?: number;
+  /** 该图层的变换原点（归一化画布坐标，缺省为角色 anchor） */
+  pivot?: CharacterAnchor;
+  /** 可选阻尼弹簧（v2 动态角色包） */
+  spring?: LayerSpring;
 }
 
 export interface MotionSpec {
@@ -38,6 +60,91 @@ export interface MotionSpec {
   sway: { cycleMs: number; translateXPx: number; rotateDeg: number };
   blink: { minIntervalMs: number; maxIntervalMs: number; durationMs: number; doubleChance: number };
   click: { durationMs: number; hopPx: number; squash: number; cooldownMs: number; heartMs?: number };
+}
+
+/** 表情对单个图层的覆盖（未声明的字段沿用图层默认值）。 */
+export interface ExpressionLayerOverride {
+  opacity?: number;
+  /** 画布像素位移 */
+  dx?: number;
+  dy?: number;
+  /** 旋转角度（度） */
+  rot?: number;
+  scaleX?: number;
+  scaleY?: number;
+  /** 切换到该图层变体（仅当图层提供 variants 时有效） */
+  variant?: string;
+}
+
+export interface ExpressionSpec {
+  /** 图层 id → 覆盖；缺省图层保持默认。空对象表示「默认表情」。 */
+  layers: Record<string, ExpressionLayerOverride>;
+}
+
+export interface ClipBox {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
+/** 动态片段：image（带动画的 WebP，循环播放）或 sheet（精灵表按行逐帧播放）。 */
+export interface ClipSpec {
+  type: 'image' | 'sheet';
+  /** type=image：循环动画 WebP */
+  src?: string;
+  /** type=sheet：精灵表 PNG/WebP */
+  sheet?: string;
+  frameWidth?: number;
+  frameHeight?: number;
+  columns?: number;
+  rows?: number;
+  row?: number;
+  frames?: number;
+  fps?: number;
+  loop?: boolean;
+  /** 片段在逻辑画布中的归一化矩形（默认整画布） */
+  box?: ClipBox;
+  opacity?: number;
+}
+
+export type VisualStateName =
+  | 'idle'
+  | 'thinking'
+  | 'working'
+  | 'waiting'
+  | 'done'
+  | 'error'
+  | 'click'
+  | 'reading'
+  | 'tea'
+  | 'nap'
+  | 'sleep'
+  | 'daze'
+  | 'focus'
+  | 'break';
+
+export interface StateVisual {
+  /** 表情名（dynamic.expressions 的键） */
+  expression?: string;
+  /** 片段名（dynamic.clips 的键） */
+  clip?: string;
+}
+
+/** v2 动态角色包扩展块：表情、状态联动、动态片段与展示排序。 */
+export interface DynamicSpec {
+  version: 1;
+  /** 卡片缩略图（包内相对路径 png/webp；可选） */
+  thumb?: string;
+  /** 本地默认角色选择优先级（0..1000，越大越优先；可选） */
+  priority?: number;
+  /** 眨眼时切换到的表情名（dynamic.expressions 的键） */
+  blinkExpression?: string;
+  /** 默认表情名（缺省使用图层默认状态） */
+  defaultExpression?: string;
+  expressions?: Record<string, ExpressionSpec>;
+  clips?: Record<string, ClipSpec>;
+  states?: Partial<Record<VisualStateName, StateVisual>>;
 }
 
 export type VideoMode = 'background' | 'replace';
@@ -56,7 +163,7 @@ export interface VideoSpec {
 
 export interface CharacterPack {
   format: 'aijiang-character';
-  formatVersion: 1;
+  formatVersion: 1 | 2;
   id: string;
   name: string;
   version: string;
@@ -68,6 +175,8 @@ export interface CharacterPack {
   layers: CharacterLayer[];
   motions: MotionSpec;
   video?: VideoSpec;
+  /** v2：动态角色扩展（表情 / 片段 / 状态映射） */
+  dynamic?: DynamicSpec;
   /** 可选台词包（包内相对路径 .json）；缺省使用内置中文台词 */
   dialogue?: string;
 }
@@ -184,4 +293,8 @@ export interface FrameState {
   blinkClosed: boolean;
   /** 单调毫秒时间戳，供后端需要时使用 */
   nowMs: number;
+  /** v2 动态角色：当前表情名（dynamic.expressions 的键） */
+  expression?: string;
+  /** v2 动态角色：当前动态片段名（dynamic.clips 的键）；激活时替代分层渲染 */
+  clip?: string;
 }

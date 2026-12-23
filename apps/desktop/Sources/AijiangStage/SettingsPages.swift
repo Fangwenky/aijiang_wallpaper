@@ -76,7 +76,7 @@ struct AppearancePage: View {
     VStack(alignment: .leading, spacing: 10) {
       HStack(alignment: .center, spacing: 10) {
         Text("角色").font(.ds(15, .semibold)).foregroundColor(DS.textPrimary)
-        Text("共 \(vm.packs.count) 个 · 内置 \(vm.builtinPackCount) · 本地 \(vm.localPackCount)")
+        Text("共 \(vm.packs.count) 个 · 内置 \(vm.builtinPackCount) · 本地 \(vm.localPackCount)\(vm.dynamicPackCount > 0 ? " · 动态 \(vm.dynamicPackCount)" : "")")
           .font(.ds(12.5))
           .foregroundColor(DS.textTertiary)
         Spacer(minLength: 4)

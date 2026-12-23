@@ -209,7 +209,13 @@ struct CharacterCardView: View {
         }
         .frame(height: 80)
         .frame(maxWidth: .infinity)
-        .overlay(alignment: .topLeading) { sourceBadge.padding(6) }
+        .overlay(alignment: .topLeading) {
+          HStack(spacing: 3) {
+            sourceBadge
+            if pack.isDynamic { dynamicBadge }
+          }
+          .padding(6)
+        }
         .overlay(alignment: .topTrailing) {
           if selected { checkBadge.padding(6) }
         }
@@ -239,8 +245,8 @@ struct CharacterCardView: View {
     .buttonStyle(.plain)
     .onHover { hoverModel.hovering = $0 }
     .animation(reduceMotion ? nil : .easeOut(duration: 0.12), value: hoverModel.hovering)
-    .help("\(pack.name)（\(pack.source == "local" ? "本地" : "内置")）")
-    .accessibilityLabel("\(shortName)，\(pack.source == "local" ? "本地角色包" : "内置角色")")
+    .help("\(pack.name)（\(pack.source == "local" ? "本地" : "内置")\(pack.isDynamic ? " · 动态角色" : "")）")
+    .accessibilityLabel("\(shortName)，\(pack.source == "local" ? "本地角色包" : "内置角色")\(pack.isDynamic ? "，动态角色" : "")")
     .accessibilityAddTraits(selected ? .isSelected : [])
   }
 
@@ -251,6 +257,15 @@ struct CharacterCardView: View {
       .padding(.horizontal, 5)
       .frame(height: 16)
       .background(Capsule().fill(pack.source == "local" ? accent.opacity(0.16) : Color.white.opacity(0.12)))
+  }
+
+  private var dynamicBadge: some View {
+    Text("动态")
+      .font(.ds(9.5, .semibold))
+      .foregroundColor(DS.onAccent)
+      .padding(.horizontal, 5)
+      .frame(height: 16)
+      .background(Capsule().fill(accent))
   }
 
   private var checkBadge: some View {
