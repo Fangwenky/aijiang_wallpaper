@@ -1,6 +1,6 @@
 # 角色形象一致性处理流程（Character Consistency Pipeline）
 
-> 版本：v1（2026-12-23）｜状态：试点已验证｜适用：AI 酱壁纸多状态动态角色差分素材
+> 版本：v2（2026-12-24）｜状态：试点已验证（claude-stand）+ 批量三角色已产出并安装（gpt-stand / qwen-stand / minimax-stand，见 §13）｜适用：AI 酱壁纸多状态动态角色差分素材
 > 关联文档：[角色包格式 v1](../character-pack-format.md)、[壁纸引擎级动态场景设计规范](wallpaper-engine-scenes.md)、[ADR-0007 本地角色包](../adr/0007-local-character-packs.md)
 > 适用工具：MiniMax Photo 插件（`minimax-photo`）宿主图片能力——参考图生图 + 自动抠图；本规范只涉及**素材生产与暂存角色包**，不改 `packages/renderer`、`apps/desktop` 产品代码。
 > 合规约束：试点对象为第三方开源同人立绘，**所有生成物只落 `build/`（已 gitignore），不进公开仓库、不覆盖用户 `~/Library/Application Support/Aijiang/characters/` 现有 11 个角色包**；本仓库只提交本规范文档。
@@ -350,3 +350,116 @@ build/photo-consistency/<character>/          # 全部本地、不进 git；<cha
 | 生图接口无 seed | 用「固定身份描述块 + 图1 + 图2 基线 + 同批生成」替代 | 平台若开放 seed/角色一致性 ID，可替换 §3.1 锚定法 |
 | 单层 variants ≤8 | 试点 5 状态够用 | 运行时新 schema 支持更多状态/分层时再扩展 |
 | 第三方同人素材 | 生成物只在 build（gitignore），未安装、未入库 | 公开发布时只分发原创/已授权角色包 |
+
+---
+
+## 13. 批量角色状态生产记录（2026-12-24，v0.3 迭代 3）
+
+本轮目标：为仍为静态单图、缺状态/表情的 AI 娘补充 5 状态一致差分（`idle / happy / shy / focus / sleep`），用 MiniMax Photo 宿主图片能力（`connector__matrix__generate_image` 图生图 + `connector__matrix__remove_image_background` 抠图）生成，参考图**只用用户本机已有对应角色原立绘 `layers/main.png`**（不使用设定板、拼图或壁纸）。全部 27 次生图（主流程 15 张 + 重试 12 张）与 27 次抠图均成功，无登录/额度/权限卡点。
+
+### 13.1 角色清单与产物路径
+
+| 原包（本机 `~/Library/Application Support/Aijiang/characters/`） | 新增包 id / 安装目录 | 状态图（1080×1920 RGBA） | 拼图 | 暂存 pack | 生成记录 |
+| --- | --- | --- | --- | --- | --- |
+| `gpt-stand`（GPT 白龙娘 · 全身立绘） | `gpt-stand-states`（已安装） | `build/photo-consistency/gpt-stand/states/gpt-{idle,happy,shy,focus,sleep}.png` | `build/photo-consistency/gpt-stand/states-sheet.png` | `build/photo-consistency/gpt-stand/pack/` | `build/photo-consistency/gpt-stand/generation-log.json` |
+| `qwen-stand`（千问娘 · 全身立绘） | `qwen-stand-states`（已安装） | `build/photo-consistency/qwen-stand/states/qwen-{idle,happy,shy,focus,sleep}.png` | `build/photo-consistency/qwen-stand/states-sheet.png` | `build/photo-consistency/qwen-stand/pack/` | `build/photo-consistency/qwen-stand/generation-log.json` |
+| `minimax-stand`（MiniMax 娘 · 章鱼风衣形态） | `minimax-stand-states`（已安装） | `build/photo-consistency/minimax-stand/states/minimax-{idle,happy,shy,focus,sleep}.png` | `build/photo-consistency/minimax-stand/states-sheet.png` | `build/photo-consistency/minimax-stand/pack/` | `build/photo-consistency/minimax-stand/generation-log.json` |
+
+- 每个角色目录还包含：`ref/<char>-ref.png`（浅灰底 #EEEEEE 参考图）、`raw/`（逐字提示词 `gen-idle.json` / `gen-4states.json`、白底原图、上传/生图/抠图返回、`url-*.json`）、`cut/<slug>-<state>.png`（透明抠图）、`cut/_preview-<slug>-edge.png`（深底 + 洋红底 + alpha 掩码目检图）、`states/normalize-report.json`、`states/qa-report.json`、`alt/pose-v1|pose-v2/`（被拒稿存档）。
+- 其他仍为静态的本地包（`deepseek-stand/chibi`、`claude-stand/chibi`、`kimi-stand/chibi`）本轮**未处理**，按 §11 同流程追加即可；`deepseek-live` / `claude-live` / `kimi-live` 已是动态包，不在本轮范围。
+- 批量脚本与提示词配置在 `build/photo-consistency/_tools/`（`characters.json`、`prep_ref.py`、`make_prompts.py`、`fetch_asset.py`、`cut.py`、`normalize.py`、`qa_sheet.py`、`make_pack.py`、`validate_pack.mjs`），位于被 gitignore 的 `build/` 内，不入库。
+
+### 13.2 生成参数与流程增补（相对 §3 / §5 / §7 的实践修正）
+
+| 角色 | 参考图（源 → 上传预处理） | aspect_ratio / area | 原始输出 | 生图批次（共 5 张主流程） |
+| --- | --- | --- | --- | --- |
+| gpt-stand | `layers/main.png` 1012×1856 → 原尺寸浅灰底 | `13:24` / 2K | 1504×2784 | `gen-idle.json`（仅图1）；`gen-4states.json`（图1 原立绘 + 图2 idle 原始输出，4 请求一批） |
+| qwen-stand | `layers/main.png` 3072×5504 → 缩至 1116×2000 浅灰底 | `9:16` / 2K | 1536×2720 | 同上（先出 idle，再由 idle 锁定 4 状态） |
+| minimax-stand | `layers/main.png` 1052×1870 → 原尺寸浅灰底 | `9:16` / 2K | 1536×2720 | 同上 |
+
+本轮在试点规范上新增三条硬规则（后续批量生产照此执行）：
+
+1. **水平锚点回退（补 §5.2）**：原「脚底 5% 行 alpha>128 的 x 均值对齐 x=540」在 GPT 白龙娘上会失效——其拖地裙摆与龙尾在底部偏右，脚底均值落在原图宽度的 67.6–67.8%（1016–1019 / 1504 px），按原式会得到 `dx=-68`，把左侧龙翼切出 1080 画布。规范修正为：先按脚底均值计算；若结果会使主体横向越出 1080 画布，则回退为**主体 bbox 水平中心对齐 x=540**，并在 `normalize-report.json` 记录 `anchor_mode: bbox_center_fallback`。本轮 GPT 5 状态全部走回退（落点一致 `(92,194)`），Qwen / MiniMax 仍为 `feet5`（与原包的 anchor.x 0.475 / 0.424 接近）。任何情况下都校验 `canvas_edges_clean=true`（画布四边 alpha=0）。
+2. **锁定姿势，只改表情（强化 §3.3）**：Qwen / MiniMax 首版差分让折扇、手袋或双臂手势随情绪移动，导致状态切换时轮廓跳变（MiniMax 叉腰→挥手/垂手抱胸：IoU 低至 0.860、dHash 27；Qwen 折扇遮脸/垂低：palette 低至 0.957），被拒稿重生成。最终规则：**4 个差分状态的双臂、手持物位置与 idle 图逐字锁定，只改面部表情与极轻微的头部倾斜**；GPT 保留必要小动作（手到胸前/脸颊/身前交叠）仍在阈值内，予以保留。
+3. **调色板亮度锁（补 §3.2 提示词）**：MiniMax 第二版姿势已锁定（IoU 0.982–0.998）但 happy / sleep 整体略暗约 3%（暗部像素占比 9.5%→11.9%，主体均色 R 213→207），8×8×8 调色板余弦降至 0.915–0.945。在状态提示词末尾加『整体亮度、对比度、色彩饱和度与图2完全一致，不要加深阴影、不要整体调暗、不要改变色调。』后恢复 0.989–0.997。→ 8³ 直方图对整体亮度极敏感，批量生产时该句应默认加入。
+
+### 13.3 自动质检数字
+
+统一画布 1080×1920 RGBA、角色高 1660 px、锚点 `(0.500, 0.9651)`；10 组两两指标定义同 §7.1（alpha IoU alpha>128、8×8×8 RGB 调色板直方图余弦、白底 17×16 dHash 汉明距离/256）。另增「与归一化原立绘对照」列（把原立绘按同一归一化规则放到同一画布后计算），用于量化比例/色调的再绘制偏差，**不参与通过门槛**。
+
+| 角色 | 状态间 alpha IoU（10 对） | 调色板余弦 8³ | dHash /256 | 状态间结论 | 与原立绘 alpha IoU | 与原立绘调色板余弦 | 与原立绘 dHash | 统一落位 `placed_size @ xy` | 透明/边缘 |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| gpt-stand | **0.9821 – 0.9966** | **0.9968 – 0.9998** | **0 – 14** | 通过（阈值 ≥0.93 / ≥0.96 / ≤20） | 0.9482 – 0.9559 | 0.9803 – 0.9911 | 18 – 22 | 897×1660 @ (92,194)（bbox_center_fallback） | 画布四边 alpha=0，软边像素 1.95–2.02%，深底/洋红底无白边、无漏抠 |
+| qwen-stand | **0.9956 – 0.9974** | **0.9769 – 0.9987** | **0 – 3** | 通过 | 0.9881 – 0.9893 | 0.9097 – 0.9726 | 2 – 4 | 864–866×1660 @ (162/163,194)（feet5） | 画布四边 alpha=0，软边 1.83–1.90%，边缘干净 |
+| minimax-stand | **0.9930 – 0.9979** | **0.9891 – 0.9970** | **0 – 5** | 通过 | 0.9815 – 0.9840 | 0.9396 – 0.9775 | 5 – 7 | 785–788×1660 @ (207/208,194)（feet5） | 画布四边 alpha=0，软边 1.99–2.05%，边缘干净 |
+
+**被拒稿记录**（存档在各角色 `alt/`，含当次 `qa-report.json`、原始白底图与归一化状态图）：
+
+| 角色 / 存档 | 方案 | alpha IoU | 调色板余弦 8³ | dHash /256 | 拒稿原因 |
+| --- | --- | --- | --- | --- | --- |
+| qwen-stand `alt/pose-v1` | 折扇/手袋随状态抬起、遮脸、垂低 | 0.9531 – 0.9968 | 0.9572 – 0.9952 | 0 – 14 | 1 对（shy–sleep）低于 0.96 建议线，且扇位变化使切换跳轮廓 → 改为锁定姿势重生成 |
+| minimax-stand `alt/pose-v1` | 右手叉腰 / 挥手 / 垂手 / 抱胸随状态变化 | 0.8603 – 0.9679 | 0.9175 – 0.9957 | 6 – 27 | 轮廓与调色板均不达标 → 锁定姿势重生成 |
+| minimax-stand `alt/pose-v2` | 姿势已锁定，未加亮度锁 | 0.9819 – 0.9979 | 0.9152 – 0.9965 | 3 – 6 | happy / sleep 整体偏暗 3% → 加亮度锁重生成 |
+
+主要生图/抠图 node_id（完整血缘、sha256 与失败稿见 `generation-log.json`）：
+
+| 角色 | raw node_id（idle / happy / shy / focus / sleep） | cut node_id（idle / happy / shy / focus / sleep） |
+| --- | --- | --- |
+| gpt-stand | 477272178634985 / 477272599012293 / 477272519742487 / 477272519742491 / 477272594961256 | 477272599012330 / 477272660268005 / 477272960443078 / 477272994743071 / 477272766874043 |
+| qwen-stand | 477273229967836 / 477275719319911 / 477275647665320 / 477275748843669 / 477275707507452 | 477273731133504 / 477276043948107 / 477275918676981 / 477276000043771 / 477276300887241 |
+| minimax-stand | 477273942529070 / 477276877837553 / 477277106520134 / 477276878459573 / 477277153607760 | 477274352734395 / 477277256474980 / 477277301626021 / 477277468738506 / 477277425423323 |
+
+### 13.4 人工核对与已知偏差（可接受度）
+
+已按 §6.2 / §7.2 逐项目检拼图（`states-sheet.png`）与深底/洋红底边缘图（`cut/_preview-<slug>-edge.png`）。
+
+**GPT 白龙娘（gpt-stand-states）**
+- 保持一致：淡紫眼、银白及臀卷发与齐刘海长鬓发、双白龙角、左（画面右）侧银色祥云结发簪与流苏、白色挂脖立领高开衩长裙、露肩白袖披、祥云腰结与流苏、拖地白裙摆祥云纹、白色细带高跟凉鞋、白色小龙翼与鳞片长龙尾；5 状态表情清楚（idle 微笑 / happy 月牙眼舒展笑并抬手到胸前 / shy 脸红眼神躲闪、手触脸颊 / focus 眉收紧、双手身前交叠 / sleep 闭眼头偏）。
+- 已知偏差：① 原立绘中漂浮的蓝色小云朵吉祥物全部省略（提示词显式要求单人全身无漂浮物，保证抠图为单角色，也避免 bbox 被小物拉宽）；② idle 手势改为双臂自然垂放（原图为左手抬起指向云朵）；③ 与原立绘同高下宽度 897 vs 归一化原图 905 px，约窄 0.9%（远好于试点的 8–10%）；④ 与原立绘轮廓 IoU 0.948–0.956、dHash 18–22 来自上述手势调整与满幅重绘，非身份漂移。
+- 可接受度：**接受**。身份元素完整，5 状态轮廓 IoU ≥0.982，切换不跳位。
+
+**Qwen 千问娘（qwen-stand-states）**
+- 保持一致：蓝紫眼、天蓝长卷发与左肩前麻花辫、深蓝中式圆帽（白帽边、蓝白六边形花饰、金色流苏）、蓝色流苏耳坠、白色立领盘扣上衣、靛蓝金纹宽袖外袍、蓝紫蝴蝶结与六边形花徽腰带、白蓝渐变层叠长裙（金色云纹、白色百褶裙摆、蓝流苏）、右手展开蓝色花卉纹折扇、左手白色绣花手袋（金提梁、蓝白六边形徽、蓝流苏）、蓝色系带高跟鞋；全状态锁定姿势，表情为面部差分（idle 微笑 / happy 眯眼张嘴笑 / shy 脸红抿唇侧目 / focus 眉收紧凝视 / sleep 闭眼头偏）。
+- 已知偏差：① 与原立绘同高下宽度 864–866 vs 861 px，约宽 0.4–0.6%；② 相对原立绘调色板余弦 0.910–0.973：生成稿的蓝紫色比原图略深、饱和度略高（同一画风再绘制的整体色调差），5 状态内部 0.977–0.999；③ 盘扣、金云纹、扇面花枝等小纹样为模型重绘，笔触与原图非逐像素相同（无新增/缺失部件、无文字水印）；④ 表情变化克制（锁姿势），在壁纸 66% 屏高下五官可辨。
+- 可接受度：**接受**。
+
+**MiniMax 章鱼娘（minimax-stand-states）**
+- 保持一致：红眼、橙色短卷发（发梢渐变粉）、白色贝雷帽（红色小章鱼、红蝴蝶结、黑白条纹帽带、声波标志）、珊瑚红章鱼触手下摆风衣（深灰绿袖口、橙红内衬、铆钉）、白色 T 恤声波标志、黑色挂绳工作证、灰蓝格纹百褶短裙、黑色腰带（金链、红卡套、场记板小挂饰）、白色短袜、粉白运动鞋；全状态保持右手叉腰、左手轻抬发侧，表情为面部差分（idle 微笑 / happy 眯眼大笑 / shy 脸红低头侧目 / focus 认真凝视 / sleep 闭眼倾头）。
+- 已知偏差：① 宽度 785–788 vs 归一化原图 784 px（<0.5%）；② 相对原立绘调色板余弦 0.940–0.978，生成稿高光/阴影略多、饱和度略高；③ 胸牌与挂饰上的极小图案为模型重绘，非逐字一致（无新增文字/水印/符号）；④ 原包 `license` 为 unknown（作者未标注，仅本地个人试用，勿再分发），新增包同样仅限本机、不进仓库。
+- 可接受度：**接受**。
+
+### 13.5 暂存/安装角色包与一键回退
+
+- 包格式：`formatVersion: 1` 单层 `variants`（同试点 §9.1）——`id = <原包 id>-states`（`gpt-stand-states` / `qwen-stand-states` / `minimax-stand-states`），`layers[0] = { id: "main", z: 10, variants: { idle/happy/shy/focus/sleep → state/<state>.png }, defaultVariant: "idle", motion: { breathe: 0.4, sway: 0.3 } }`，`canvas 1080×1920`、`anchor { x: 0.5, y: 0.9651 }`，`motions` 同 §9.1。包 id 采用 `<char>-states`（不用试点的 `<char>-photo-states`）以便安装目录名与 id 一致（Swift 本地包校验要求目录名=id）。
+- 暂存位置：`build/photo-consistency/<char>/pack/character.json` + `pack/state/{idle,happy,shy,focus,sleep}.png`。
+- 校验：用仓库真实校验器 `validateCharacterPack` + `collectImagePaths` + `layerVariantRel`（`node --experimental-strip-types build/photo-consistency/_tools/validate_pack.mjs`）实测 3 个包全部通过：5 张变体图齐全、`layerVariantRel(happy)=state/happy.png`、默认 `state/idle.png`；图片均 1080×1920 RGBA PNG，宽高比与 canvas 完全一致，字段长度均在 Swift 本地包校验上限内（license 73–76 ≤120、description 163–175 ≤400、author 59–69 ≤120）。
+- 安装：已新增 3 个本地包目录，**与原有 14 个包并存，未改动任何原包**：`~/Library/Application Support/Aijiang/characters/gpt-stand-states/`、`qwen-stand-states/`、`minimax-stand-states/`（目录 0700、文件 0600，内容与暂存 pack 字节一致）。
+- **一键回退**（删除本轮新增 3 个目录，恢复为原 14 包；重启 App 生效）：
+
+```bash
+rm -rf "$HOME/Library/Application Support/Aijiang/characters/"{gpt-stand-states,qwen-stand-states,minimax-stand-states}
+```
+
+  只回退单个角色：`rm -rf "$HOME/Library/Application Support/Aijiang/characters/gpt-stand-states"`（其余同理）。
+- 状态切换：与试点一致，包只保证可校验/可加载/默认 idle 正确；由运行时按状态映射切换图层 `variant`（见 §9.2），本轮不改产品代码。
+- 合规：所有生成图只存在于 `build/`（gitignore）与本机角色目录，不进入公开仓库；本轮提交仅包含本规范文档。
+
+### 13.6 复现命令（本轮实际使用）
+
+```bash
+# 0) 依赖：/usr/bin/python3（PIL 11.3.0 + numpy 2.0.2）、mcode-tools（connector 可用）
+/usr/bin/python3 build/photo-consistency/_tools/prep_ref.py gpt-stand
+mcode-tools upload-temp-url build/photo-consistency/gpt-stand/ref/gpt-stand-ref.png   # -> ref_url
+/usr/bin/python3 build/photo-consistency/_tools/make_prompts.py gpt-stand idle <ref_url>
+mcode-tools connector call connector__matrix__generate_image --args-file build/photo-consistency/gpt-stand/raw/gen-idle.json
+/usr/bin/python3 build/photo-consistency/_tools/fetch_asset.py <idle_node_id> build/photo-consistency/gpt-stand/raw/gpt-idle.png
+# 上传 idle 原图 -> make_prompts.py gpt-stand states <ref_url> <idle_url> -> generate_image -> fetch_asset 各状态
+/usr/bin/python3 build/photo-consistency/_tools/cut.py gpt-stand
+/usr/bin/python3 build/photo-consistency/_tools/normalize.py gpt-stand
+/usr/bin/python3 build/photo-consistency/_tools/qa_sheet.py gpt-stand
+/usr/bin/python3 build/photo-consistency/_tools/make_pack.py gpt-stand            # 暂存 pack + generation-log；加 --install 安装
+```
+
+- 每角色完整生成记录（工具/参数/逐字提示词文件/node_id/原始输出尺寸/sha256 前 16 位/被拒稿/质检摘要/安装与回退路径）：`build/photo-consistency/<char>/generation-log.json`。
+- 日期：2026-12-24。
+
