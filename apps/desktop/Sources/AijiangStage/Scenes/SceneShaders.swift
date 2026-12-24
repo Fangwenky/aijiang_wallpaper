@@ -421,12 +421,22 @@ vertex SpriteOut spriteVertex(uint vid [[vertex_id]],
     swayX = amp * w * mask;
   }
   float flag = 1.0;
-  if (S.motion.w > 4.5) {
+  bool breatheMode = S.motion.w > 5.5;
+  if (S.motion.w > 4.5 && S.motion.w < 5.5) {
     // blink overlay: visible only in a short window each cycle
     float ph = fract(t / period + S.motion.y) * period;
     flag = (ph < 0.16) ? 1.0 : 0.0;
   }
+  if (breatheMode) {
+    // sleeping cat: gentle breathing scale anchored at bottom + slow tail-tip sway near the lower edge
+    swayX = amp * 0.6 * sin(6.2831853 * t / (period * 1.9) + S.motion.y + ly * 2.2) * smoothstep(0.30, 1.0, ly);
+  }
   float2 local = float2(lx, ly);
+  if (breatheMode) {
+    float bw = sin(6.2831853 * t / period + S.motion.y);
+    local.y = 1.0 - (1.0 - local.y) * (1.0 + 0.024 * bw);
+    local.x = 0.5 + (local.x - 0.5) * (1.0 + 0.010 * bw);
+  }
   float2 uvPos = S.rect.xy + local * S.rect.zw;
   uvPos.x += swayX / U.aspect;
   // parallax: sample shifts inside texture (clamped by sampler)
@@ -451,6 +461,15 @@ fragment float4 spriteFragment(SpriteOut in [[stage_in]],
   float4 c = tex.sample(samp, in.uv);
   c.rgb *= U.state2.w;
   c.rgb = gradeScene(clamp(c.rgb, 0.0, 1.0), U);
+  // illustrated-scene time-of-day tint for overlay sprites (cat): dusk warms, night cools/dims.
+  // procedural path passes cam.x = cam.y = 0 so this is a no-op there.
+  float wD = clamp(U.cam.x, 0.0, 1.0);
+  float wN = clamp(U.cam.y, 0.0, 1.0);
+  if (wD + wN > 0.001) {
+    float3 tint = mix(float3(1.0), float3(1.0, 0.82, 0.70), min(1.0, wD));
+    tint = mix(tint, float3(0.60, 0.54, 0.66), min(1.0, wN));
+    c.rgb *= tint;
+  }
   return float4(clamp(c.rgb, 0.0, 1.0), c.a);
 }
 
@@ -738,6 +757,229 @@ fragment float4 overlayStudy(VertexOut in [[stage_in]], constant SceneUniforms& 
   factor += (n - 0.5) / 255.0;
   factor = clamp(factor, 0.0, 1.1);
   return float4(factor, factor, factor, 1.0);
+}
+
+// ---------- illustrated background (AI-painted scene + living light layers) ----------
+static inline float2 illustratedUVP(float2 uv, float t) {
+  // gentle breathing zoom + slow camera drift; keeps painted detail crisp
+  float2 c = float2(0.5, 0.52);
+  float zoom = 1.0 + 0.005 * sin(6.2831853 * t / 27.0);
+  float2 p = c + (uv - c) / zoom;
+  p += float2(0.0030 * sin(6.2831853 * t / 48.0), 0.0022 * sin(6.2831853 * t / 36.0));
+  // swaying sheer curtains: local horizontal warp of the painted curtain zones
+  float y = uv.y;
+  float2 cr = (uv - float2(0.635, 0.42)) / float2(0.105, 0.38);
+  float mr = 1.0 - smoothstep(0.55, 1.0, length(cr));
+  float2 cl = (uv - float2(0.035, 0.36)) / float2(0.080, 0.36);
+  float ml = 1.0 - smoothstep(0.55, 1.0, length(cl));
+  float curtainMask = max(mr, ml);
+  float hang = smoothstep(0.04, 0.70, y);
+  float sway = (0.0052 * sin(6.2831853 * t / 7.4 + y * 5.2) + 0.0022 * sin(6.2831853 * t / 3.9 + y * 9.0 + 1.3)) * curtainMask * hang;
+  p.x += sway;
+  return clamp(p, float2(0.001), float2(0.999));
+}
+
+fragment float4 sceneIllustrated(VertexOut in [[stage_in]],
+                                 constant SceneUniforms& U [[buffer(0)]],
+                                 texture2d<float> texAfternoon [[texture(0)]],
+                                 texture2d<float> texDusk [[texture(1)]],
+                                 texture2d<float> texNight [[texture(2)]],
+                                 sampler samp [[sampler(0)]]) {
+  float2 uv = in.uv;
+  float t = U.time;
+  float aspect = U.aspect;
+  float wD = clamp(U.cam.x, 0.0, 1.0);
+  float wN = clamp(U.cam.y, 0.0, 1.0);
+  if (wD + wN > 1.0) { float s = 1.0 / (wD + wN); wD *= s; wN *= s; }
+  float wA = clamp(1.0 - wD - wN, 0.0, 1.0);
+
+  float2 p = illustratedUVP(uv, t);
+  float3 col = texAfternoon.sample(samp, p).rgb * wA
+             + texDusk.sample(samp, p).rgb * wD
+             + texNight.sample(samp, p).rgb * wN;
+
+  // drifting cloud light inside the window panes (soft moving light/shade)
+  {
+    float2 wq = float2((uv.x - 0.04) / 0.62, (uv.y - 0.02) / 0.52);
+    float winMask = smoothstep(0.0, 0.05, wq.x) * (1.0 - smoothstep(0.93, 1.0, wq.x))
+                  * smoothstep(0.0, 0.06, wq.y) * (1.0 - smoothstep(0.86, 1.0, wq.y));
+    float drift = 0.5 + 0.5 * sin(6.2831853 * (uv.x * 1.6 - t * 0.014)) * sin(6.2831853 * (uv.y * 2.1 + 0.2));
+    col *= 1.0 - 0.055 * winMask * drift * (wA + 0.5 * wD);
+    col += float3(1.0, 0.93, 0.82) * 0.035 * winMask * smoothstep(0.35, 0.9, drift) * (wA + 0.6 * wD);
+  }
+
+  // sheer curtain light shimmer (fabric catching the sun)
+  {
+    float2 cr = (uv - float2(0.635, 0.42)) / float2(0.105, 0.38);
+    float mr = 1.0 - smoothstep(0.50, 1.0, length(cr));
+    float2 cl = (uv - float2(0.035, 0.36)) / float2(0.080, 0.36);
+    float ml = 1.0 - smoothstep(0.50, 1.0, length(cl));
+    float m = max(mr, ml);
+    float shimmer = 0.5 + 0.5 * sin(6.2831853 * t / 6.3 + uv.y * 6.0 - uv.x * 4.0);
+    col += float3(1.0, 0.96, 0.90) * (0.045 * m * shimmer * (wA + 0.65 * wD));
+  }
+
+  // soft sun shafts from the window sweeping across the room (afternoon & dusk)
+  {
+    float2 origin = float2(0.30, 0.20);
+    float2 dir = normalize(float2(0.70, 0.72));
+    float2 nrm = float2(-dir.y, dir.x);
+    float2 rel = uv - origin;
+    float along = dot(rel, dir);
+    float across = dot(rel, nrm);
+    float3 shaftCol = mix(float3(1.0, 0.88, 0.64), float3(1.0, 0.62, 0.36), wD * 0.85);
+    float gain = wA * 0.105 + wD * 0.115 + wN * 0.030;
+    if (along > -0.05 && along < 1.05) {
+      float k0 = across - 0.010;
+      float beam = exp(-k0 * k0 / 0.010) * 1.0;
+      float k1 = across + 0.110;
+      beam += exp(-k1 * k1 / 0.0036) * 0.60;
+      float k2 = across - 0.135;
+      beam += exp(-k2 * k2 / 0.0028) * 0.45;
+      float alongMask = smoothstep(0.0, 0.12, along) * (1.0 - smoothstep(0.55, 1.0, along));
+      float dust = 0.72 + 0.28 * vnoise1(across * 36.0 + t * 0.20);
+      float shimmerS = 0.86 + 0.14 * sin(along * 15.0 - t * 0.42 + across * 11.0) * sin(t * 0.19 + along * 4.0);
+      col += shaftCol * beam * alongMask * dust * shimmerS * gain;
+    }
+  }
+
+  // floor-lamp halo breathing (right side)
+  {
+    float d = length((uv - float2(0.865, 0.495)) * float2(aspect, 1.0));
+    if (d < 0.62) {
+      float breath = 1.0 + 0.055 * sin(6.2831853 * t / 5.2 + 0.4);
+      float g = exp(-(d * d) / (0.055 * 0.055)) * 0.55
+              + exp(-(d * d) / (0.19 * 0.19)) * 0.26
+              + exp(-(d * d) / (0.42 * 0.42)) * 0.10;
+      float lampGain = breath * (0.10 * wA + 0.34 * wD + 0.42 * wN);
+      col += float3(1.0, 0.80, 0.46) * g * lampGain;
+    }
+  }
+
+  // fairy lights along the wall shelf: individual warm twinkle
+  if (uv.x > 0.755 && uv.x < 1.0 && uv.y > 0.225 && uv.y < 0.315) {
+    for (int i = 0; i < 7; i++) {
+      float fi = float(i);
+      float bu = 0.795 + fi * 0.0308;
+      float bv = 0.262 - 0.0035 * sin(fi * 0.8 + 0.3) + 0.006 * sin(fi * 2.1);
+      float2 bd = (uv - float2(bu, bv)) * float2(aspect, 1.0);
+      float r2 = dot(bd, bd);
+      float tw = 0.55 + 0.45 * sin(6.2831853 * t / (2.9 + fi * 0.41) + fi * 1.9);
+      float glow = exp(-r2 / (0.010 * 0.010)) * tw + exp(-r2 / (0.040 * 0.040)) * 0.30 * tw;
+      col += float3(1.0, 0.90, 0.62) * glow * (0.20 * wA + 0.42 * wD + 0.48 * wN);
+    }
+  }
+
+  // wind-chime glint (tiny breathing sparkle)
+  {
+    float2 cd = (uv - float2(0.748, 0.345)) * float2(aspect, 1.0);
+    float gl = exp(-dot(cd, cd) / (0.030 * 0.030)) * (0.5 + 0.5 * sin(6.2831853 * t / 4.6 + 1.1));
+    col += float3(1.0, 0.97, 0.92) * gl * (0.05 * wA + 0.08 * wD + 0.10 * wN);
+  }
+
+  col *= U.state2.w;
+  col = gradeScene(clamp(col, 0.0, 1.0), U);
+  return float4(clamp(col, 0.0, 1.0), 1.0);
+}
+
+// ---------- illustrated stage decals: cat shadow / stage pool / floor shimmer / steam / ripple ----------
+fragment float4 stageDecalIllustrated(VertexOut in [[stage_in]], constant SceneUniforms& U [[buffer(0)]]) {
+  float2 uv = in.uv;
+  float t = U.time;
+  float aspect = U.aspect;
+  float ax = U.anchor.x;
+  float ay = U.anchor.y;
+  if (uv.y < 0.54) return float4(0.0);
+  float dim = U.state2.w;
+  float wD = clamp(U.cam.x, 0.0, 1.0);
+  float wN = clamp(U.cam.y, 0.0, 1.0);
+  float wA = clamp(1.0 - wD - wN, 0.0, 1.0);
+
+  float3 rgb = float3(0.0);
+  float3 add = float3(0.0);
+  float a = 0.0;
+
+  // sleeping-cat contact shadow on the windowsill cushion (drawn before the cat sprite)
+  {
+    float2 qs = (uv - float2(0.399, 0.802)) / float2(0.072, 0.0105);
+    float cs = exp(-dot(qs, qs) * 1.5) * 0.30;
+    rgb = C_STAGE_SHADOW;
+    a = cs;
+  }
+
+  if (abs(uv.x - ax) < 0.36) {
+    float pulse = 1.0 + 0.35 * U.state0.y * (0.5 - 0.5 * cos(6.2831853 * t / 1.2));
+    float poolBreath = 1.0 + 0.10 * sin(6.2831853 * t / 11.0);
+    float poolGain = poolBreath * pulse * mix(1.0, 0.88, U.state0.z) * mix(1.0, 1.06, U.state1.w)
+                   * (0.72 * wA + 0.86 * wD + 0.70 * wN);
+
+    float2 ds = (uv - float2(ax, ay)) / float2(0.085, 0.015);
+    float contact = clamp(exp(-dot(ds, ds) * 1.7) * 0.40 + exp(-dot(ds, ds) * 0.6) * 0.10, 0.0, 0.52);
+    rgb = mix(rgb, C_STAGE_SHADOW, contact * 0.85);
+    a = max(a, contact);
+
+    float2 dp = (uv - float2(ax, ay - 0.008)) / float2(0.19, 0.044);
+    float pool = exp(-dot(dp, dp) * 1.7);
+    float3 poolCol = mix(float3(1.0, 0.86, 0.58), float3(1.0, 0.68, 0.36), wD * 0.8);
+    poolCol = mix(poolCol, float3(0.86, 0.74, 0.66), wN * 0.75);
+    add += poolCol * (0.17 * pool * poolGain * dim);
+    add += C_STAGE_PEACH * (0.06 * pool * poolGain * dim);
+    add += C_STAGE_TINT * (0.10 * U.state0.y * pool * pulse * dim);
+
+    float2 dr2 = (uv - float2(ax, 0.60)) / float2(0.20, 0.30);
+    float rimG = exp(-dot(dr2, dr2) * 1.7) * 0.13 * poolGain * dim;
+    rimG *= (1.0 - smoothstep(0.72, 0.84, uv.y)) * smoothstep(0.54, 0.68, uv.y);
+    add += C_STAGE_RIM * rimG;
+
+    if (uv.y > ay - 0.004 && uv.y < ay + 0.072) {
+      float ry = clamp((uv.y - ay) / 0.072, 0.0, 1.0);
+      float rx = (uv.x - ax) / 0.082;
+      float tear = 0.55 + 0.45 * sin(uv.x * 90.0 + t * 1.0) * sin(uv.x * 37.0 - t * 0.6);
+      float refl = exp(-rx * rx * 2.4) * (1.0 - ry) * (1.0 - ry) * tear;
+      add += C_STAGE_REFL * (0.075 * refl * poolGain * dim);
+    }
+  }
+
+  // window sunlight pool on the wooden floor (animated shimmer, lower-left bay)
+  if (uv.x > 0.10 && uv.x < 0.72 && uv.y > 0.80) {
+    float2 fp = (uv - float2(0.42, 0.925)) / float2(0.28, 0.070);
+    float fm = 1.0 - smoothstep(0.55, 1.0, length(fp));
+    float sh = 0.72 + 0.28 * sin(t * 0.36 + uv.x * 17.0 + uv.y * 8.0) * sin(t * 0.17 + uv.x * 6.0);
+    float3 sunC = mix(float3(1.0, 0.88, 0.62), float3(1.0, 0.62, 0.38), wD * 0.8);
+    add += sunC * (fm * sh * 0.050 * (0.85 * wA + 0.8 * wD + 0.10 * wN) * dim);
+  }
+
+  // teacup steam rising from the low table (soft S-curved wisps; dusk/night art already has painted steam)
+  if (uv.x > 0.045 && uv.x < 0.175 && uv.y > 0.60 && uv.y < 0.815) {
+    float steamGain = mix(1.0, 0.45, max(wD, wN));
+    for (int i = 0; i < 4; i++) {
+      float fi = float(i);
+      float rise = fract(t / 6.5 + fi * 0.25);
+      float sx = 0.106 + (fi - 1.5) * 0.0048 + 0.0068 * sin(rise * 6.5 + fi * 1.7 + t * 0.30);
+      float sy = 0.792 - rise * 0.105;
+      float w = 0.0030 + rise * 0.0082;
+      float dx = (uv.x - sx) / w;
+      float dy = (uv.y - sy) / 0.012;
+      float wisp = exp(-dx * dx * 1.5) * exp(-dy * dy * 1.5);
+      float env = smoothstep(0.0, 0.10, rise) * pow(max(0.0, 1.0 - rise), 1.35);
+      add += mix(C_CURTAIN, C_MIST_WARM, 0.5) * (wisp * env * 0.30 * steamGain * dim);
+    }
+  }
+
+  // level-up ripple on the rug
+  if (U.state1.z >= 0.0 && U.state1.z < 1.4) {
+    float pr = U.state1.z / 1.4;
+    float r = 0.03 + 0.16 * pr;
+    float2 q = uv - float2(ax, 0.90);
+    q.x *= aspect;
+    float dist = length(q);
+    float rk = (dist - r) / 0.008;
+    float ring = exp(-rk * rk);
+    float env = (1.0 - pr) * (1.0 - pr) * 0.38;
+    add += C_STAGE_RIM * (ring * env * dim);
+  }
+
+  return float4(clamp(rgb * a + add, 0.0, 1.0), clamp(a, 0.0, 1.0));
 }
 """#
 }

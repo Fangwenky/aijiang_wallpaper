@@ -54,6 +54,7 @@ struct SceneMetrics {
   var frames: Int = 0
   var snapshotOk: Bool = false
   var foregroundVisible: Bool = false
+  var artMode: String = "procedural"
 }
 
 /// 暖阳书房原生 Metal 场景渲染器：单个全屏场景 pass 直接编码到 CAMetalLayer drawable（renderScale 渲染尺寸，
@@ -75,8 +76,12 @@ final class SceneRenderer {
   let device: MTLDevice
   private let commandQueue: MTLCommandQueue
   private let pipelineScene: MTLRenderPipelineState
+  private let pipelineSceneIllustrated: MTLRenderPipelineState?
   private let pipelineSprite: MTLRenderPipelineState
   private let pipelineDecal: MTLRenderPipelineState
+  private let pipelineDecalIllustrated: MTLRenderPipelineState?
+  private let illustratedArt: IllustratedSceneAssets.Textures?
+  private let useIllustrated: Bool
   private let pipelineParticleAdd: MTLRenderPipelineState
   private let pipelineParticleAlpha: MTLRenderPipelineState
   private let pipelineOverlay: MTLRenderPipelineState
@@ -123,6 +128,10 @@ final class SceneRenderer {
   private var curFocus: Double = 0
   private var curBreak: Double = 0
   private var curEvening: Double = 0
+  private var curDusk: Float = 0
+  private var curNight: Float = 0
+  private var tgtDusk: Float = 0
+  private var tgtNight: Float = 0
   private var tgtWork: Double = 0
   private var tgtWait: Double = 0
   private var tgtFocus: Double = 0
@@ -180,7 +189,18 @@ final class SceneRenderer {
         throw InitError.pipeline("\(vertex)/\(fragment): \(error)")
       }
     }
-    self.pipelineScene = try makePipeline(vertex: "fullscreenVertex", fragment: "sceneStudy", blending: false)
+    let loadedArt = IllustratedSceneAssets.load(device: device)
+    self.illustratedArt = loadedArt
+    self.useIllustrated = loadedArt != nil
+    if loadedArt != nil {
+      self.pipelineSceneIllustrated = try makePipeline(vertex: "fullscreenVertex", fragment: "sceneIllustrated", blending: false)
+      self.pipelineDecalIllustrated = try makePipeline(vertex: "fullscreenVertex", fragment: "stageDecalIllustrated", blending: true)
+      self.pipelineScene = try makePipeline(vertex: "fullscreenVertex", fragment: "sceneStudy", blending: false)
+    } else {
+      self.pipelineSceneIllustrated = nil
+      self.pipelineDecalIllustrated = nil
+      self.pipelineScene = try makePipeline(vertex: "fullscreenVertex", fragment: "sceneStudy", blending: false)
+    }
     self.pipelineSprite = try makePipeline(vertex: "spriteVertex", fragment: "spriteFragment", blending: true)
     self.pipelineDecal = try makePipeline(vertex: "fullscreenVertex", fragment: "stageDecalStudy", blending: true)
     self.pipelineParticleAdd = try makePipeline(vertex: "particleVertex", fragment: "particleFragment", blending: true, additive: true)
@@ -213,10 +233,19 @@ final class SceneRenderer {
     guard let samp = device.makeSamplerState(descriptor: sd) else { throw InitError.pipeline("sampler") }
     self.sampler = samp
 
-    let baked = ProceduralSprites.bakeAll(device: device)
-    self.sprites = baked
-    self.spriteFront = baked.filter { $0.id.hasPrefix("foreground") }
-    self.spriteBack = baked.filter { !$0.id.hasPrefix("foreground") }
+    if let art = loadedArt {
+      // illustrated mode: single AI-painted cat sprite (breathing + tail sway) over the painted room
+      let cat = BakedSprite(id: "illustrated-cat", texture: art.cat, rect: IllustratedSceneLayout.catRect,
+                            depth: 0.2, brightness: 1.0, motion: IllustratedSceneLayout.catMotion, rows: 8)
+      self.sprites = [cat]
+      self.spriteFront = []
+      self.spriteBack = [cat]
+    } else {
+      let baked = ProceduralSprites.bakeAll(device: device)
+      self.sprites = baked
+      self.spriteFront = baked.filter { $0.id.hasPrefix("foreground") }
+      self.spriteBack = baked.filter { !$0.id.hasPrefix("foreground") }
+    }
 
     // static particle buffer: dust, petals, sparks
     var particles: [GPUParticle] = []
@@ -268,6 +297,7 @@ final class SceneRenderer {
       self._tier = .s3
     }
     self._metrics = SceneMetrics(tier: self.tierQ.rawValue, fps: self.tierQ.fps)
+    self._metrics.artMode = self.useIllustrated ? "illustrated" : "procedural"
   }
 
   private struct SplitMix {
@@ -373,6 +403,9 @@ final class SceneRenderer {
       let h = state.localHour
       let evening = (h >= 18.0 || h < 6.0) ? 1.0 : 0.0
       self.tgtEvening = evening
+      let weights = SceneTimeOfDay.weights(hour: h)
+      self.tgtDusk = weights.dusk
+      self.tgtNight = weights.night
       if oldReduce != state.reduceMotion {
         self.needsSingleRender = true
         self.updateTimer()
@@ -519,6 +552,8 @@ final class SceneRenderer {
     curFocus += (tgtFocus - curFocus) * k
     curBreak += (tgtBreak - curBreak) * k
     curEvening += (tgtEvening - curEvening) * k
+    curDusk += (tgtDusk - curDusk) * Float(k)
+    curNight += (tgtNight - curNight) * Float(k)
     let timeScale = (1.0 + 0.12 * curWork) * (1.0 - 0.38 * curFocus) * (1.0 - 0.15 * curEvening)
     time += dt * speedQ * timeScale
   }
@@ -526,15 +561,20 @@ final class SceneRenderer {
   private func makeUniforms(resolution: SIMD2<Float>, time t: Double, work: Double, wait: Double,
                             focus: Double, evening: Double, brk: Double,
                             doneAge: Double, errorAge: Double, levelupAge: Double,
-                            density: Float, dim: Double, sparkAge: Double) -> SceneUniforms {
+                            density: Float, dim: Double, sparkAge: Double,
+                            dusk: Float = 0, night: Float = 0) -> SceneUniforms {
+    // illustrated mode: time-of-day lighting comes from the painted variants; procedural fallback keeps binary evening grade
+    let gradeEvening = useIllustrated ? 0.0 : evening
+    let camX: Float = useIllustrated ? dusk : 0
+    let camY: Float = useIllustrated ? night : 0
     var u = SceneUniforms(
       resolution: resolution,
       time: Float(t),
       aspect: Float(resolution.x / max(1, resolution.y)),
-      state0: SIMD4<Float>(Float(work), Float(wait), Float(focus), Float(evening)),
+      state0: SIMD4<Float>(Float(work), Float(wait), Float(focus), Float(gradeEvening)),
       state1: SIMD4<Float>(Float(doneAge), Float(errorAge), Float(levelupAge), Float(brk)),
       state2: SIMD4<Float>(1.0, Float(-0.06 * focus + 0.04 * brk), 1.0, Float(dim)),
-      cam: SIMD4<Float>(0, 0, 0, tierQ.grain ? 1.0 : 0.0),
+      cam: SIMD4<Float>(camX, camY, 0, tierQ.grain ? 1.0 : 0.0),
       anchor: SIMD4<Float>(anchorQ.x, anchorQ.y, 0.20, 0.045),
       misc: SIMD4<Float>(tierQ.octaveScale, density, Float(sparkAge), 0)
     )
@@ -598,7 +638,8 @@ final class SceneRenderer {
       resolution: SIMD2<Float>(Float(ow), Float(oh)), time: time,
       work: curWork, wait: curWait, focus: curFocus, evening: curEvening, brk: curBreak,
       doneAge: ages.done, errorAge: ages.error, levelupAge: ages.levelup,
-      density: density, dim: ages.dim, sparkAge: ages.spark)
+      density: density, dim: ages.dim, sparkAge: ages.spark,
+      dusk: curDusk, night: curNight)
 
     guard let cb = commandQueue.makeCommandBuffer() else { return }
     // ring-buffered uniform blocks: avoids per-sprite setVertexBytes copies
@@ -660,31 +701,49 @@ final class SceneRenderer {
     enc.setVertexBuffer(uniformBuffer, offset: 0, index: 1)
     enc.setFragmentBuffer(uniformBuffer, offset: 0, index: 1)
     enc.setFragmentSamplerState(sampler, index: 0)
-    // 1) fullscreen scene
-    enc.setRenderPipelineState(pipelineScene)
-    enc.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 3)
-    draws += 1
-    // 2) baked sprites (behind stage)
-    enc.setRenderPipelineState(pipelineSprite)
+    let illustrated = useIllustrated && pipelineSceneIllustrated != nil && illustratedArt != nil
     var slot = 0
-    for s in spriteBack {
-      var su = SpriteUniforms(rect: s.rect, params: SIMD4<Float>(s.depth, s.brightness, 0, 0), motion: s.motion)
-      memcpy(raw.advanced(by: slot * stride), &su, stride)
-      enc.setVertexBuffer(spriteBuffer, offset: slot * stride, index: 0)
-      enc.setFragmentTexture(s.texture, index: 0)
-      enc.drawPrimitives(type: .triangleStrip, vertexStart: 0, vertexCount: (s.rows + 1) * 2, instanceCount: 1)
-      slot += 1
+    let drawSpriteList: ([BakedSprite]) -> Void = { list in
+      enc.setRenderPipelineState(self.pipelineSprite)
+      for s in list {
+        var su = SpriteUniforms(rect: s.rect, params: SIMD4<Float>(s.depth, s.brightness, 0, 0), motion: s.motion)
+        memcpy(raw.advanced(by: slot * stride), &su, stride)
+        enc.setVertexBuffer(spriteBuffer, offset: slot * stride, index: 0)
+        enc.setFragmentTexture(s.texture, index: 0)
+        enc.drawPrimitives(type: .triangleStrip, vertexStart: 0, vertexCount: (s.rows + 1) * 2, instanceCount: 1)
+        slot += 1
+        draws += 1
+      }
+    }
+    let drawDecal: (MTLRenderPipelineState) -> Void = { pipeline in
+      enc.setRenderPipelineState(pipeline)
+      let decalY = max(0, Int((0.54 * Double(resolution.y)).rounded(.down)) - 1)
+      enc.setScissorRect(MTLScissorRect(x: 0, y: decalY, width: Int(resolution.x), height: max(1, Int(resolution.y) - decalY)))
+      enc.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 3)
+      enc.setScissorRect(MTLScissorRect(x: 0, y: 0, width: Int(resolution.x), height: Int(resolution.y)))
       draws += 1
     }
-    // 3) stage decals (rug / pool / shadow / rim / reflection / steam / ripple)
-    // shader returns clear for uv.y < 0.54; scissor to the bottom 46% so blended
-    // fullscreen fragments are not shaded over the upper wall/window area.
-    enc.setRenderPipelineState(pipelineDecal)
-    let decalY = max(0, Int((0.54 * Double(resolution.y)).rounded(.down)) - 1)
-    enc.setScissorRect(MTLScissorRect(x: 0, y: decalY, width: Int(resolution.x), height: max(1, Int(resolution.y) - decalY)))
-    enc.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 3)
-    enc.setScissorRect(MTLScissorRect(x: 0, y: 0, width: Int(resolution.x), height: Int(resolution.y)))
-    draws += 1
+    // 1) fullscreen background: AI-painted illustration (3 time variants) or procedural fallback
+    if illustrated, let ps = pipelineSceneIllustrated, let art = illustratedArt {
+      enc.setRenderPipelineState(ps)
+      enc.setFragmentTexture(art.afternoon, index: 0)
+      enc.setFragmentTexture(art.dusk, index: 1)
+      enc.setFragmentTexture(art.night, index: 2)
+      enc.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 3)
+      draws += 1
+      // 2) stage decals under the cat sprite (cat shadow / stage pool / floor shimmer / steam / ripple)
+      if let pd = pipelineDecalIllustrated { drawDecal(pd) }
+      // 3) AI-painted sleeping cat sprite (breathing + tail sway) over its decal shadow
+      drawSpriteList(spriteBack)
+    } else {
+      enc.setRenderPipelineState(pipelineScene)
+      enc.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 3)
+      draws += 1
+      // 2) baked procedural sprites (behind stage)
+      drawSpriteList(spriteBack)
+      // 3) stage decals (rug / pool / shadow / rim / reflection / steam / ripple)
+      drawDecal(pipelineDecal)
+    }
     // 4) particles
     enc.setVertexBuffer(particleBuffer, offset: 0, index: 0)
     let dustN = min(dustCountBase, max(1, Int(Float(dustCountBase) * density)))
@@ -707,18 +766,9 @@ final class SceneRenderer {
       enc.drawPrimitives(type: .triangleStrip, vertexStart: 0, vertexCount: 4, instanceCount: sparkCountBase, baseInstance: dustCountBase + petalCountBase)
       draws += 1
     }
-    // 5) foreground sprites (only when enabled; hidden in preview / reduce-motion / S3)
-    if foreground {
-      enc.setRenderPipelineState(pipelineSprite)
-      for s in spriteFront {
-        var su = SpriteUniforms(rect: s.rect, params: SIMD4<Float>(s.depth, s.brightness, 0, 0), motion: s.motion)
-        memcpy(raw.advanced(by: slot * stride), &su, stride)
-        enc.setVertexBuffer(spriteBuffer, offset: slot * stride, index: 0)
-        enc.setFragmentTexture(s.texture, index: 0)
-        enc.drawPrimitives(type: .triangleStrip, vertexStart: 0, vertexCount: (s.rows + 1) * 2, instanceCount: 1)
-        slot += 1
-        draws += 1
-      }
+    // 5) foreground sprites (procedural fallback only; hidden in preview / reduce-motion / S3)
+    if foreground && !illustrated {
+      drawSpriteList(spriteFront)
     }
     // 6) overlay: multiply scrims + vignette, grain + dither (same pass, no extra target)
     enc.setRenderPipelineState(pipelineOverlay)
@@ -780,11 +830,13 @@ final class SceneRenderer {
     let focus = state.pomodoroPhase == .focus ? 1.0 : 0.0
     let brk = state.pomodoroPhase == .rest ? 1.0 : 0.0
     let evening = (state.localHour >= 18.0 || state.localHour < 6.0) ? 1.0 : 0.0
+    let weights = SceneTimeOfDay.weights(hour: state.localHour)
     let dim = (1.0 - 0.10 * focus) * (1.0 + 0.06 * brk)
     let density: Float = (preview || reduceMotion || state.reduceMotion) ? 0.0 : tierQ.particleScale
     let u = makeUniforms(resolution: SIMD2<Float>(Float(w), Float(h)), time: t,
                          work: work, wait: wait, focus: focus, evening: evening, brk: brk,
-                         doneAge: -1, errorAge: -1, levelupAge: -1, density: density, dim: dim, sparkAge: -1)
+                         doneAge: -1, errorAge: -1, levelupAge: -1, density: density, dim: dim, sparkAge: -1,
+                         dusk: weights.dusk, night: weights.night)
     guard let cb = commandQueue.makeCommandBuffer() else { return nil }
     let sd = MTLRenderPassDescriptor()
     sd.colorAttachments[0].texture = sceneTex

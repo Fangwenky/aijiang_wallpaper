@@ -108,7 +108,7 @@ import Testing
 
   @Test func shaderSourcePipelineAndNoBlur() {
     let src = SceneShaders.source()
-    for fn in ["fullscreenVertex", "sceneStudy", "spriteVertex", "spriteFragment", "stageDecalStudy", "particleVertex", "particleFragment", "overlayStudy"] {
+    for fn in ["fullscreenVertex", "sceneStudy", "sceneIllustrated", "spriteVertex", "spriteFragment", "stageDecalStudy", "stageDecalIllustrated", "particleVertex", "particleFragment", "overlayStudy"] {
       #expect(src.contains(fn))
     }
     #expect(!src.lowercased().contains("blur"))
@@ -118,6 +118,42 @@ import Testing
     #expect(src.contains("C_WALL_ROSE"))
     #expect(src.contains("C_STAGE_POOL"))
     #expect(src.contains("float4(clamp(")) // 片元输出显式 float4
+  }
+
+  @Test func timeOfDayWeightsAndIllustratedAssets() {
+    let noon = SceneTimeOfDay.weights(hour: 14)
+    #expect(noon.afternoon == 1 && noon.dusk == 0 && noon.night == 0)
+    let dusk = SceneTimeOfDay.weights(hour: 17.0)
+    #expect(dusk.afternoon > 0 && dusk.dusk > 0 && dusk.night == 0)
+    #expect(abs(dusk.afternoon + dusk.dusk + dusk.night - 1.0) < 0.001)
+    let evening = SceneTimeOfDay.weights(hour: 20.25)
+    #expect(evening.dusk > 0 && evening.night > 0 && evening.afternoon == 0)
+    let night = SceneTimeOfDay.weights(hour: 21.0)
+    #expect(night.night == 1 && night.afternoon == 0 && night.dusk == 0)
+    #expect(SceneTimeOfDay.weights(hour: 2.0).night == 1)
+    #expect(SceneTimeOfDay.weights(hour: 6.0).afternoon > 0 && SceneTimeOfDay.weights(hour: 6.0).night > 0)
+    #expect(SceneTimeOfDay.weights(hour: 27.0) == SceneTimeOfDay.weights(hour: 3.0))
+    // 资源定位：仓库 resources/scenes/sunlit-study 下四份资源齐全（App 打包后同结构）
+    let dir = IllustratedSceneAssets.locateDirectory()
+    #expect(dir != nil)
+    if let dir = dir {
+      let fm = FileManager.default
+      for f in [IllustratedSceneAssets.afternoonFile, IllustratedSceneAssets.duskFile,
+                IllustratedSceneAssets.nightFile, IllustratedSceneAssets.catFile] {
+        #expect(fm.fileExists(atPath: dir.appendingPathComponent(f).path))
+      }
+    }
+  }
+
+  @Test func rendererUsesIllustratedArtWhenAssetsPresent() throws {
+    let r = try SceneRenderer()
+    if IllustratedSceneAssets.locateDirectory() != nil {
+      #expect(r.metrics.artMode == "illustrated")
+      #expect(r.snapshotOK == false) // 尚未 snapshot
+      let s = try #require(r.snapshot(time: sceneStudyGoldenTime, state: SceneState()))
+      #expect(s.width == 1600 && s.height == 1000)
+      #expect(r.snapshotOK)
+    }
   }
 
   @Test func rendererSnapshotGoldenFrameWarmNonBlankAndAnimated() throws {

@@ -17,4 +17,9 @@ chmod +x "$APP/Contents/MacOS/AijiangStage" "$APP/Contents/MacOS/aijiang-agent"
 cp "$ROOT/apps/desktop/Info.plist" "$APP/Contents/Info.plist"
 cp -R "$ROOT/build/stage/renderer" "$APP/Contents/Resources/stage/renderer"
 cp -R "$ROOT/build/stage/characters" "$APP/Contents/Resources/stage/characters"
+# AI 精绘场景资源（午后/傍晚/夜晚底图 + 透明猫贴图）
+if [ -d "$ROOT/resources/scenes" ]; then
+  mkdir -p "$APP/Contents/Resources/Scenes"
+  cp -R "$ROOT/resources/scenes/." "$APP/Contents/Resources/Scenes/"
+fi
 echo "app assembled at $APP"

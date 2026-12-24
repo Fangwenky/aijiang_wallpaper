@@ -2017,6 +2017,7 @@ final class StageController: NSObject, NSApplicationDelegate, NSMenuDelegate {
       "backgroundEngine": sceneEngine,
       "sceneId": stage.backgroundSceneID,
       "sceneTier": scene.tier,
+      "artMode": scene.artMode,
       "renderScale": scene.renderScale,
       "renderWidth": scene.renderWidth,
       "renderHeight": scene.renderHeight,
@@ -2138,6 +2139,7 @@ final class StageController: NSObject, NSApplicationDelegate, NSMenuDelegate {
       payload["frames"] = m.frames
       payload["snapshotOk"] = m.snapshotOk
       payload["foregroundVisible"] = m.foregroundVisible
+      payload["artMode"] = m.artMode
       payload["screen"] = [
         "width": Double(screen.width),
         "height": Double(screen.height),
@@ -2161,6 +2163,7 @@ final class StageController: NSObject, NSApplicationDelegate, NSMenuDelegate {
         "frames": m.frames,
         "snapshotOk": m.snapshotOk,
         "foregroundVisible": m.foregroundVisible,
+        "artMode": m.artMode,
       ]
     }
     if let data = try? JSONSerialization.data(withJSONObject: payload, options: [.prettyPrinted, .sortedKeys]) {

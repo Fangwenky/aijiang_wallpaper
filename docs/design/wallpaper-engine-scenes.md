@@ -1,7 +1,8 @@
 # 壁纸引擎级动态场景设计规范（Wallpaper Engine Scenes）
 
-> 版本：v2（v0.3 迭代 2，2026-12-23）｜状态：已实施（`sunlit-study` 已落地，其余场景列入后续迭代）｜基线：`main` `57b6a3a`｜适用产品：AI 酱壁纸引擎 v0.3+
+> 版本：v3（v0.3 迭代 3，2026-12-24）｜状态：已实施（`sunlit-study` 已完成 AI 精绘插画底图 + Metal 动态层升级；其余场景列入后续迭代）｜基线：`main` `e77245a`｜适用产品：AI 酱壁纸引擎 v0.3+
 > 方向修订：场景库由冷色极夜/冰湖改为**温馨可爱的二次元生活场景**；`aurora-night` 退役并自动迁移至 `sunlit-study`；实现见 [ADR-0014](../adr/0014-metal-single-pass-scene-rendering.md) 与 [迭代 2 报告](../research/v0.3-iter2-cozy-scene.md)。
+> 迭代 3 美术升级（2026-12-24）：`sunlit-study` 主视觉由程序化矢量升级为 **AI 精绘二次元插画底图**（MiniMax 图片模型原创生成，午后/傍晚/夜晚三时段同构图 + 独立透明睡猫贴图，压缩后资源在 `resources/scenes/sunlit-study/` 合计 3.68MB），原 Metal 单 pass 改为叠加在插画上的动态层（纱帘 UV 形变与高光、窗内云影、3 束光柱、落地灯晕、7 彩灯闪烁、风铃闪光、猫呼吸/尾摆、猫阴影/舞台光池/接触阴影/轮廓光/倒影/蒸汽/地板窗光、时段交叉混合与调色），**6 draw calls**、68 粒子；缺资源自动回退程序化矢量（`artMode`）；见 [ADR-0015](../adr/0015-illustrated-scene-art.md) 与 [迭代 3 报告](../research/v0.3-iter3-illustrated-scene.md)。
 > 关联文档：[UI/UX 改版设计规范](ui-redesign.md)、[ADR-0006 自绘壁纸默认](../adr/0006-self-drawn-wallpaper-default.md)、[ADR-0009 壁纸视觉夜航玻璃](../adr/0009-wallpaper-visual-night-glass.md)、[迭代 7 视觉报告](../research/v0.1-iter7-wallpaper-visual.md)、[v0.2 验收报告](../research/v0.2-acceptance.md)
 > 本规范只做**调研与设计**，不包含产品代码改动；所有场景均为原创程序化绘制，不引入任何第三方图片、字体、音频或作品素材。
 
@@ -23,7 +24,7 @@
 
 | id | 名称 | 一句话画面 | 状态 |
 | --- | --- | --- | --- |
-| `sunlit-study` | **暖阳书房 · 午后飘窗** | 午后阳光洒满飘窗，橘猫蜷睡打盹、纱帘轻摆，矮桌茶点与书、落地灯暖光与彩灯，角色站在圆地毯光池里 | **已落地（默认，原生 Metal 单 pass）** |
+| `sunlit-study` | **暖阳书房 · 午后飘窗** | 午后阳光洒满飘窗，橘猫蜷睡打盹、纱帘轻摆，矮桌茶点与书、落地灯暖光与彩灯，角色站在圆地毯光池里 | **已落地（默认，AI 精绘插画底图 + Metal 动态层；v0.3 迭代 3）** |
 | `sakura-dawn` | **樱花街角 · 樱色晨曦** | 清晨街角粉樱盛开，面包店亮起暖灯，三花猫蹲在矮墙，角色站在店前暖光人行道 | 第二主题（当前保留旧 CA 实现，Metal 版列入后续） |
 | `cozy-lamp` | **暖灯小屋 · 雨夜沙发** | 雨夜小屋，落地灯把沙发与针织毯照成蜂蜜色，热可可冒蒸汽，布偶猫在猫窝打盹 | 设计完成，后续迭代 |
 | `seaside-dusk` | **海边黄昏小屋 · 归航灯火** | 珊瑚橙与海雾紫的海边黄昏，灯塔与渔村亮起暖窗，门廊串灯与看海的猫 | 设计完成，后续迭代 |
@@ -32,7 +33,7 @@
 
 **成本与门槛（估算，迭代 1 实测校准）**：背景新增 CPU ≤ **1.0pp**（待机总 CPU 60s 均值目标 ≤8.0%）；GPU 每帧 ≤ **4.0ms**（3.2MP 像素预算；背景呈现 S0 15fps，见 §3.10）；RSS 增量 ≤ 40MB；空闲/锁屏/遮挡冻结 ≤ 0.6%；reduce motion 只渲染一张静态帧。像素预算公式与四档降级见 §3.10–§3.11。
 
-**实施拆分**：迭代 1 引擎底座（Metal 单 pass 管线、烘焙贴图、降级/自动降档、CLI 钩子与自检字段）→ 迭代 2（已完成）`sunlit-study` 暖阳书房落地 + 暖色二次元场景方向修订 + `sakura-dawn` 保留为第二主题/CA 回退 → 迭代 3 `sakura-dawn` Metal 升级 → 迭代 4 `cozy-lamp` → 迭代 5 `seaside-dusk` 与跨场景打磨/性能收口。每迭代附截图/帧差/性能验收项（§8）。
+**实施拆分**：迭代 1 引擎底座（Metal 单 pass 管线、烘焙贴图、降级/自动降档、CLI 钩子与自检字段）→ 迭代 2（已完成）`sunlit-study` 暖阳书房落地 + 暖色二次元场景方向修订 + `sakura-dawn` 保留为第二主题/CA 回退 → 迭代 3（已完成，2026-12-24）`sunlit-study` 主美术升级为 AI 精绘插画底图 + Metal 动态层（三时段变体、独立睡猫贴图、6 draw calls、自动回退程序化）→ 迭代 4 `sakura-dawn` 插画化与 Metal 升级 → 迭代 5 `cozy-lamp` → 迭代 6 `seaside-dusk` 与跨场景打磨/性能收口。每迭代附截图/帧差/性能验收项（§8）。
 
 ---
 
@@ -278,7 +279,7 @@
 
 | 场景 | 主要 GPU 开销 | CPU（背景 15fps，S0） | GPU/帧 | 备注 |
 | --- | --- | --- | --- | --- |
-| `sunlit-study` | 全屏暖墙/窗外晴空+三层樱林/薄雾/小屋炊烟 + 光束/灯晕/彩灯 + 16 张烘焙贴图 + 贴花 + 68 粒子 + 乘法 overlay | 渲染线程 ≈0.2ms/帧；背景呈现 15fps（S0） | 均值 ≈3.6ms，p95 ≈3.6–3.8ms（S0 3.2MP，已实测；初版高开销噪声 5.5ms 已优化） | 单 pass、无离屏/无 post pass；21 draw calls；15fps 背景稳定 |
+| `sunlit-study` | 迭代 3：AI 插画底图三时段混合 + 纱帘形变/云影/光柱/灯晕/彩灯/风铃 + 猫 sprite + 贴花/蒸汽 + 68 粒子 + 乘法 overlay（回退：全屏暖墙/窗外晴空+三层樱林/薄雾/小屋炊烟 + 16 张烘焙贴图，21 draw calls） | 渲染线程 ≈0.2ms/帧；背景呈现 15fps（S0） | 迭代 3 实测：插画均值 1.948ms / p95 3.375ms，同场程序化对照 2.356 / 3.858ms（S0 3.2MP）；迭代 2 收尾程序化自检 2.998 / 3.583ms | 单 pass、无离屏/无 post pass；插画 6 draw calls（回退 21）；15fps 背景稳定；缺资源自动回退程序化 |
 | `sakura-dawn` | 当前旧 CA（樱色天空/云/街景/花瓣）；Metal 版预计 云 FBM + 樱花树摆 + 花瓣 22 + 贴图 | CA 30s 总 8.99%（实测） | 目标 ≤3.0ms / p95 ≤4ms | 第二主题/回退，Metal 升级待后续 |
 | `cozy-lamp` | 烘焙贴图占比高 + 雨窗 + 光锥/光晕 + 浮尘 36 + 蒸汽 | 预计 0.8–1.3% | 预计 1.5–2.4ms，p95 ≤3.5ms | 最轻 |
 | `seaside-dusk` | 云 3 层 + 海面波光 2 组 + 灯塔/渔村/木屋贴图 + 粒子 ≤40 | 预计 0.9–1.4% | 预计 2.0–3.0ms，p95 ≤3.9ms | 需实测校准 |
@@ -440,6 +441,8 @@ StageWindow(contentView)
 > **方向修订（v0.3 迭代 2）**：用户否定冷色「极夜 / 雪山 / 冰湖」方向，场景库改为**温馨可爱的二次元生活场景**——暖光、生活物件与小动物、奶油白 / 蜜桃粉 / 薰衣草紫 / 暖黄灯光，甜美柔和克制。原 `aurora-night` 退役（`legacyAliases["aurora-night"] = "sunlit-study"`，旧 config/命令行自动迁移不报错）；`neon-rain` 与 `lamp-study` 不再作为可选主题。当前已落地：`sunlit-study`（原生 Metal 单 pass，默认）与 `sakura-dawn`（保留旧 Core Animation 实现为第二主题 / `--scene-engine ca` 对照）；`cozy-lamp` 与 `seaside-dusk` 为后续迭代场景规范。
 
 ### 5.1 场景 1：`sunlit-study` —— 暖阳书房 · 午后飘窗（已落地，默认）
+
+> **v0.3 迭代 3 已实施（AI 精绘插画 + 动态层）**：程序化 16 贴图 / 21 draw calls 方案保留为自动回退与对照；默认加载 `resources/scenes/sunlit-study/{afternoon,dusk,night}.jpg`（2560×1600，午后 1.20MB / 傍晚 1.01MB / 夜晚 0.91MB）与 `cat.png`（720×523 RGBA 透明睡猫 0.57MB，模型生成后抠图并 Swift alpha bbox 裁剪；sha256 见迭代 3 报告）。着色器 `sceneIllustrated` 在底图上绘制三时段权重混合（`SceneTimeOfDay.weights(hour:)`：05–07 夜→午后、07–16 午后、16–18 午后→傍晚、18–19:30 傍晚、19:30–21 傍晚→夜晚、21–05 夜；权重经 `cam.x`=dusk / `cam.y`=night 传入，`state0.w` 置 0 避免二次压暗）、呼吸缩放+漂移、窗内云影、纱帘 UV 形变+高光、3 束光柱、落地灯晕、7 彩灯闪烁、风铃闪光与 `grade`；`stageDecalIllustrated` 绘制猫阴影、舞台光池/接触阴影/轮廓光/倒影/等待脉冲/升级波纹、地板窗光微光与 4 缕蒸汽（傍晚/夜权重减弱，底图已烘焙蒸汽故叠加 ×0.45）；猫以独立 sprite 叠在窗台圆软垫 `catRect (0.3215, 0.630, 0.150, 0.1743)`，`spriteVertex` mode 6 呼吸+尾摆、`spriteFragment` 按时段着色。资源定位优先级：`AIJIANG_SCENE_DIR` → App bundle `Contents/Resources/Scenes/sunlit-study`（`scripts/build-app.sh` 打包 `resources/scenes`）→ 非 `.app` 运行时上溯仓库 `resources/` 与 `#filePath` 回退；打包 app 不回退源码目录；任一纹理缺失即整体回退程序化矢量（`SceneMetrics.artMode` = `illustrated` / `procedural`）。以下 5.1.2–5.1.x 为原始程序化设计规范（仍作为回退实现与动态层坐标依据）。
 
 #### 5.1.1 氛围故事与气质
 
@@ -880,13 +883,14 @@ S0 15fps/3.2MP → S1 12fps/2.4MP → S2 8fps/1.2MP → S3 冻结 t=10.0s；前�
 - `timeVariants` 的 `overrides` 键必须是已有参数路径。
 - 所有 4 个场景 `goldenFrame` 离屏快照均为非黑、非纯色（采样方差 > 阈值）。
 
-### 6.2 Swift 类型与文件结构（实际实现，v0.3 迭代 2）
+### 6.2 Swift 类型与文件结构（实际实现，v0.3 迭代 3）
 
 | 文件（已落地） | 职责 |
 | --- | --- |
 | `Scenes/SceneState.swift` | `SceneState` / `SceneAgentPhase` / `ScenePomodoroPhase` / `ScenePowerMode` / `ScenePulseKind`；`SceneQualityTier`（S0–S3，背景呈现 15/12/8/0fps + `backgroundPresentFPS`）与 `SceneQualityPolicy`（renderScale、10s 滞回自动降档、帧率取档位与宿主目标较小值，预览 24fps）；`StudyPalette` 新暖色调色板（含 wallShadow/mistWarm/sakuraDeep）；`sceneStudyID/GoldenTime/StillTime/LayerCount` 与粒子常量 |
-| `Scenes/SceneRenderer.swift` | Metal 设备/队列/管线缓存；`CAMetalLayer` 配置（`maximumDrawableCount=3`、`contentsGravity=.resize`、`displaySyncEnabled=false`）；单 pass 编码（sceneStudy → spriteBack → stageDecal scissor `y>0.54` → particles → foreground → overlayStudy）；3 槽 uniform/sprite 环形缓冲；GPU completion handler 计时（滑动窗口 `max(30, fps×3)` 帧 ≈ 3s）+ `tick()` 排空；自动降档；`snapshot(time:state:width:height:)`；`SceneMetrics`；PNG 写出 |
-| `Scenes/SceneShaders.swift` | 内联 MSL 多行字符串（运行时 `device.makeLibrary(source:)`）：`fullscreenVertex`、`sceneStudy`、`spriteVertex/Fragment`、`stageDecalStudy`、`particleVertex/Fragment`、`overlayStudy`；`gradeScene()` 共享调色；`SceneShaders.paletteConstants()` 注入 `StudyPalette` |
+| `Scenes/IllustratedScene.swift` | 迭代 3 新增：`SceneTimeOfDay.weights(hour:)` 时段权重；`IllustratedSceneLayout`（猫贴图 `catRect` 与呼吸/尾摆参数）；`IllustratedSceneAssets` 定位（env → bundle `Resources/Scenes/sunlit-study` → 非 `.app` 的仓库回退）与 RGBA8 纹理加载 |
+| `Scenes/SceneRenderer.swift` | Metal 设备/队列/管线缓存；`CAMetalLayer` 配置（`maximumDrawableCount=3`、`contentsGravity=.resize`、`displaySyncEnabled=false`）；单 pass 编码；迭代 3 起资源存在时 `useIllustrated`（sceneIllustrated → stageDecalIllustrated → 猫 sprite → particles → overlay，**6 draw calls**），否则回退程序化（sceneStudy → spriteBack → stageDecalStudy scissor `y>0.54` → particles → foreground → overlayStudy，21 draw calls）；`curDusk/curNight` 平滑与 `applyState`/`snapshot` 时段权重；3 槽 uniform/sprite 环形缓冲；GPU completion handler 计时（滑动窗口 `max(30, fps×3)` 帧 ≈ 3s）+ `tick()` 排空；自动降档；`snapshot(time:state:width:height:)`；`SceneMetrics`（含 `artMode`）；PNG 写出 |
+| `Scenes/SceneShaders.swift` | 内联 MSL 多行字符串（运行时 `device.makeLibrary(source:)`）：原有 `fullscreenVertex`、`sceneStudy`、`spriteVertex/Fragment`、`stageDecalStudy`、`particleVertex/Fragment`、`overlayStudy` 全部保留；迭代 3 新增 `sceneIllustrated`（三时段混合/呼吸漂移/窗内云影/纱帘形变/光柱/灯晕/彩灯/风铃/`grade`）与 `stageDecalIllustrated`（猫阴影/舞台光池·接触阴影·轮廓光·倒影/脉冲·波纹/地板窗光/蒸汽），`spriteVertex` 增加 mode 6 呼吸+尾摆、`spriteFragment` 时段着色（经 `cam.x/y`）；`gradeScene()` 共享调色；`SceneShaders.paletteConstants()` 注入 `StudyPalette` |
 | `Scenes/ProceduralSprites.swift` | `CGContext` 烘焙 16 张贴图（确定性 SplitMix 种子、RGBA8 预乘、按设计像素 1× 烘焙、`pixelW = min(maxW, designW)`）；新增辅助 `quad/rrGradient/radialInEllipse/softShadow/sphere/woodGrain/shadedLeaf/heart/star`；`bakeAll(device:)` 返回 `BakedSprite` 列表（motion.w 0/1/3/5：静止/底部摆/顶部摆/眨眼） |
 | `LegacyCoreAnimationBackground.swift` | 旧 CA 实现（`CoreAnimationWallpaperBackground`），供 `sakura-dawn` 与 `--scene-engine ca` 回退对照 |
 | `WallpaperBackgroundView.swift` | 对外门面：`sunlit-study` 走 Metal（`metal-single-pass-scene`），`sakura-dawn`/`ca` 走 legacy CA（`core-animation-native`）；`setPlaybackSpeed`/`applySceneState`/`triggerPulse`/`applyQuality`/`snapshot`/`destroy`；`animatedLayerCount` 兼容自检（=12） |
@@ -895,7 +899,7 @@ S0 15fps/3.2MP → S1 12fps/2.4MP → S2 8fps/1.2MP → S3 冻结 t=10.0s；前�
 | `StageController.swift` | 主题迁移校验与日志（`wallpaper-theme-migrated`）；`SceneState` 推送；Agent 跃迁触发 `ScenePulse`；每分钟 `localHour` 更新；自检字段扩展；`--scene-metrics` 输出 |
 | `Options.swift` / `ConfigStore.swift` | `--scene-engine/--scene-quality/--scene-time/--scene-metrics/--simulate-hour/--simulate-reduce-motion/--wallpaper-snapshot/--wallpaper-selftest`；主题别名校验与持久化（schema v5 不变） |
 | `WallpaperPreviewView.swift` / `DesignSystem.swift` / `SettingsComponents.swift` | 预览走 `preview: true`；去主题 id 硬编码，强调色/玻璃底色/缩略图读 `WallpaperTheme.ui*` |
-| `Tests/.../WallpaperSceneTests.swift` + `WallpaperThemeTests.swift` + `UIStateAndSettingsTests.swift` | 主题/常量/wire 映射/档位策略/uniform 布局/Options 解析/shader 源码/黄金帧亮度/动画差异/傍晚/专注/reduce motion 冻结/legacy CA 仍可构建；Swift 共 **100 项 / 19 套件** |
+| `Tests/.../WallpaperSceneTests.swift` + `WallpaperThemeTests.swift` + `UIStateAndSettingsTests.swift` | 主题/常量/wire 映射/档位策略/uniform 布局/Options 解析/shader 源码/黄金帧亮度/动画差异/傍晚/专注/reduce motion 冻结/legacy CA 仍可构建；迭代 3 新增时段权重、资源定位与回退、插画 shader 断言、`rendererUsesIllustratedArtWhenAssetsPresent`；Swift 共 **102 项 / 19 套件** |
 
 仍未落地的草案部分（后续场景可复用）：外部 JSON 场景加载器（`WallpaperSceneSpec.swift` / `SceneCatalog`）、独立 `SceneForegroundView`（当前前景藤蔓/叶片作为 Metal 单 pass 内一层绘制）、`SceneNoise.swift`（当前 noise/hash 内联 MSL）。
 
@@ -1075,6 +1079,8 @@ enum ScenePulseKind { case agentDone, agentError, levelUp }
 | 主题切换 | 切换 <300ms 可见且无黑帧；切换后 60s CPU 仍在预算内 | 现有 `--wallpaper-theme` 参数/设置页操作 + 截图 |
 | 预览 | 设置页打开时背景预览 24fps、≤ +0.8pp；关闭后停止（无 DisplayLink 保留） | 设置窗口开关前后采样 |
 
+> **迭代 3 实测记录（`sunlit-study` AI 精绘插画 + 动态层，虚拟显示器 displayID 50，3200×2000@1x，2026-12-24）**：`--wallpaper-selftest` `ok=true, artMode=illustrated, drawCalls=6, particles=68, sceneFps=15`，GPU 1.923ms / p95 2.302ms，snapshot meanLuma 0.7018 / std 0.2010，层级 -2147483622；离屏快照三时段午后 0.702/0.201、傍晚 0.518/0.194、夜晚 0.301/0.191。性能（`scripts/perf/measure.py`）：GPU 插画 1.948 / p95 3.375ms 对同场程序化 2.356 / 3.858ms（更省）；占位角色 CPU 插画 5.47%（40s，3.85–6.58）对程序化 5.66%（30s）；真实角色（`deepseek-live`）插画 9.34%（30s，7.23–13.54）；RSS 占位宿主峰值 129.9MB / 总 229.1MB、真实角色 122.5 / 233.7MB（程序化对照 80.2 / 147.1MB；三张 2560×1600 RGBA8 纹理约占 51MB，初版 3200×2000 曾使宿主达 141.9MB 贴上限故降为 2560）。预算未放宽；主机差异与噪声见迭代 3 报告。
+>
 > **迭代 2 实测记录（`sunlit-study`，虚拟显示器 displayID 48，3200×2000@1x）**：收尾最终版（新美术 16 贴图/21 draw calls + 背景 15fps）自检 GPU 均值 2.998ms / p95 3.583ms（S0 3.2MP，≤4ms ✅）；高主机争用下 `--scene-metrics` 均值 3.55–3.93ms、p95 7.1–7.8ms 并触发自动降档 S1（预算未放宽）。占位角色同口径对照：Metal S0 15fps **8.75–8.99%**、CA **8.03%**、历史旧 CA 8.75%、旧 Metal 30fps 11.44%，**≤9% 虚拟环境目标达成**；默认真实动态角色（`deepseek-live`）总 CPU 11.72–13.70%（CA 11.72–12.01% / Metal 13.56–13.70%），增量来自角色 WebKit 层（WebContent≈7% + GPU≈1.7%）。遮挡 0.36%（真实角色）达标；锁屏占位 0.42%、真实角色 7.07–8.07%（背景冻结，模拟锁屏窗可见致动态 WebP 继续解码，既有角色层行为）；空闲受外部输入打断 2.12%（大部分时间处于 idle 冻结），上一轮长稳 0.42%；电池真实角色 10.71%。宿主 RSS 65–85MB、总 RSS ≤202MB。预算保持 ≤8.0%/≤9% 不放宽，细节与噪声说明见迭代 2 报告与 ADR-0014。 |
 
 > 口径说明：`gpuMs` 为内部辅助指标（`MTLCommandBuffer` 时间戳），不替代外部 CPU 测量；能量/功耗以 CPU+GPU 帧时间为近似，验收报告须同时给出 CPU 与 GPU 两个数值。所有数值为估算门槛，迭代 1 结束前根据实测校准一次并写入验收报告（预算本身不放宽）。
@@ -1092,7 +1098,7 @@ enum ScenePulseKind { case agentDone, agentError, levelUp }
 
 ### 7.6 合规验收
 
-- `git diff --stat` 中无任何图片/二进制素材（仅 Swift/JSON/脚本/文档；`docs/design/` 只含本 md）；场景贴图全部由 `ProceduralSprites.swift` 运行时生成。
+- `git diff --stat` 中无任何图片/二进制素材（仅 Swift/JSON/脚本/文档；`docs/design/` 只含本 md）；场景贴图全部由 `ProceduralSprites.swift` 运行时生成。**迭代 3 变更**：`resources/scenes/sunlit-study/` 入库 3 张 2560×1600 插画底图（jpg）与 1 张 720×523 透明睡猫（png），均由 MiniMax 图片生成模型原创生成、无第三方角色/文字/水印，合计 3.68MB；生成源文件与请求记录在 `build/art-source/`、证据在 `build/review-shots-art/`，均不进 git。
 - 无第三方字体/图标/音乐/引用代码（着色器全部自写）。
 - `README.md`/`docs/PLAN.md`/ADR-0013 与实现同步（各迭代收尾时）。
 
@@ -1115,9 +1121,10 @@ enum ScenePulseKind { case agentDone, agentError, levelUp }
 | --- | --- | --- | --- | --- |
 | **迭代 1：Metal 场景引擎底座** | `SceneState`/`SceneShaders`/`SceneRenderer`/`ProceduralSprites`；`WallpaperBackgroundView` 门面 + legacy CA 回退；降级/自动降档；CLI 钩子与自检字段；`WallpaperSceneTests` | 单 pass 引擎 + 烘焙贴图 + GPU 粒子 + 乘法 overlay；单测 | 3–4 人日（已完成） | 引擎可用、档位/自动降档/快照/reduce motion 单测通过 |
 | **迭代 2：`sunlit-study` 暖阳书房 + 方向修订 + 验收收尾** | 暖色二次元场景库（`sunlit-study` 默认、`sakura-dawn` 保留为第二主题）；完整场景层/贴图/粒子/状态联动；旧 `aurora-night` 迁移；设置缩略图；验收后美术再升级（16 贴图/新点缀/大眼猫眨眼/傍晚调色）、背景 15/12/8fps、真实默认角色重拍；文档/ADR/报告 | 引擎 + 1 个完整场景 + 充分测试 + 性能/恢复/截图证据 + 文档 | 3–4 人日（已收尾完成） | ① 黄金帧 `01-golden-t10.png`（mean≈0.799/std≈0.137）+ 实机整屏（真实 DeepSeek 鲸鱼娘）② 多时刻、傍晚、focus、眨眼/reduce motion ③ `live-hud-running`/`live-dusk`/`live-battery`/`live-idle`/`live-lock` ④ 设置外观页（共 16/本地 14/动态 3）⑤ GPU p95 ≤4ms（自检 3.58ms；争用下自动降档）⑥ `--wallpaper-selftest` 全绿 ⑦ 恢复/安全全过 ⑧ CPU 占位对照 8.75–8.99% ≤9%、真实角色偏差与锁屏剩余 CPU 如实记录 |
-| **迭代 3：`sakura-dawn` Metal 升级** | `sceneSakura` + 樱花街角贴图/花瓣/街角小店；保留旧 CA 回退；`--scene-engine ca` 对照 | 场景实现 + 单测 + 截图 | 2–3 人日 | 黄金帧/多时刻/傍晚/降级/设置预览；GPU p95 ≤4ms；与 CA 版 A/B |
-| **迭代 4：`cozy-lamp` 暖灯小屋** | `sceneCozyLamp` + 雨窗/沙发猫/热可可/落地灯贴图 + 光锥 + 浮尘/光点 | 场景 + 第 3 主题 + 单测 | 3–4 人日 | 黄金帧 t=9、雨窗/蒸汽/猫耳帧差、状态/时段/降级、GPU p95 ≤3.5ms |
-| **迭代 5：`seaside-dusk` 海边黄昏小屋 + 收口** | `sceneSeasideDusk` + 云/海面波光/灯塔/木屋贴图 + 海鸥/海萤；四场景统一校准与全量复测 | 第 4 主题 + 最终验收报告 + 截图包 + 文档同步 | 3–4 人日 | 四场景 ≥24 张证据图；60s CPU/GPU/RSS 表格；全量单测/自检/build 通过；原壁纸保障 0.000；工作区干净 |
+| **迭代 3：`sunlit-study` AI 精绘插画主美术 + 动态层（已完成，2026-12-24）** | MiniMax 图片模型出图（5 候选评估选片）→ 同构图傍晚/夜晚变体 + 独立睡猫抠图贴图；资源压缩打包（3.68MB）；`IllustratedScene.swift` + `sceneIllustrated`/`stageDecalIllustrated`/sprite 时段着色；`SceneRenderer` 插画模式 6 draw calls + 缺资源回退程序化；`build-app.sh` 打包 Scenes；文档 ADR-0015/报告/设计规范/README/PLAN | 插画资源 + 动态层代码 + 单测 + 截图/对比/性能证据 + 文档 | 1–2 人日（已完成） | ① 实机整屏三时段（真实 DeepSeek 鲸鱼娘）与旧新对比 ② 候选评估图与时段变体图 ③ `--wallpaper-selftest` `artMode=illustrated`、snapshotOk ④ GPU 1.948/3.375ms ≤4ms、CPU 5.47%/9.34% 不高于现状、RSS 宿主 ≤130MB/总 ≤234MB ⑤ 单测 102 项全绿 ⑥ 回退程序化路径可用 ⑦ 文档同步并 push |
+| **迭代 4：`sakura-dawn` 插画化与 Metal 升级** | `sceneSakura` + 樱花街角贴图/花瓣/街角小店；参考迭代 3 出图流程做 AI 插画底图与时段变体；保留旧 CA 回退；`--scene-engine ca` 对照 | 场景实现 + 单测 + 截图 | 2–3 人日 | 黄金帧/多时刻/傍晚/降级/设置预览；GPU p95 ≤4ms；与 CA 版 A/B |
+| **迭代 5：`cozy-lamp` 暖灯小屋** | `sceneCozyLamp` + 雨窗/沙发猫/热可可/落地灯贴图 + 光锥 + 浮尘/光点 | 场景 + 第 3 主题 + 单测 | 3–4 人日 | 黄金帧 t=9、雨窗/蒸汽/猫耳帧差、状态/时段/降级、GPU p95 ≤3.5ms |
+| **迭代 6：`seaside-dusk` 海边黄昏小屋 + 收口** | `sceneSeasideDusk` + 云/海面波光/灯塔/木屋贴图 + 海鸥/海萤；四场景统一校准与全量复测 | 第 4 主题 + 最终验收报告 + 截图包 + 文档同步 | 3–4 人日 | 四场景 ≥24 张证据图；60s CPU/GPU/RSS 表格；全量单测/自检/build 通过；原壁纸保障 0.000；工作区干净 |
 
 ### 8.1 每迭代截图命名约定（证据目录，不进 git）
 

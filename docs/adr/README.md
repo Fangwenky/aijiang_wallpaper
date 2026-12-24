@@ -16,5 +16,6 @@
 | [0012](0012-llm-chat-enhancement.md) | 可选 LLM 对话增强（OpenAI 兼容端点、Keychain 存 Key、宿主代发请求与本地回退、单飞/冷却/退避/限流、config schema v5、设置「陪伴」页 AI 对话卡片） | Accepted（2026-12-23，v0.2 迭代 10） |
 | [0013](0013-dynamic-character-runtime.md) | 动态角色运行时：角色包 v2（分层表情/弹簧物理/动态 WebP 与精灵表片段/状态映射）、默认展示本地动态 AI 娘与显式选择标记、Live2D 离线烘焙、许可边界 | Accepted（2026-12-23，v0.3 迭代 1） |
 | [0014](0014-metal-single-pass-scene-rendering.md) | 原生 Metal 单 pass 动态场景渲染：温馨二次元生活场景 `sunlit-study`、状态/时段联动、S0–S3 降级、旧主题迁移与性能口径 | Accepted（2026-12-23，v0.3 迭代 2） |
+| [0015](0015-illustrated-scene-art.md) | 场景主美术升级为 AI 精绘插画底图 + Metal 动态层：`sunlit-study` 三时段变体与独立睡猫贴图、资源压缩与打包、缺资源回退程序化、6 draw calls 与性能口径 | Accepted（2026-12-24，v0.3 迭代 3） |
 
 格式：背景 → 决策 → 依据（实测）→ 后果 → 备选。
