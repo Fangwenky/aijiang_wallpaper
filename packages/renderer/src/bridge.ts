@@ -6,6 +6,16 @@ export interface FpsReport {
   targetFps: number;
   reason: string;
   hidden: boolean;
+  /** 自适应帧率实际生效上限（v0.3 迭代 4 / ADR-0016） */
+  effectiveFps?: number;
+  /** 自适应预算级别 L0–L4 */
+  level?: number;
+  /** 最近一帧渲染层 JS 工作耗时（ms） */
+  workMs?: number;
+  /** 动态片段解码是否启用（L4 关闭） */
+  clipDecode?: boolean;
+  /** 帧驱动方式：raf=逐帧循环；clip-self=动态片段自播放、无 rAF；suspended=挂起 0fps */
+  driver?: 'raf' | 'clip-self' | 'suspended';
 }
 
 export interface ClickReport {

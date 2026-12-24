@@ -1,7 +1,7 @@
 # ADR-0015：AI 精绘插画主背景 + 动态层叠加（默认场景 sunlit-study 美术升级）
 
 - 状态：**Accepted**（2026-12-24，v0.3 迭代 3）
-- 相关：[ADR-0014](0014-metal-single-pass-scene-rendering.md)、[ADR-0006](0006-self-drawn-wallpaper-default.md)、[ADR-0013](0013-dynamic-character-runtime.md)、[场景设计规范](../design/wallpaper-engine-scenes.md)、[角色一致性流程](../design/character-consistency-pipeline.md)、[迭代 3 报告](../research/v0.3-iter3-illustrated-scene.md)、[README](../../README.md)
+- 相关：[ADR-0014](0014-metal-single-pass-scene-rendering.md)、[ADR-0006](0006-self-drawn-wallpaper-default.md)、[ADR-0013](0013-dynamic-character-runtime.md)、[ADR-0016](0016-absolute-cpu-time-performance.md)（绝对 CPU 时间口径、电池暂停与场景线程预算由迭代 4 更新）、[场景设计规范](../design/wallpaper-engine-scenes.md)、[角色一致性流程](../design/character-consistency-pipeline.md)、[迭代 3 报告](../research/v0.3-iter3-illustrated-scene.md)、[README](../../README.md)
 
 ## 背景
 

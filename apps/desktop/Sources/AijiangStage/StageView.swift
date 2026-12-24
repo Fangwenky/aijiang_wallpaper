@@ -518,7 +518,14 @@ final class StageView: NSObject, WKScriptMessageHandler, WKNavigationDelegate, W
       let target = (body["targetFps"] as? NSNumber)?.intValue ?? 0
       let reason = (body["reason"] as? String) ?? ""
       let hidden = (body["hidden"] as? Bool) ?? false
-      controller?.stageDidReportFps(self, fps: fps, frames: frames, rendererTarget: target, rendererReason: reason, hidden: hidden)
+      let effectiveFps = (body["effectiveFps"] as? NSNumber)?.intValue ?? target
+      let level = (body["level"] as? NSNumber)?.intValue ?? 0
+      let workMs = (body["workMs"] as? NSNumber)?.doubleValue ?? 0
+      let clipDecode = (body["clipDecode"] as? Bool) ?? true
+      let driver = (body["driver"] as? String) ?? "raf"
+      controller?.stageDidReportFps(self, fps: fps, frames: frames, rendererTarget: target, rendererReason: reason, hidden: hidden,
+                                   rendererEffectiveFps: effectiveFps, rendererLevel: level, rendererWorkMs: workMs, rendererClipDecode: clipDecode,
+                                   rendererDriver: driver)
     case "click":
       let x = (body["x"] as? NSNumber)?.doubleValue ?? 0
       let y = (body["y"] as? NSNumber)?.doubleValue ?? 0

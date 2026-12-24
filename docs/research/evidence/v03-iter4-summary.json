@@ -1,0 +1,240 @@
+{
+  "date": "2026-12-24",
+  "baselineCommit": "304e378",
+  "branch": "feat/v03-iter4-absolute-perf",
+  "environment": {
+    "os": "macOS 27.0 arm64 Apple M5 Pro",
+    "virtualDisplay": "displayID 53 (vdisplay 1600 1000 7200), 3200x2000@1x",
+    "loadAverageDuringRun": "~5-7 (noisy host)",
+    "sample": "warmup 5s, 40s, interval 3s; paired base/opt apps",
+    "renderer": "css, real characters 17 packs (default deepseek-live), sunlit-study metal"
+  },
+  "units": {
+    "msPerSec": "CPU milliseconds per second for process tree; 1000 ms/s = 100% of one core",
+    "cpuSecPerHour": "msPerSec * 3.6",
+    "msPerFrame": "msPerSec / effective presented fps"
+  },
+  "tests": {
+    "rendererTypecheck": "passed",
+    "renderer": "84 tests / 11 files passed",
+    "swift": "102 tests / 19 suites passed",
+    "buildApp": "passed (opt-Aijiang.app built from final sources)"
+  },
+  "pairs": {
+    "default": {
+      "base": {
+        "msPerSec": 82,
+        "webContent": 42.9,
+        "host": 30.2,
+        "gpu": 9,
+        "msPerFrame": 2.73,
+        "wakeupsPerSec": 16.99,
+        "powerMean": 3.6,
+        "rssMaxMB": 256.8,
+        "fps": 30,
+        "cpuSecPerHour": 295
+      },
+      "opt": {
+        "msPerSec": 62.1,
+        "webContent": 30.3,
+        "host": 22.5,
+        "gpu": 9.3,
+        "wakeupsPerSec": 13.29,
+        "powerMean": 2.9,
+        "rssMaxMB": 271.4,
+        "driver": "clip-self",
+        "level": 0,
+        "effectiveFps": 0,
+        "cpuSecPerHour": 224
+      },
+      "deltaMsPerSec": -19.9,
+      "deltaPercent": -24.3
+    },
+    "defaultExtraPairs": [
+      {
+        "base": 114.4,
+        "opt": 66.3,
+        "deltaPercent": -42
+      },
+      {
+        "base": 127.1,
+        "opt": 70.6,
+        "deltaPercent": -44.5
+      }
+    ],
+    "backgroundOnly": {
+      "base": {
+        "msPerSec": 69.5,
+        "webContent": 29.5,
+        "host": 35.5,
+        "gpu": 4.4,
+        "msPerFrame": 2.31,
+        "wakeupsPerSec": 15.38,
+        "powerMean": 3.4,
+        "rssMaxMB": 213.5,
+        "fps": 30.1
+      },
+      "opt": {
+        "msPerSec": 74.1,
+        "webContent": 31.8,
+        "host": 37.5,
+        "gpu": 4.8,
+        "msPerFrame": 2.46,
+        "wakeupsPerSec": 16.98,
+        "powerMean": 3.5,
+        "rssMaxMB": 197.2,
+        "fps": 30.1,
+        "driver": "raf",
+        "level": 0
+      },
+      "deltaMsPerSec": 4.6,
+      "deltaPercent": 6.6,
+      "note": "v1 placeholder still rAF 30fps; 4-pair mean 66.95->69.2 (+3.4%, within noise)"
+    },
+    "lock": {
+      "base": {
+        "msPerSec": 59.9,
+        "webContent": 34.6,
+        "host": 14.7,
+        "gpu": 10.6,
+        "wakeupsPerSec": 13.78,
+        "powerMean": 2.1,
+        "rssMaxMB": 231.9,
+        "cpuSecPerHour": 216
+      },
+      "opt": {
+        "msPerSec": 1.2,
+        "webContent": 0,
+        "host": 1.2,
+        "gpu": 0,
+        "wakeupsPerSec": 0.25,
+        "powerMean": 0,
+        "rssMaxMB": 179.1,
+        "cpuSecPerHour": 4
+      },
+      "deltaMsPerSec": -58.7,
+      "deltaPercent": -98
+    },
+    "battery": {
+      "base": {
+        "msPerSec": 82.9,
+        "webContent": 48.7,
+        "host": 23.5,
+        "gpu": 10.7,
+        "msPerFrame": 5.53,
+        "wakeupsPerSec": 10.29,
+        "powerMean": 3.8,
+        "rssMaxMB": 236.1,
+        "fps": 15,
+        "cpuSecPerHour": 298
+      },
+      "opt": {
+        "msPerSec": 1.2,
+        "webContent": 0.3,
+        "host": 1,
+        "gpu": 0,
+        "wakeupsPerSec": 0.41,
+        "powerMean": 0,
+        "rssMaxMB": 192,
+        "cpuSecPerHour": 4
+      },
+      "deltaMsPerSec": -81.7,
+      "deltaPercent": -98.6
+    },
+    "occluded": {
+      "base": {
+        "msPerSec": 3.4,
+        "webContent": 1.1,
+        "host": 2.1,
+        "gpu": 0.3,
+        "wakeupsPerSec": 1.45,
+        "powerMean": 0.1,
+        "rssMaxMB": 121.4,
+        "cpuSecPerHour": 12
+      },
+      "opt": {
+        "msPerSec": 1.2,
+        "webContent": 0,
+        "host": 1.2,
+        "gpu": 0,
+        "wakeupsPerSec": 0.2,
+        "powerMean": 0,
+        "rssMaxMB": 230.2,
+        "cpuSecPerHour": 4
+      },
+      "deltaMsPerSec": -2.2,
+      "deltaPercent": -64.7
+    },
+    "idle": {
+      "base": {
+        "msPerSec": 59.9,
+        "note": "same targetFps=0 freeze path as simulated lock; baseline has no --simulate-idle hook"
+      },
+      "opt": {
+        "msPerSec": 1.2,
+        "webContent": 0.3,
+        "host": 1,
+        "gpu": 0,
+        "wakeupsPerSec": 0.59,
+        "powerMean": 0,
+        "rssMaxMB": 252.5,
+        "cpuSecPerHour": 4
+      },
+      "deltaMsPerSec": -58.7,
+      "deltaPercent": -98
+    }
+  },
+  "gpuSceneMetrics": {
+    "runs": 8,
+    "base": {
+      "avgMeanMs": 1.939,
+      "avgRangeMs": [
+        1.858,
+        2.098
+      ],
+      "p95MeanMs": 2.256,
+      "p95MedianMs": 2.115,
+      "p95RangeMs": [
+        1.978,
+        2.98
+      ]
+    },
+    "opt": {
+      "avgMeanMs": 2.039,
+      "avgRangeMs": [
+        1.595,
+        2.42
+      ],
+      "p95MeanMs": 2.766,
+      "p95MedianMs": 2.615,
+      "p95RangeMs": [
+        2.213,
+        3.71
+      ],
+      "sceneCpuMsPerFrameMean": 0.105,
+      "sceneCpuMsPerSecMean": 1.6
+    },
+    "drawCalls": 6,
+    "particles": 68,
+    "note": "all <=4ms budget; shaders/draw calls/particles unchanged; p95 diff within host GPU contention noise"
+  },
+  "recoveryTimeline": {
+    "timeline": "--timeline 15:USR2,35:USR2 (55s)",
+    "overallMsPerSec": 48.9,
+    "standbyMsPerSec": "~56-69",
+    "lockedMsPerSec": "~6.6-9.8 (instantaneous windows around transition)",
+    "afterUnlockMsPerSec": [
+      95.4,
+      78.9,
+      65.9,
+      55.8
+    ],
+    "drivers": [
+      "clip-self",
+      "suspended"
+    ],
+    "screenshots": "build/review-shots-iter4/recovery-{before,locked,after}.png"
+  },
+  "screenshots": "build/review-shots-iter4/{base-default,opt-default}{,-1600}.png",
+  "perfArtifacts": "build/perf/v03-iter4/ (gitignored)"
+}

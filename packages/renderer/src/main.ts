@@ -16,6 +16,7 @@ import { ActivityView, activityEyeClosed, normalizeActivity, type ActivityId } f
 import { PomodoroHudView } from './schedule/pomodoro';
 import { LevelUpView, MOTION, spawnClickHearts, spawnGain } from './visual/feedback';
 import type { BubbleCategory, BubbleOptions, CharacterPack, FrameState, HostState, LayoutInfo, Pose, RendererConfig, RendererKind } from './types';
+import { AdaptiveFrameBudget, effectiveFpsFor, isSuspendedState, type FrameLevel } from './performance/budget';
 
 function errMessage(e: unknown): string {
   if (e instanceof Error) return `${e.message}\n${e.stack ?? ''}`;
@@ -110,6 +111,15 @@ async function boot(): Promise<void> {
   let lastAgentBubbleKey = '';
   const blink = new BlinkController(pack.motions.blink);
   let renderErrorLogged = false;
+  // 绝对 CPU 时间预算自适应帧率 + 挂起态（锁屏/遮挡/空闲/暂停/电池 0fps 时真正停掉渲染与解码）
+  const budget = new AdaptiveFrameBudget();
+  let levelInfo: FrameLevel = budget.current(targetFps);
+  let suspended = false;
+  let lastReportAt = performance.now();
+  let lastWorkMs = 0;
+  let demandStatic = false;
+  let heartbeatId = 0;
+  let lastFrameAt = 0;
 
   function bubbleContext() {
     return {
@@ -238,9 +248,32 @@ async function boot(): Promise<void> {
     reportClick({ x: Math.round(px), y: Math.round(py) });
     const decision = scheduler.onClick(now, bubbleContext());
     if (decision) speakDecision(decision);
+    // 需求驱动静态态点击：临时拉起帧循环播放跳跃/点击片段，结束后自动回到静默
+    if (!suspended && targetFps > 0 && !rafId && !timerId) {
+      stopHeartbeat();
+      startLoop();
+    }
   }
 
-  function renderFrame(now: number): void {
+  function reportStats(now: number, forceZero = false): void {
+    const frames = forceZero ? 0 : framesTotal - lastReportFrames;
+    lastReportFrames = framesTotal;
+    lastReportAt = now;
+    reportFps({
+      fps: frames,
+      frames: framesTotal,
+      targetFps,
+      reason: state.reason,
+      hidden: document.hidden,
+      effectiveFps: forceZero || demandStatic ? 0 : effectiveFpsFor(levelInfo, targetFps),
+      level: budget.level,
+      workMs: Math.round(lastWorkMs * 100) / 100,
+      clipDecode: forceZero ? false : levelInfo.clipDecode,
+      driver: forceZero ? 'suspended' : demandStatic ? 'clip-self' : 'raf',
+    });
+  }
+
+  function renderFrame(now: number, countAsFrame = true): void {
     let blinkClosed = false;
     if (targetFps > 2) blinkClosed = blink.tick(now);
     if (!pack.dynamic) {
@@ -263,6 +296,11 @@ async function boot(): Promise<void> {
       expression = resolved.expression;
       clip = resolved.clip;
     }
+    // 需求驱动：激活的片段为自播放动图（type=image）时，DOM 无逐帧变化——
+    // 片段自己按烘焙帧率播放，不需要 rAF 逐帧提交（无变化不重绘）；点击/状态切换才短暂起帧循环。
+    const clickBusy = clickStart >= 0 && now - clickStart < Math.max(900, pack.motions.click.durationMs);
+    const activeClipSpec = clip !== undefined ? pack.dynamic?.clips?.[clip] : undefined;
+    demandStatic = targetFps > 2 && Boolean(activeClipSpec && activeClipSpec.type === 'image') && !clickBusy;
     const frame: FrameState = {
       pose,
       blinkClosed,
@@ -270,6 +308,7 @@ async function boot(): Promise<void> {
       ...(expression !== undefined ? { expression } : {}),
       ...(clip !== undefined ? { clip } : {}),
     };
+    const t0 = performance.now();
     try {
       rt.renderer.render(frame);
     } catch (e) {
@@ -278,37 +317,83 @@ async function boot(): Promise<void> {
         reportError(`render failed: ${errMessage(e)}`);
       }
     }
+    const workMs = performance.now() - t0;
+    if (!countAsFrame) {
+      if (!suspended) lastWorkMs = workMs;
+      return;
+    }
     framesTotal += 1;
+    if (suspended || targetFps <= 0) return;
+    lastWorkMs = workMs;
+    const gapMs = lastFrameAt > 0 ? now - lastFrameAt : undefined;
+    lastFrameAt = now;
+    levelInfo = budget.record(now, workMs, targetFps, gapMs);
+    const r = rt.renderer as { setClipDecodeEnabled?: (enabled: boolean) => void };
+    if (typeof r.setClipDecodeEnabled === 'function') r.setClipDecodeEnabled(levelInfo.clipDecode);
+    // fps 上报合并进帧循环（1s 一次），不再单独常驻 setInterval 唤醒
+    if (now - lastReportAt >= 1000) reportStats(now);
     // 偶尔说话只在有帧循环（跑服务）时检查；空闲/锁屏/遮挡/暂停 0fps 不主动开口
     const decision = scheduler.maybeOccasional(now, bubbleContext());
     if (decision) speakDecision(decision);
   }
 
+  function stopHeartbeat(): void {
+    if (heartbeatId) {
+      window.clearTimeout(heartbeatId);
+      heartbeatId = 0;
+    }
+  }
+
+  /** 需求驱动静态（片段自播放）时的 1Hz 轻量心跳：只做 fps/状态上报与偶尔说话，不提交帧。 */
+  function scheduleHeartbeat(): void {
+    stopHeartbeat();
+    if (suspended || targetFps <= 0 || !demandStatic) return;
+    heartbeatId = window.setTimeout(heartbeatTick, 1000);
+  }
+
+  function heartbeatTick(): void {
+    heartbeatId = 0;
+    if (suspended || targetFps <= 0 || !demandStatic) return;
+    const now = performance.now();
+    if (now - lastReportAt >= 1000) reportStats(now);
+    const decision = scheduler.maybeOccasional(now, bubbleContext());
+    if (decision) speakDecision(decision);
+    scheduleHeartbeat();
+  }
+
   function rafLoop(now: number): void {
     rafId = 0;
-    if (targetFps <= 0) return;
+    if (suspended || targetFps <= 0) return;
     if (targetFps <= 2) {
       startLoop();
       return;
     }
-    const interval = 1000 / targetFps;
+    const eff = Math.max(1, Math.min(targetFps, effectiveFpsFor(levelInfo, targetFps)));
+    const interval = 1000 / eff;
     // 4ms 容差：WKWebView 的 rAF 约 30Hz 且抖动，留容差才能稳定落在目标帧率
     if (now - lastDraw >= interval - 4) {
       lastDraw = now;
       renderFrame(now);
+      if (suspended) return;
+      if (demandStatic) {
+        // 片段自播放且无交互：停止 rAF 提交，改由 1Hz 心跳维持状态上报/台词调度
+        stopLoop();
+        scheduleHeartbeat();
+        return;
+      }
     }
     rafId = requestAnimationFrame(rafLoop);
   }
 
   function lowLoop(): void {
     timerId = 0;
-    if (targetFps <= 0) return;
+    if (suspended || targetFps <= 0) return;
     if (targetFps > 2) {
       startLoop();
       return;
     }
     renderFrame(performance.now());
-    timerId = window.setTimeout(lowLoop, 1000 / targetFps);
+    if (!suspended) timerId = window.setTimeout(lowLoop, 1000 / Math.max(1, targetFps));
   }
 
   function stopLoop(): void {
@@ -324,14 +409,55 @@ async function boot(): Promise<void> {
 
   function startLoop(): void {
     stopLoop();
-    if (targetFps <= 0) return;
+    stopHeartbeat();
+    if (suspended || targetFps <= 0) return;
     if (targetFps <= 2) {
       renderFrame(performance.now());
-      timerId = window.setTimeout(lowLoop, 1000 / targetFps);
+      if (!suspended) timerId = window.setTimeout(lowLoop, 1000 / Math.max(1, targetFps));
     } else {
-      lastDraw = 0;
+      // 重新评估是否真的需要逐帧循环（动态片段自播放时只需要单帧 + 心跳）
+      renderFrame(performance.now(), true);
+      if (suspended) return;
+      if (demandStatic) {
+        scheduleHeartbeat();
+        return;
+      }
+      lastFrameAt = 0;
+      lastDraw = performance.now();
       rafId = requestAnimationFrame(rafLoop);
     }
+  }
+
+  /** 进入挂起：停止 rAF/定时器，释放片段解码源并切到静态 poster；只发一次 0fps 上报。 */
+  function enterSuspended(): void {
+    if (suspended) return;
+    suspended = true;
+    stopLoop();
+    stopHeartbeat();
+    const r = rt.renderer as { setSuspended?: (s: boolean) => void };
+    if (typeof r.setSuspended === 'function') r.setSuspended(true);
+    // 用静态 poster 定格一帧（不加载片段、不进自适应统计）
+    renderFrame(performance.now(), false);
+    reportStats(performance.now(), true);
+  }
+
+  /** 离开挂起：恢复片段源/帧循环并立刻画一帧，视觉上无感恢复。 */
+  function leaveSuspended(): void {
+    if (!suspended) return;
+    suspended = false;
+    const r = rt.renderer as { setSuspended?: (s: boolean) => void; setClipDecodeEnabled?: (enabled: boolean) => void };
+    if (typeof r.setSuspended === 'function') r.setSuspended(false);
+    const now = performance.now();
+    budget.reset(now);
+    levelInfo = budget.current(targetFps);
+    if (typeof r.setClipDecodeEnabled === 'function') r.setClipDecodeEnabled(levelInfo.clipDecode);
+    blink.reset(now);
+    lastReportAt = now;
+    lastReportFrames = framesTotal;
+    lastFrameAt = 0;
+    renderFrame(now, true);
+    if (demandStatic) scheduleHeartbeat();
+    else startLoop();
   }
 
   function applyState(partial: Partial<HostState>): void {
@@ -355,16 +481,34 @@ async function boot(): Promise<void> {
       }
     }
     targetFps = nextTarget;
-    if (targetFps !== prevTarget) {
-      if (targetFps <= 0) stopLoop();
-      else startLoop();
-      if (targetFps > 2) blink.reset(performance.now());
+    const wasSuspended = suspended;
+    if (isSuspendedState(targetFps, document.hidden)) {
+      // 先应用状态/视觉字段，再进入挂起（静态 poster 使用最新状态）
+      applyAgentVisual(partial);
+      applyActivityVisual(partial);
+      if (partial.pomodoroPhase !== undefined) pomodoroHud.update(partial);
+      enterSuspended();
+      const decisionS = scheduler.onStateChange(performance.now(), prev, state, bubbleContext());
+      if (decisionS) showBubble(decisionS);
+      return;
     }
     const decision = scheduler.onStateChange(performance.now(), prev, state, bubbleContext());
     if (decision) showBubble(decision);
     applyAgentVisual(partial);
     applyActivityVisual(partial);
     if (partial.pomodoroPhase !== undefined) pomodoroHud.update(partial);
+    if (wasSuspended) {
+      leaveSuspended();
+    } else if (targetFps !== prevTarget) {
+      if (targetFps > 2) blink.reset(performance.now());
+      startLoop();
+    } else if (!rafId && !timerId) {
+      // 需求驱动静态或心跳态：状态/表情/片段变化时立刻画一帧（有 rAF 时下一帧自然应用）
+      if (heartbeatId) stopHeartbeat();
+      renderFrame(performance.now(), true);
+      if (demandStatic) scheduleHeartbeat();
+      else startLoop();
+    }
   }
 
   onState((partial) => applyState(partial));
@@ -429,14 +573,13 @@ async function boot(): Promise<void> {
   });
   document.addEventListener('pointerdown', (e) => triggerClick(e.clientX, e.clientY));
 
-  window.setInterval(() => {
-    const frames = framesTotal - lastReportFrames;
-    lastReportFrames = framesTotal;
-    reportFps({ fps: frames, frames: framesTotal, targetFps, reason: state.reason, hidden: document.hidden });
-  }, 1000);
-
   document.addEventListener('visibilitychange', () => {
     log(`visibilitychange hidden=${document.hidden}`);
+    if (isSuspendedState(targetFps, document.hidden)) {
+      enterSuspended();
+    } else if (suspended) {
+      leaveSuspended();
+    }
   });
 
   let resizeTimer = 0;
@@ -451,12 +594,19 @@ async function boot(): Promise<void> {
         await renderer.mount(host);
         rt.layout = layout;
         rt.renderer = renderer;
+        const rr = renderer as { setSuspended?: (s: boolean) => void; setClipDecodeEnabled?: (e: boolean) => void };
+        if (suspended && typeof rr.setSuspended === 'function') rr.setSuspended(true);
+        if (typeof rr.setClipDecodeEnabled === 'function') rr.setClipDecodeEnabled(levelInfo.clipDecode);
         bubbleView.setLayout(layout);
         levelUpView?.setLayout(layout);
         activityView.setLayout(layout);
         reportReady({ renderer: rt.kind, packId: pack.id, viewport: [window.innerWidth, window.innerHeight], rect: layout, dpr: window.devicePixelRatio });
-        // 0fps（空闲/锁屏/遮挡/暂停）重建后也要画出首帧，避免静态画面空白
-        renderFrame(performance.now());
+        // 0fps（空闲/锁屏/遮挡/暂停）重建后也要画出静态首帧，避免画面空白
+        renderFrame(performance.now(), !suspended);
+        if (!suspended) {
+          if (demandStatic) scheduleHeartbeat();
+          else if (!rafId && !timerId) startLoop();
+        }
       } catch (e) {
         reportError(`resize rebuild failed: ${errMessage(e)}`);
       }
@@ -465,8 +615,13 @@ async function boot(): Promise<void> {
 
   reportReady({ renderer: kind, packId: pack.id, viewport: [window.innerWidth, window.innerHeight], rect: layout, dpr: window.devicePixelRatio });
   // 启动时即使宿主状态为 0fps（空闲/锁屏/遮挡），也先画一帧静态画面
-  renderFrame(performance.now());
-  startLoop();
+  if (isSuspendedState(targetFps, document.hidden)) {
+    enterSuspended();
+  } else {
+    renderFrame(performance.now(), false);
+    if (demandStatic) scheduleHeartbeat();
+    else startLoop();
+  }
 }
 
 boot().catch((e) => {

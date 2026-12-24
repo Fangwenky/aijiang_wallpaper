@@ -12,6 +12,7 @@ struct LaunchOptions {
   var startDisabled = false
   var simulateBattery = false
   var simulateLock = false
+  var simulateIdle = false
   var noHotkeys = false
   var noTray = false
   var simClickDelay: Double?
@@ -228,6 +229,7 @@ struct LaunchOptions {
       case "start-disabled": o.startDisabled = true
       case "simulate-battery": o.simulateBattery = true
       case "simulate-lock": o.simulateLock = true
+      case "simulate-idle": o.simulateIdle = true
       case "ignore-battery": o.ignoreBattery = true
       case "ignore-occlusion": o.ignoreOcclusion = true
       case "no-hotkeys": o.noHotkeys = true

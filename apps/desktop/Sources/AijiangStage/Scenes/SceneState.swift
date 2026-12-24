@@ -106,11 +106,20 @@ enum SceneQualityPolicy {
     return max(0.10, min(userScale, min(1.0, budget)))
   }
 
-  /// 3s 滑动均值（辅助）自动降档：>4ms 降一档；>6ms 直接 S2；带 10s 滞回。
-  static func autoDowngrade(current: SceneQualityTier, gpuAvgMs: Double, secondsSinceLastChange: Double) -> SceneQualityTier? {
+  /// 背景场景绝对 CPU 时间预算（ms/s，渲染队列每帧 CPU × 呈现帧率）。S0 15fps 约 1.2ms/帧 ≈ 18ms/s；
+  /// 慢设备超过预算即自动降档（S0→S1→S2），避免硬撑高帧率（ADR-0016）。
+  static let backgroundCPUBudgetMsPerSec: Double = 18.0
+
+  /// 3s 滑动均值（辅助）自动降档：GPU >4ms 降一档 / >6ms 直接 S2；CPU ms/s 超绝对预算降一档 / >1.8× 直接 S2；带 10s 滞回。
+  static func autoDowngrade(current: SceneQualityTier, gpuAvgMs: Double, secondsSinceLastChange: Double,
+                            cpuMsPerSec: Double = 0, cpuBudgetMsPerSec: Double = backgroundCPUBudgetMsPerSec) -> SceneQualityTier? {
     guard secondsSinceLastChange >= 10.0 else { return nil }
     if gpuAvgMs > 6.0 { return current == .s2 ? nil : .s2 }
     if gpuAvgMs > 4.0 { return current.degraded }
+    if cpuBudgetMsPerSec > 0 && cpuMsPerSec > cpuBudgetMsPerSec {
+      if cpuMsPerSec > cpuBudgetMsPerSec * 1.8 { return current == .s2 ? nil : .s2 }
+      return current.degraded
+    }
     return nil
   }
 

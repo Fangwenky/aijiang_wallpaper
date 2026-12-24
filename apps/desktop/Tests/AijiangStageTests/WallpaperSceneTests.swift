@@ -67,6 +67,13 @@ import Testing
     #expect(SceneQualityPolicy.autoDowngrade(current: .s0, gpuAvgMs: 4.5, secondsSinceLastChange: 4) == nil)
     #expect(SceneQualityPolicy.autoDowngrade(current: .s0, gpuAvgMs: 6.4, secondsSinceLastChange: 12) == .s2)
     #expect(SceneQualityPolicy.autoDowngrade(current: .s2, gpuAvgMs: 7.5, secondsSinceLastChange: 30) == nil)
+    // 绝对 CPU 时间预算（ms/s）自适应降档（ADR-0016）：超 18ms/s 降一档，超 1.8× 直接 S2
+    #expect(SceneQualityPolicy.backgroundCPUBudgetMsPerSec == 18.0)
+    #expect(SceneQualityPolicy.autoDowngrade(current: .s0, gpuAvgMs: 1.0, secondsSinceLastChange: 11, cpuMsPerSec: 20) == .s1)
+    #expect(SceneQualityPolicy.autoDowngrade(current: .s1, gpuAvgMs: 1.0, secondsSinceLastChange: 11, cpuMsPerSec: 20) == .s2)
+    #expect(SceneQualityPolicy.autoDowngrade(current: .s0, gpuAvgMs: 1.0, secondsSinceLastChange: 11, cpuMsPerSec: 12) == nil)
+    #expect(SceneQualityPolicy.autoDowngrade(current: .s0, gpuAvgMs: 1.0, secondsSinceLastChange: 11, cpuMsPerSec: 36) == .s2)
+    #expect(SceneQualityPolicy.autoDowngrade(current: .s2, gpuAvgMs: 1.0, secondsSinceLastChange: 30, cpuMsPerSec: 60) == nil)
     #expect(SceneQualityPolicy.effectiveFPS(tier: .s0, hostFPS: 30) == 15)
     #expect(SceneQualityPolicy.effectiveFPS(tier: .s1, hostFPS: 30) == 12)
     #expect(SceneQualityPolicy.effectiveFPS(tier: .s0, hostFPS: 10) == 10)

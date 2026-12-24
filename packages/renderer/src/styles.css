@@ -89,6 +89,18 @@ body {
   background-repeat: no-repeat;
 }
 
+/* 挂起（0fps：锁屏/遮挡/空闲/暂停/电池）：释放合成层提示与过渡，静态 poster 保持可见 */
+.character-root.suspended .layer,
+.character-root.suspended .layer img,
+.character-root.suspended .clip {
+  will-change: auto !important;
+  transition: none !important;
+}
+
+.character-root.suspended .clip {
+  display: none !important;
+}
+
 /* ===== 点击反馈：爱心 20px 主题 accent 色 / 700ms 上浮 48px 淡出 ===== */
 .click-heart {
   position: fixed;

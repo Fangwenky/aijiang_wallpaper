@@ -865,10 +865,10 @@ final class StageController: NSObject, NSApplicationDelegate, NSMenuDelegate {
     if !options.ignoreOcclusion && !stages.isEmpty && !stages.values.contains(where: { $0.occlusionVisible }) { return ("occluded", 0) }
     let base = fpsSetting
     let batteryActive = !options.ignoreBattery && (battery || simulatedBattery || lowPowerMode)
-    let effectiveBase = batteryActive ? min(15, base) : base
     if Date() < boostUntil { return ("standby", base) }
     if idle { return ("idle", 0) }
-    if batteryActive { return ("battery", effectiveBase) }
+    // 电池供电：壁纸背景与角色渲染层一起暂停（0fps，静态画面），不保留 15fps 动画解码（ADR-0016）
+    if batteryActive { return ("battery", 0) }
     return ("standby", base)
   }
 
@@ -938,20 +938,28 @@ final class StageController: NSObject, NSApplicationDelegate, NSMenuDelegate {
   // MARK: - 定时器
 
   private func setupTimers() {
-    // 命中测试改成事件驱动：全局鼠标移动监听 + 4Hz 安全兜底（仅在光标位置变化时计算）。
-    // 光标静止时不再 20Hz 唤醒主线程，降低宿主常驻 CPU。
+    // 命中测试改为事件驱动：全局鼠标事件监听（移动时立即计算）；
+    // 原 4Hz hit + 1Hz state + 1Hz idle 三个周期定时器合并为单个 1Hz 家庭定时器，
+    // 光标静止时不再 4Hz 唤醒主线程，降低宿主绝对 CPU 与唤醒次数（ADR-0016）。
     mouseMonitor = NSEvent.addGlobalMonitorForEvents(matching: [.mouseMoved, .leftMouseDragged, .rightMouseDragged, .leftMouseDown, .rightMouseDown, .scrollWheel]) { [weak self] _ in
       self?.hitTick()
     }
-    let hit = Timer(timeInterval: 0.25, repeats: true) { [weak self] _ in self?.hitTick() }
-    let state = Timer(timeInterval: 1.0, repeats: true) { [weak self] _ in self?.stateTick() }
-    let idle = Timer(timeInterval: 1.0, repeats: true) { [weak self] _ in self?.idleTick() }
-    hitTimer = hit
-    stateTimer = state
-    idleTimer = idle
-    RunLoop.main.add(hit, forMode: .common)
-    RunLoop.main.add(state, forMode: .common)
-    RunLoop.main.add(idle, forMode: .common)
+    let housekeeping = Timer(timeInterval: 1.0, repeats: true) { [weak self] _ in self?.housekeepingTick() }
+    housekeeping.tolerance = 0.15
+    stateTimer = housekeeping
+    RunLoop.main.add(housekeeping, forMode: .common)
+  }
+
+  /// 合并后的 1Hz 家庭定时器：空闲判定 → 光标安全兜底命中测试 → 状态/电源/遮挡/日程/陪伴/采样。
+  private func housekeepingTick() {
+    let idleSeconds = CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: CGEventType(rawValue: ~0)!)
+    let nowIdle = options.simulateIdle || idleSeconds >= Double(max(1, idleSecSetting))
+    if nowIdle != idle {
+      idle = nowIdle
+      logEvent("idle", ["idle": idle, "idleSeconds": Int(idleSeconds)])
+    }
+    hitTick()
+    stateTick()
   }
 
   /// 光标命中测试：宿主本地 alpha 掩码查表，只在光标移动/状态变化时计算，不唤醒 WebContent。
@@ -996,18 +1004,6 @@ final class StageController: NSObject, NSApplicationDelegate, NSMenuDelegate {
       boostUntil = Date().addingTimeInterval(3.0)
       updateState()
     }
-  }
-
-  private func idleTick() {
-    let idleSeconds = CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: CGEventType(rawValue: ~0)!)
-    let nowIdle = idleSeconds >= Double(max(1, idleSecSetting))
-    let changed = nowIdle != idle
-    if changed {
-      idle = nowIdle
-      logEvent("idle", ["idle": idle, "idleSeconds": Int(idleSeconds)])
-    }
-    updateState()
-    if changed { tickSchedule(now: Date()) }
   }
 
   private func stateTick() {
@@ -1182,11 +1178,18 @@ final class StageController: NSObject, NSApplicationDelegate, NSMenuDelegate {
     hitTick(force: true)
   }
 
-  func stageDidReportFps(_ stage: StageView, fps: Int, frames: Int, rendererTarget: Int, rendererReason: String, hidden: Bool) {
+  func stageDidReportFps(_ stage: StageView, fps: Int, frames: Int, rendererTarget: Int, rendererReason: String, hidden: Bool,
+                         rendererEffectiveFps: Int = 0, rendererLevel: Int = 0, rendererWorkMs: Double = 0, rendererClipDecode: Bool = true,
+                         rendererDriver: String = "raf") {
     stats.write("fps", [
       "fps": fps,
       "frames": frames,
       "rendererTarget": rendererTarget,
+      "rendererEffectiveFps": rendererEffectiveFps,
+      "rendererLevel": rendererLevel,
+      "rendererWorkMs": rendererWorkMs,
+      "rendererClipDecode": rendererClipDecode,
+      "rendererDriver": rendererDriver,
       "rendererReason": rendererReason,
       "hidden": hidden,
       "targetFps": targetFps,
@@ -1478,7 +1481,7 @@ final class StageController: NSObject, NSApplicationDelegate, NSMenuDelegate {
     case "idle": return "空闲"
     case "occluded": return "被遮挡（已暂停）"
     case "locked": return "锁屏/睡眠（已暂停）"
-    case "battery": return "电池供电（降帧）"
+    case "battery": return "电池供电（已暂停）"
     case "paused": return "已暂停"
     case "disabled": return "已停用"
     default: return reason
@@ -1817,7 +1820,7 @@ final class StageController: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
   }
 
-  /// 陪伴时长：仅在角色可见待机/电池降帧（targetFps > 0）时累计；空闲/锁屏/遮挡/暂停/停用不计。
+  /// 陪伴时长：仅在角色可见待机（targetFps > 0）时累计；空闲/锁屏/遮挡/暂停/停用/电池暂停不计。
   private func recordCompanionSecondIfActive() {
     guard let store = affectionStore else { return }
     let active = !disabled && !paused && !locked && !simulatedLock && !sleeping && !idle && targetFps > 0
@@ -2028,6 +2031,8 @@ final class StageController: NSObject, NSApplicationDelegate, NSMenuDelegate {
       "particles": scene.particles,
       "gpuMsAvg": scene.gpuMsAvg,
       "gpuMsP95": scene.gpuMsP95,
+      "sceneCpuMsPerFrame": scene.cpuMsPerFrame,
+      "sceneCpuMsPerSec": scene.cpuMsPerSec,
       "sceneFrames": scene.frames,
       "foregroundVisible": scene.foregroundVisible,
       "snapshotOk": snapOK,
@@ -2136,6 +2141,8 @@ final class StageController: NSObject, NSApplicationDelegate, NSMenuDelegate {
       payload["particles"] = m.particles
       payload["gpuMsAvg"] = m.gpuMsAvg
       payload["gpuMsP95"] = m.gpuMsP95
+      payload["cpuMsPerFrame"] = m.cpuMsPerFrame
+      payload["cpuMsPerSec"] = m.cpuMsPerSec
       payload["frames"] = m.frames
       payload["snapshotOk"] = m.snapshotOk
       payload["foregroundVisible"] = m.foregroundVisible
@@ -2160,6 +2167,8 @@ final class StageController: NSObject, NSApplicationDelegate, NSMenuDelegate {
         "particles": m.particles,
         "gpuMsAvg": m.gpuMsAvg,
         "gpuMsP95": m.gpuMsP95,
+        "cpuMsPerFrame": m.cpuMsPerFrame,
+        "cpuMsPerSec": m.cpuMsPerSec,
         "frames": m.frames,
         "snapshotOk": m.snapshotOk,
         "foregroundVisible": m.foregroundVisible,

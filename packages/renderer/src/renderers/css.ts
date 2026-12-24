@@ -26,6 +26,10 @@ interface ClipEl {
   lastPos: string;
   boxW: number;
   boxH: number;
+  /** 图片/背景源是否已挂载（挂起与非激活片段不保留源，避免后台解码动画 WebP） */
+  sourceApplied: boolean;
+  /** 图片资源是否已可显示（onload 或 complete）；用于恢复时先显示 poster 再无缝切回片段 */
+  ready: boolean;
 }
 
 /**
@@ -54,6 +58,9 @@ export class CssRenderer implements StageRenderer {
   private lastClickActive = false;
   private activeClip: string | undefined;
   private clipStartMs = 0;
+  private suspended = false;
+  private decodeEnabled = true;
+  private clipOnLoad: (() => void) | null = null;
 
   constructor(
     private readonly pack: CharacterPack,
@@ -151,7 +158,7 @@ export class CssRenderer implements StageRenderer {
         im.alt = '';
         im.draggable = false;
         im.decoding = 'async';
-        im.src = resolveAssetUrl(this.packBase, spec.src!);
+        // 延迟挂载 src：只有当前激活片段且未挂起时才加载，避免 12 个动画 WebP 常驻解码
         im.style.left = `${left.toFixed(2)}px`;
         im.style.top = `${top.toFixed(2)}px`;
         im.style.width = `${w.toFixed(2)}px`;
@@ -159,7 +166,7 @@ export class CssRenderer implements StageRenderer {
         im.style.opacity = String(spec.opacity ?? 1);
         im.style.display = 'none';
         root.appendChild(im);
-        this.clipEls.push({ name, spec, el: im, visible: false, lastPos: '', boxW: w, boxH: h });
+        this.clipEls.push({ name, spec, el: im, visible: false, lastPos: '', boxW: w, boxH: h, sourceApplied: false, ready: false });
       } else {
         const div = document.createElement('div');
         div.className = 'clip clip-sheet';
@@ -171,15 +178,61 @@ export class CssRenderer implements StageRenderer {
         div.style.top = `${top.toFixed(2)}px`;
         div.style.width = `${w.toFixed(2)}px`;
         div.style.height = `${h.toFixed(2)}px`;
-        div.style.backgroundImage = `url("${resolveAssetUrl(this.packBase, spec.sheet!)}")`;
         div.style.backgroundRepeat = 'no-repeat';
         div.style.backgroundSize = `${(columns * w).toFixed(2)}px ${(rows * h).toFixed(2)}px`;
         div.style.backgroundPosition = `0px ${(-row * h).toFixed(2)}px`;
         div.style.opacity = String(spec.opacity ?? 1);
         div.style.display = 'none';
         root.appendChild(div);
-        this.clipEls.push({ name, spec, el: div, visible: false, lastPos: '', boxW: w, boxH: h });
+        this.clipEls.push({ name, spec, el: div, visible: false, lastPos: '', boxW: w, boxH: h, sourceApplied: false, ready: true });
       }
+    }
+  }
+
+  /** 挂起（0fps：锁屏/遮挡/空闲/暂停/电池）：停止片段解码与合成层动画，只保留静态 poster 画面。 */
+  setSuspended(suspended: boolean): void {
+    if (this.suspended === suspended) return;
+    this.suspended = suspended;
+    this.rootEl.classList.toggle('suspended', suspended);
+    if (suspended) {
+      this.releaseClipSource();
+      if (this.activeClip) this.rootEl.classList.remove('has-clip');
+    } else {
+      for (const c of this.clipEls) c.ready = c.spec.type === 'sheet';
+    }
+  }
+
+  /** 自适应预算 L4：关闭动态片段解码，改用静态 poster + 呼吸/摆动变换。 */
+  setClipDecodeEnabled(enabled: boolean): void {
+    if (this.decodeEnabled === enabled) return;
+    this.decodeEnabled = enabled;
+    if (!enabled) {
+      this.releaseClipSource();
+      if (this.activeClip) this.rootEl.classList.remove('has-clip');
+    } else if (!this.suspended) {
+      for (const c of this.clipEls) c.ready = c.spec.type === 'sheet';
+    }
+  }
+
+  private releaseClipSource(): void {
+    if (this.clipOnLoad) {
+      this.clipOnLoad = null;
+    }
+    for (const c of this.clipEls) {
+      if (c.spec.type === 'image') {
+        const im = c.el as HTMLImageElement;
+        if (c.sourceApplied) {
+          im.onload = null;
+          im.removeAttribute('src');
+          c.sourceApplied = false;
+        }
+        c.ready = false;
+      } else {
+        (c.el as HTMLDivElement).style.backgroundImage = '';
+        c.sourceApplied = false;
+      }
+      c.visible = false;
+      c.el.style.display = 'none';
     }
   }
 
@@ -187,7 +240,9 @@ export class CssRenderer implements StageRenderer {
     const pose = frame.pose;
     const scale = this.scale;
     const now = frame.nowMs;
-    const dt = this.lastNowMs === null ? 0 : now - this.lastNowMs;
+    const rawDt = this.lastNowMs === null ? 0 : now - this.lastNowMs;
+    // 恢复/长暂停后限制 dt，避免弹簧物理跳变
+    const dt = this.suspended ? 0 : Math.min(100, Math.max(0, rawDt));
     this.lastNowMs = now;
     const clickStarted = pose.clickActive && !this.lastClickActive;
     this.lastClickActive = pose.clickActive;
@@ -197,6 +252,9 @@ export class CssRenderer implements StageRenderer {
       this.lastRootTransform = rootTransform;
     }
     const expr = this.isDynamic ? expressionFor(this.pack, frame.expression) : undefined;
+    // 片段激活时静态图层被 visibility:hidden；跳过其逐帧样式计算（poster 层无需在后台刷新）
+    const clipActive = this.clipActiveNow();
+    if (!clipActive) {
     for (const item of this.layerEls) {
       const tr = computeLayerTransform(item.layer, pose, this.pack.motions, scale);
       const vis = this.isDynamic
@@ -239,32 +297,94 @@ export class CssRenderer implements StageRenderer {
         }
       }
     }
+    }
     this.renderClip(frame, now);
+  }
+
+  private clipActiveNow(): boolean {
+    return Boolean(this.activeClip) && this.rootEl.classList.contains('has-clip');
   }
 
   private renderClip(frame: FrameState, now: number): void {
     if (this.clipEls.length === 0) return;
     const want = this.isDynamic ? frame.clip : undefined;
+    const canDecode = !this.suspended && this.decodeEnabled;
+    if (!canDecode) {
+      if (this.rootEl.classList.contains('has-clip')) {
+        this.activeClip = want;
+        this.rootEl.classList.remove('has-clip');
+      } else {
+        this.activeClip = want;
+      }
+      return;
+    }
     if (want !== this.activeClip) {
       this.activeClip = want;
       this.clipStartMs = now;
-      for (const c of this.clipEls) {
-        const show = c.name === want;
-        if (show !== c.visible) {
-          c.visible = show;
-          c.el.style.display = show ? 'block' : 'none';
-        }
-      }
-      this.rootEl.classList.toggle('has-clip', Boolean(want));
+      this.releaseClipSource();
+      this.rootEl.classList.remove('has-clip');
+      if (want) this.activateClip(want);
+    } else if (want && !this.clipEls.find((x) => x.name === want)?.visible) {
+      // 从挂起/关闭解码恢复，或新挂载：重新激活当前片段
+      this.releaseClipSource();
+      this.activateClip(want);
     }
     if (!this.activeClip) return;
     const c = this.clipEls.find((x) => x.name === this.activeClip);
-    if (!c || c.spec.type !== 'sheet') return;
-    const f = sheetFrameAt(c.spec, now - this.clipStartMs);
-    const pos = `${(-f.col * c.boxW).toFixed(2)}px ${(-f.row * c.boxH).toFixed(2)}px`;
-    if (pos !== c.lastPos) {
-      (c.el as HTMLDivElement).style.backgroundPosition = pos;
-      c.lastPos = pos;
+    if (!c) return;
+    if (c.spec.type === 'sheet') {
+      if (!this.rootEl.classList.contains('has-clip')) this.rootEl.classList.add('has-clip');
+      const f = sheetFrameAt(c.spec, now - this.clipStartMs);
+      const pos = `${(-f.col * c.boxW).toFixed(2)}px ${(-f.row * c.boxH).toFixed(2)}px`;
+      if (pos !== c.lastPos) {
+        (c.el as HTMLDivElement).style.backgroundPosition = pos;
+        c.lastPos = pos;
+      }
+    }
+  }
+
+  /** 激活单个片段：按需挂载源；图片等 onload 后再隐藏 poster，避免恢复闪烁。 */
+  private activateClip(name: string): void {
+    const c = this.clipEls.find((x) => x.name === name);
+    if (!c) return;
+    const show = () => {
+      if (this.suspended || !this.decodeEnabled || this.activeClip !== c.name) return;
+      if (!c.visible) {
+        c.visible = true;
+        c.el.style.display = 'block';
+      }
+      if (c.ready) this.rootEl.classList.add('has-clip');
+    };
+    if (c.spec.type === 'image') {
+      const im = c.el as HTMLImageElement;
+      if (!c.sourceApplied) {
+        c.ready = false;
+        c.sourceApplied = true;
+        im.onload = () => {
+          im.onload = null;
+          c.ready = true;
+          if (this.activeClip === c.name) show();
+        };
+        im.src = resolveAssetUrl(this.packBase, c.spec.src!);
+        if (im.complete && im.naturalWidth > 0) {
+          c.ready = true;
+        }
+      }
+      show();
+    } else {
+      const div = c.el as HTMLDivElement;
+      if (!c.sourceApplied) {
+        const columns = Math.max(1, Math.floor(c.spec.columns ?? 1));
+        const rows = Math.max(1, Math.floor(c.spec.rows ?? 1));
+        const row = c.spec.row ?? 0;
+        div.style.backgroundImage = `url("${resolveAssetUrl(this.packBase, c.spec.sheet!)}")`;
+        div.style.backgroundPosition = `0px ${(-row * c.boxH).toFixed(2)}px`;
+        void columns; void rows;
+        c.sourceApplied = true;
+      }
+      c.ready = true;
+      c.lastPos = '';
+      show();
     }
   }
 
@@ -275,5 +395,8 @@ export class CssRenderer implements StageRenderer {
     this.activeClip = undefined;
     this.lastNowMs = null;
     this.lastClickActive = false;
+    this.clipOnLoad = null;
+    this.suspended = false;
+    this.decodeEnabled = true;
   }
 }

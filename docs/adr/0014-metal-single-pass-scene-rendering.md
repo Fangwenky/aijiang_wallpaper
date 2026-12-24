@@ -1,7 +1,7 @@
 # ADR-0014：原生 Metal 单 pass 动态场景渲染——温馨二次元生活场景与降级/性能口径
 
 - 状态：**Accepted**（2026-12-23，v0.3 迭代 2 验收）
-- 相关：[ADR-0006](0006-self-drawn-wallpaper-default.md)、[ADR-0009](0009-wallpaper-visual-night-glass.md)、[ADR-0013](0013-dynamic-character-runtime.md)、[场景设计规范](../design/wallpaper-engine-scenes.md)、[迭代 2 报告](../research/v0.3-iter2-cozy-scene.md)、[PLAN](../PLAN.md)、[README](../../README.md)
+- 相关：[ADR-0006](0006-self-drawn-wallpaper-default.md)、[ADR-0009](0009-wallpaper-visual-night-glass.md)、[ADR-0013](0013-dynamic-character-runtime.md)、[ADR-0016](0016-absolute-cpu-time-performance.md)（电池暂停 0fps、场景线程绝对 CPU 预算 18 ms/s 与性能口径由迭代 4 更新）、[场景设计规范](../design/wallpaper-engine-scenes.md)、[迭代 2 报告](../research/v0.3-iter2-cozy-scene.md)、[PLAN](../PLAN.md)、[README](../../README.md)
 
 ## 背景
 
@@ -38,7 +38,7 @@
 - `SceneQualityTier` S0/S1/S2/S3：**背景场景呈现帧率 15 / 12 / 8 / 0 fps**（`backgroundPresentFPS`），像素预算 3.2 / 2.4 / 1.2 / 3.2MP（S3 单帧静帧 10.0s）；`grain` 仅 S0；`octaveScale` / `particleScale` 随档位下降。角色/气泡/Agent HUD 所在 WebKit 渲染层不随背景降帧，仍按宿主目标 30fps 推进；设置页预览固定 24fps。
 - 降帧依据与实测：收尾实验在旧美术/隔离占位角色下比较背景呈现 30/20/15/10fps（各 45s，其余配置相同）：总 CPU 11.21% / 9.81% / 9.64% / 9.41%，30→15fps 降低约 1.5pp、15→10fps 仅再降 0.2pp；15fps 对云/纱帘/猫尾/灯呼吸/光束的慢速氛围观感无明显损失，故取 15fps 为 S0 默认，S1/S2 按比例取 12/8fps。
 - `SceneQualityPolicy.renderScale = max(0.10, min(userScale, min(1, sqrt(maxPixels / backingPixels))))`；`autoDowngrade`：10s 滞回内不改档，3s 均值（`max(30, fps×3)` 帧）> 6ms 直接 S2，> 4ms 降一档（S0→S1→S2，S2 不再自动降）。
-- 帧率取背景档位帧率与宿主目标帧率较小值（预览 24fps）；宿主 battery（15fps 背景冻结）/ idle / lock / occluded / paused 仍走 S3 冻结（`effectiveFPS = 0`，时间停在静帧）。
+- 帧率取背景档位帧率与宿主目标帧率较小值（预览 24fps）；宿主 battery / idle / lock / occluded / paused 走 S3 冻结（`effectiveFPS = 0`，时间停在静帧）。**更新（ADR-0016，v0.3 迭代 4）**：电池不再是「角色 15fps + 背景冻结」，而是背景与角色一起 0fps 完全暂停；自动降档在 GPU 阈值之外新增场景渲染线程绝对 CPU 预算（`backgroundCPUBudgetMsPerSec = 18 ms/s`，>1.8× 直接 S2）；性能考核口径改为绝对 CPU 时间 ms/s。
 
 ### D4 主题注册、旧主题迁移与回退
 

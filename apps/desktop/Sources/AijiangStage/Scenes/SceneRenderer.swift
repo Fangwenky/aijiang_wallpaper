@@ -51,6 +51,9 @@ struct SceneMetrics {
   var particles: Int = 0
   var gpuMsAvg: Double = 0
   var gpuMsP95: Double = 0
+  /// 渲染队列每帧 CPU 毫秒与折算每秒 CPU 毫秒（绝对口径，ADR-0016）
+  var cpuMsPerFrame: Double = 0
+  var cpuMsPerSec: Double = 0
   var frames: Int = 0
   var snapshotOk: Bool = false
   var foregroundVisible: Bool = false
@@ -116,6 +119,8 @@ final class SceneRenderer {
   private var frameCount = 0
   private var gpuSamples: [Double] = []
   private var pendingGpuMs: [Double] = []
+  private var cpuSamples: [Double] = []
+  private var pendingCpuMs: [Double] = []
   private var lastCompletionAt: CFTimeInterval = 0
   private var scenePassDesc: MTLRenderPassDescriptor?
   private var scaledW = 0
@@ -541,7 +546,11 @@ final class SceneRenderer {
     let dt = min(max(now - lastTick, 0.0), 0.12)
     lastTick = now
     advance(dt: dt)
+    // 实测本帧渲染线程 CPU 时间（绝对口径）：用于按 ms/s 预算自适应降档
+    let cpuStart = clock_gettime_nsec_np(CLOCK_THREAD_CPUTIME_ID)
     renderFrame()
+    let cpuNs = clock_gettime_nsec_np(CLOCK_THREAD_CPUTIME_ID) &- cpuStart
+    pendingCpuMs.append(Double(cpuNs) / 1_000_000.0)
     drainCompletedGPU()
   }
 
@@ -789,6 +798,14 @@ final class SceneRenderer {
       gpuSamples.append(gpuMs)
       if gpuSamples.count > windowCount { gpuSamples.removeFirst(gpuSamples.count - windowCount) }
     }
+    lock.lock()
+    let cpuPending = pendingCpuMs
+    pendingCpuMs.removeAll(keepingCapacity: true)
+    lock.unlock()
+    for cpuMs in cpuPending {
+      cpuSamples.append(cpuMs)
+      if cpuSamples.count > windowCount { cpuSamples.removeFirst(cpuSamples.count - windowCount) }
+    }
     let avg: Double
     let p95: Double
     if gpuSamples.isEmpty {
@@ -798,21 +815,26 @@ final class SceneRenderer {
       let sorted = gpuSamples.sorted()
       p95 = sorted[min(sorted.count - 1, Int(Double(sorted.count) * 0.95))]
     }
+    let cpuAvgFrame = cpuSamples.isEmpty ? 0 : cpuSamples.reduce(0, +) / Double(cpuSamples.count)
+    let cpuPerSec = cpuAvgFrame * Double(max(0, effectiveFPS()))
     lock.lock()
     _metrics.gpuMsAvg = (avg * 1000).rounded() / 1000
     _metrics.gpuMsP95 = (p95 * 1000).rounded() / 1000
+    _metrics.cpuMsPerFrame = (cpuAvgFrame * 1000).rounded() / 1000
+    _metrics.cpuMsPerSec = (cpuPerSec * 10).rounded() / 10
     _metrics.frames = frameCount
     lock.unlock()
     let now = CACurrentMediaTime()
     if forcedTier == nil, gpuSamples.count >= 30, now - lastTierChange >= 10.0, !preview, tierQ != .s3,
-       let next = SceneQualityPolicy.autoDowngrade(current: tierQ, gpuAvgMs: avg, secondsSinceLastChange: now - lastTierChange) {
+       let next = SceneQualityPolicy.autoDowngrade(current: tierQ, gpuAvgMs: avg, secondsSinceLastChange: now - lastTierChange, cpuMsPerSec: cpuPerSec) {
       tierQ = next
       lastTierChange = now
       gpuSamples.removeAll(keepingCapacity: true)
+      cpuSamples.removeAll(keepingCapacity: true)
       updatePublicTier()
       updateTimer()
       onTierChanged?(next)
-      log?("scene-quality-changed", ["tier": next.rawValue, "gpuAvgMs": avg, "reason": "auto-downgrade"])
+      log?("scene-quality-changed", ["tier": next.rawValue, "gpuAvgMs": avg, "cpuMsPerSec": cpuPerSec, "reason": "auto-downgrade"])
     }
   }
 

@@ -1,14 +1,14 @@
 # ADR-0013：动态角色运行时——默认展示本地 AI 娘，分层部件 + 动态片段双路线
 
 - 状态：**Accepted**（2026-12-23，v0.3 迭代 1 验收）
-- 相关：[ADR-0007](0007-local-character-packs.md)、[ADR-0003](0003-renderer-backend-and-render-path.md)、[ADR-0004](0004-bubble-affection-video.md)、[ADR-0009](0009-wallpaper-visual-night-glass.md)、[ADR-0010](0010-schedule-activities.md)、[动态来源调研](../research/v0.3-dynamic-character-sources.md)、[迭代报告](../research/v0.3-iter1-alive-characters.md)、[角色包格式 v1/v2](../character-pack-format.md)、[PLAN](../PLAN.md)、[README](../../README.md)
+- 相关：[ADR-0007](0007-local-character-packs.md)、[ADR-0003](0003-renderer-backend-and-render-path.md)、[ADR-0004](0004-bubble-affection-video.md)、[ADR-0009](0009-wallpaper-visual-night-glass.md)、[ADR-0010](0010-schedule-activities.md)、[ADR-0016](0016-absolute-cpu-time-performance.md)（性能口径与片段需求驱动/挂起由迭代 4 更新）、[动态来源调研](../research/v0.3-dynamic-character-sources.md)、[迭代报告](../research/v0.3-iter1-alive-characters.md)、[角色包格式 v1/v2](../character-pack-format.md)、[PLAN](../PLAN.md)、[README](../../README.md)
 
 ## 背景
 
 - 用户验收否定了 v0.2 的静态占位形象：「现在这个效果太差了啊，就这几个固定的样子，也没有动态起来啊」「不是说换成 AI 娘的图吗」「不是让你去开源项目找有没有成品的一些便于操控的比如 live2D 等的形象吗」。
 - 原状：内置默认角色是项目原创占位（分层静态 PNG）；本地 11 个角色包也全是静态单图（只有轻微的 CSS 呼吸/摆动与眨眼显隐），没有表情切换、没有角色部件级动画、没有 Agent/日程状态的表情/动作联动；虽然本地已有 DeepSeek/Claude 等更好看的 AI 娘，但首次启动/config 仍停在原创占位。
 - 约束：
-  - 待机 CPU 预算 ≤8%、内存 ≤300 MB、fps 30 不降；不新增常驻进程/定时器/网络请求。
+  - 待机 CPU 预算 ≤8%、内存 ≤300 MB、fps 30 不降；不新增常驻进程/定时器/网络请求（性能口径与落地方案由 [ADR-0016](0016-absolute-cpu-time-performance.md) 与[迭代 4 报告](../research/v0.3-iter4-absolute-performance.md) 更新：绝对 ms/s 预算、动态 WebP 片段 `clip-self` 需求驱动、挂起态释放片段解码）。
   - **第三方素材不进 MIT 仓库**；Cubism Core 专有许可不能随仓库分发；WKWebView WebGL 路线 CPU 偏高。
   - 不改用户已有的 11 个本地角色包；不编造来源/许可；仓库只放运行时代码、协议与文档。
 

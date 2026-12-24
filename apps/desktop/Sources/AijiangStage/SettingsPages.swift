@@ -147,7 +147,7 @@ struct AppearancePage: View {
           VStack(alignment: .leading, spacing: 6) {
             Text("待机流畅度").font(.ds(12.5, .medium)).foregroundColor(DS.textSecondary)
             PillSegmented(options: vm.fpsOptions(), selection: vm.fps, accent: vm.accentColor) { vm.setFPS($0) }
-            Text("越高越顺滑，也越耗电；电池供电时自动降到 15。")
+            Text("越高越顺滑，也越耗电；帧率会按绝对 CPU 时间预算自适应，电池供电时自动暂停动画。")
               .font(.ds(11.5)).foregroundColor(DS.textTertiary)
           }
           HStack(spacing: 10) {
